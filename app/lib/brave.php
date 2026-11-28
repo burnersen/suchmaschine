@@ -328,12 +328,12 @@ function smBraveLogoUrl(): string
     return $u;
 }
 
-/** Das Abzeichen. $big: groß für die Startseite, sonst klein für die Fußzeile. */
-function smBraveBadge(bool $big = false): string
+/** Das Abzeichen für die Fußzeile */
+function smBraveBadge(): string
 {
     $logo = smBraveLogoUrl();
-    return '<a class="bravebadge' . ($big ? ' bravebadge--big' : '') . ($logo === '' ? ' bravebadge--text' : '') . '" href="' . h(SM_BRAVE_API_PAGE)
+    return '<a class="bravebadge' . ($logo === '' ? ' bravebadge--text' : '') . '" href="' . h(SM_BRAVE_API_PAGE)
         . '" rel="noopener noreferrer" target="_blank" title="' . h(t('Die Suchergebnisse kommen von der Brave Search API')) . '">'
-        . ($logo !== '' ? '<img class="bravebadge__logo" src="' . h($logo) . '" alt="Brave" width="' . ($big ? 21 : 14) . '" height="' . ($big ? 24 : 16) . '">' : '')
+        . ($logo !== '' ? '<img class="bravebadge__logo" src="' . h($logo) . '" alt="Brave" width="14" height="16">' : '')
         . '<span class="bravebadge__text"><span class="bravebadge__pre">POWERED BY</span> <span class="bravebadge__name">BRAVE</span></span></a>';
 }

@@ -509,7 +509,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .foot a { color: var(--text-2); }
 .foot__sep { opacity: .6; }
 
-/* ---------- „Powered by Brave“ (Startseite groß, Fußzeile klein). Farben aus Braves Markenfarben ---------- */
+/* ---------- „Powered by Brave“ in der Fußzeile. Farben aus Braves Markenfarben ---------- */
 .bravebadge {
     --bb-bg: var(--bg); --bb-text: #343546;
     position: relative; isolation: isolate; overflow: hidden;
@@ -534,18 +534,13 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
     font-weight: 800; letter-spacing: .12em;
     background: linear-gradient(100deg, #fb542b, #ff7a1a); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.bravebadge--big { gap: 10px; padding: 8px 18px 8px 14px; font-size: 13px; box-shadow: 0 2px 10px rgb(251 84 43 / .12); }
-.bravebadge--big .bravebadge__logo { height: 24px; }
-.bravebadge--big:hover, .bravebadge--big:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 28px rgb(251 84 43 / .30); }
 .foot .bravebadge { color: var(--bb-text); --bb-bg: var(--bg-2); }
-.home__credit { margin: 22px 0 0; display: flex; justify-content: center; }
 :root[data-theme="dark"] .bravebadge { --bb-text: #f0f0f0; }
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] .bravebadge { --bb-text: #f0f0f0; } }
 @media (prefers-reduced-motion: reduce) {
     .bravebadge, .bravebadge::after { transition: none; }
     .bravebadge:hover, .bravebadge:focus-visible { transform: none; }
 }
-@media print { .home__credit { display: none; } }
 
 /* ---------- Handy ---------- */
 @media (max-width: 720px) {

@@ -115,7 +115,7 @@ $flash = smFlash();
     <span class="foot__sep">·</span>
     <span><?= h(t('Ergebnisse von %s', implode(', ', array_map(function ($i) { return smProviders()[$i]['name']; }, $others)))) ?></span>
 <?php endif; ?>
-<?php if (!$home && smBraveCredit()): ?>
+<?php if (smBraveCredit()): ?>
     <span class="foot__sep">·</span>
     <?= smBraveBadge() ?>
 <?php endif; ?>

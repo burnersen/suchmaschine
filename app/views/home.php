@@ -18,7 +18,4 @@
     </form>
 <?php endif; ?>
     <p class="home__help"><a href="<?= h(smUrl(['a' => 'help'])) ?>"><?= h(t('Hilfe: alles, was diese Suchmaschine kann')) ?></a> · <a href="<?= h(smUrl(['a' => 'tools'])) ?>"><?= h(t('Werkzeuge')) ?></a> · <a href="<?= h(smUrl(['a' => 'recipes'])) ?>"><?= h(t('Rezepte')) ?></a></p>
-<?php if (smBraveCredit()): ?>
-    <p class="home__credit"><?= smBraveBadge(true) ?></p>
-<?php endif; ?>
 </main>
