@@ -262,3 +262,78 @@ function smNormVideos(array $d): array
     return ['results' => $out, 'more' => (bool)($d['query']['more_results_available'] ?? count($out) >= 20),
             'altered' => isset($d['query']['altered']) ? (string)$d['query']['altered'] : null];
 }
+
+/* ---------- „Powered by Brave“: Hinweis auf Brave, wie es die Nutzungsbedingungen der Search API (4 d) vorsehen ----------
+   Freiwillig, aber wenn, dann gut sichtbar mit dem Wortlaut „POWERED BY BRAVE“ und Braves Logo.
+   Das Logo gehört Brave und liegt darum nicht im Quellcode. Der eigene Server holt die offizielle Datei
+   einmal bei brave.com und liefert sie danach selbst aus: Besucher laden nichts von fremden Servern. */
+
+const SM_BRAVE_LOGO_SRC = 'https://brave.com/static-assets/images/brave-logo-sans-text.svg';
+const SM_BRAVE_API_PAGE = 'https://brave.com/search/api/';
+
+function smBraveLogoFile(): string
+{
+    return SM_DATA_DIR . '/brave-logo.svg';
+}
+
+/** Zeigt diese Installation den Hinweis? Nur wenn Brave wirklich eingerichtet ist. */
+function smBraveCredit(): bool
+{
+    if (!smHasUsersSafe()) return false;
+    try {
+        return smProvActive('brave');
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/** Nur ein schlichtes SVG ohne Ausführbares annehmen */
+function smBraveLogoOk(string $svg): bool
+{
+    return strlen($svg) > 100 && strlen($svg) < 100000
+        && preg_match('/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i', $svg)
+        && !preg_match('/<script|<foreignObject|<image|\son[a-z]+\s*=|javascript:|xlink:href\s*=\s*["\']?(?!#)|href\s*=\s*["\']?(?!#)/i', $svg);
+}
+
+/** Offizielles Logo holen, falls es noch nicht da ist. Klappt das nicht, frühestens nach einem Tag wieder versuchen. */
+function smBraveLogoFetch(): bool
+{
+    $file = smBraveLogoFile();
+    if (is_file($file)) return true;
+    $miss = SM_DATA_DIR . '/brave-logo.miss';
+    if (is_file($miss) && time() - (int)@filemtime($miss) < 86400) return false;
+    if (!function_exists('curl_init') || !is_dir(SM_DATA_DIR)) return false;
+    $ch = curl_init(SM_BRAVE_LOGO_SRC);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+        CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5, CURLOPT_USERAGENT => 'Suchmaschine/' . SM_VERSION,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+    ]);
+    $svg = curl_exec($ch);
+    $ok = is_string($svg) && (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200 && smBraveLogoOk($svg);
+    curl_close($ch);
+    if ($ok && @file_put_contents($file, $svg, LOCK_EX) !== false) {
+        @unlink($miss);
+        return true;
+    }
+    @touch($miss);
+    return false;
+}
+
+/** Adresse des Logos auf dem eigenen Server oder '' (dann steht nur der Schriftzug da) */
+function smBraveLogoUrl(): string
+{
+    static $u = null;
+    if ($u === null) $u = smBraveLogoFetch() ? smUrl(['a' => 'bravelogo', 'v' => (string)@filemtime(smBraveLogoFile())]) : '';
+    return $u;
+}
+
+/** Das Abzeichen für die Fußzeile */
+function smBraveBadge(): string
+{
+    $logo = smBraveLogoUrl();
+    return '<a class="bravebadge' . ($logo === '' ? ' bravebadge--text' : '') . '" href="' . h(SM_BRAVE_API_PAGE)
+        . '" rel="noopener noreferrer" target="_blank" title="' . h(t('Die Suchergebnisse kommen von der Brave Search API')) . '">'
+        . ($logo !== '' ? '<img class="bravebadge__logo" src="' . h($logo) . '" alt="Brave" width="14" height="16">' : '')
+        . '<span class="bravebadge__text"><span class="bravebadge__pre">POWERED BY</span> <span class="bravebadge__name">BRAVE</span></span></a>';
+}

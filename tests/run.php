@@ -239,8 +239,15 @@ same('Nicht erreichbar: leer, wenn alles antwortet', [], smBangSearch('', null, 
 
 /* ---------- Brave: aktiv, Limit, Gäste ---------- */
 same('Ohne Key ist Brave nicht aktiv', [], smProvOrder());
+same('Ohne Key kein „Powered by Brave“', false, smBraveCredit());
+same('Brave-Logo: schlichtes SVG wird angenommen', true, smBraveLogoOk('<svg viewBox="0 0 56 64" xmlns="http://www.w3.org/2000/svg"><path fill="#fb542b" d="' . str_repeat('M1 1L2 2', 20) . '"/></svg>'));
+same('Brave-Logo: SVG mit Skript wird abgelehnt', false, smBraveLogoOk('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script>' . str_repeat(' ', 100) . '</svg>'));
+same('Brave-Logo: SVG mit onload wird abgelehnt', false, smBraveLogoOk('<svg onload="x()" xmlns="http://www.w3.org/2000/svg">' . str_repeat(' ', 100) . '</svg>'));
+same('Brave-Logo: fremdes Bild darin wird abgelehnt', false, smBraveLogoOk('<svg xmlns="http://www.w3.org/2000/svg"><image href="https://x.example/a.png"/>' . str_repeat(' ', 100) . '</svg>'));
+same('Brave-Logo: HTML statt SVG wird abgelehnt', false, smBraveLogoOk('<html>' . str_repeat(' ', 200) . '</html>'));
 smProvSet('brave', 'key', 'BSAtest');
 same('Mit Key ist Brave aktiv', ['brave'], smProvOrder());
+same('Mit Key gibt es „Powered by Brave“', true, smBraveCredit());
 same('Gäste dürfen Brave nie nutzen', 'denied', smProvBlock('brave', 'web', 0));
 same('Konto ohne Kontingent darf Brave nutzen', '', smProvBlock('brave', 'web', 1));
 smProvSet('brave', 'limit', '5');

@@ -789,6 +789,7 @@ return [
     'Verbrauch ansehen' => 'View usage',
     'Für heute ausblenden' => 'Hide for today',
     'Ergebnisse von %s' => 'Results from %s',
+    'Die Suchergebnisse kommen von der Brave Search API' => 'Search results come from the Brave Search API',
     'Verbrauch im laufenden Zeitraum' => 'Usage in the current period',
     'Tastenkürzel (?)' => 'Keyboard shortcuts (?)',
     'nächster Treffer' => 'next result',

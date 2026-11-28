@@ -162,6 +162,22 @@ function smServeLogo(): void
     exit;
 }
 
+/** Braves Logo für „Powered by Brave“ ausliefern (einmal von brave.com geholt, siehe brave.php) */
+function smServeBraveLogo(): void
+{
+    $file = smBraveLogoFile();
+    if (!is_file($file)) {
+        http_response_code(404);
+        exit;
+    }
+    smHeaders();
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    header('Content-Type: image/svg+xml');
+    header('Cache-Control: ' . (isset($_GET['v']) ? 'public, max-age=31536000, immutable' : 'no-cache'));
+    readfile($file);
+    exit;
+}
+
 /** App-Symbol ausliefern: eigenes (verkleinert, falls GD da ist) oder das eingebaute */
 function smServeAppIcon(): void
 {

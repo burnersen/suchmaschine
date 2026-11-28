@@ -110,10 +110,14 @@ $flash = smFlash();
 <?= $content ?>
 <footer class="foot">
     <span><?= h(t('Ohne Werbung, ohne Tracking')) ?></span>
-<?php $provs = smHasUsersSafe() && $me ? smProvOrder() : []; ?>
-<?php if ($provs): ?>
+<?php $provs = smHasUsersSafe() && $me ? smProvOrder() : []; $others = array_values(array_diff($provs, ['brave'])); ?>
+<?php if ($others): ?>
     <span class="foot__sep">·</span>
-    <span><?= h(t('Ergebnisse von %s', implode(', ', array_map(function ($i) { return smProviders()[$i]['name']; }, $provs)))) ?></span>
+    <span><?= h(t('Ergebnisse von %s', implode(', ', array_map(function ($i) { return smProviders()[$i]['name']; }, $others)))) ?></span>
+<?php endif; ?>
+<?php if (smBraveCredit()): ?>
+    <span class="foot__sep">·</span>
+    <?= smBraveBadge() ?>
 <?php endif; ?>
 <?php if ($me && $me['is_admin'] && $provs): $f0 = smProvForecast($provs[0]); ?>
     <span class="foot__sep">·</span>

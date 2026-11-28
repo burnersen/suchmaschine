@@ -509,6 +509,39 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .foot a { color: var(--text-2); }
 .foot__sep { opacity: .6; }
 
+/* ---------- „Powered by Brave“ in der Fußzeile. Farben aus Braves Markenfarben ---------- */
+.bravebadge {
+    --bb-bg: var(--bg); --bb-text: #343546;
+    position: relative; isolation: isolate; overflow: hidden;
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px;
+    border: 1px solid transparent; text-decoration: none; line-height: 1; white-space: nowrap;
+    background: linear-gradient(var(--bb-bg), var(--bb-bg)) padding-box,
+                linear-gradient(120deg, #fb542b, #ff8a3d 40%, #a3278f 75%, #4f30ab) border-box;
+    color: var(--bb-text); font-size: 11px; letter-spacing: .08em;
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+.bravebadge::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(110deg, transparent 35%, rgb(251 84 43 / .18) 50%, transparent 65%);
+    transform: translateX(-100%); transition: transform .7s ease;
+}
+.bravebadge:hover, .bravebadge:focus-visible { text-decoration: none; transform: translateY(-1px); box-shadow: 0 4px 16px rgb(251 84 43 / .25); }
+.bravebadge:hover::after, .bravebadge:focus-visible::after { transform: translateX(100%); }
+.bravebadge__logo { display: block; flex: none; height: 16px; width: auto; }
+.bravebadge__text { display: inline-flex; gap: .4em; align-items: baseline; }
+.bravebadge__pre { font-weight: 500; opacity: .75; }
+.bravebadge__name {
+    font-weight: 800; letter-spacing: .12em;
+    background: linear-gradient(100deg, #fb542b, #ff7a1a); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.foot .bravebadge { color: var(--bb-text); --bb-bg: var(--bg-2); }
+:root[data-theme="dark"] .bravebadge { --bb-text: #f0f0f0; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .bravebadge { --bb-text: #f0f0f0; } }
+@media (prefers-reduced-motion: reduce) {
+    .bravebadge, .bravebadge::after { transition: none; }
+    .bravebadge:hover, .bravebadge:focus-visible { transform: none; }
+}
+
 /* ---------- Handy ---------- */
 @media (max-width: 720px) {
     .top--results { flex-wrap: wrap; padding: 10px 12px 0; gap: 8px; }
