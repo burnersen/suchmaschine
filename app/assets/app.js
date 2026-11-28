@@ -14,14 +14,30 @@
     /* Startseite: Kopf, Suche und Fußzeile auf einen Bildschirm. Die echte sichtbare Höhe messen
        und, solange es nicht passt, Stufe für Stufe enger setzen. */
     if (body.classList.contains('is-home')) {
+        // Nur echten Inhalt messen (Kopf + Inhalt der Startseite + Fußzeile), nicht scrollHeight:
+        // das zählt am iPhone auch unsichtbare, absolut gesetzte Teile mit und meldet zu viel.
+        var need = function () {
+            var home = $('.home'), top = $('.top'), foot = $('.foot');
+            if (!home) return 0;
+            var t = home.getBoundingClientRect().top, b = t;
+            Array.prototype.forEach.call(home.children, function (el) {
+                var r = el.getBoundingClientRect();
+                if (r.height) b = Math.max(b, r.bottom);
+            });
+            return (top ? top.offsetHeight : 0) + (b - t) + 12 + (foot ? foot.offsetHeight : 0);
+        };
         var fitHome = function () {
-            root.style.setProperty('--app-h', window.innerHeight + 'px');
+            var h = window.innerHeight;
+            root.style.setProperty('--app-h', h + 'px');
+            root.classList.remove('home-locked');
             body.classList.remove('home-fit1', 'home-fit2', 'home-fit3');
-            ['home-fit1', 'home-fit2', 'home-fit3'].some(function (c) {
-                if (root.scrollHeight <= window.innerHeight + 1) return true;
+            var ok = ['home-fit1', 'home-fit2', 'home-fit3'].some(function (c) {
+                if (need() <= h) return true;
                 body.classList.add(c);
                 return false;
-            });
+            }) || need() <= h;
+            // Passt alles: genau bildschirmhoch, nichts zum Scrollen. Passt es nicht: normal scrollen.
+            root.classList.toggle('home-locked', ok);
         };
         fitHome();
         window.addEventListener('resize', fitHome);

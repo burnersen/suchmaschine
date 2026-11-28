@@ -197,6 +197,8 @@ a.iconbtn { color: inherit; text-decoration: none; }
 /* Startseite: Kopf, Suche und Fußzeile sollen ohne Scrollen zu sehen sein. Nichts wird abgeschnitten:
    reicht der Platz nicht, scrollt die Seite ganz normal. */
 body.is-home { min-height: var(--app-h, 100dvh); }
+html.home-locked, html.home-locked body { height: var(--app-h); overflow: hidden; }
+.foot a.bravebadge { display: inline-flex; padding: 3px 10px 3px 8px; }
 body.home-fit1 .home { padding-top: 8px; }
 body.home-fit1 .home__brand { margin-bottom: 14px; }
 body.home-fit1 .home__hint { display: none; }
