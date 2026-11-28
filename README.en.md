@@ -260,6 +260,7 @@ The source is split into many files, users still get **one file**. Anyone can bu
 
 - **Privacy:** Brave sees the search terms but not who searches, the request comes from your server. The fallback search engine, however, is visited by the browser directly and sees the visit like any other. Only the number of requests per account is counted, never their content. The search engine itself stores no search terms except briefly in the cache. Recent searches for suggestions stay in each device's browser.
 - **Full-resolution images:** for the large preview the server fetches the original image and passes it on. The other site only sees the server, the browser still only loads from your own address. Every image address is signed, internal networks are blocked, nothing is stored. It costs no search, only some traffic, and can be switched off in the admin page.
+- **"Powered by Brave":** when Brave is set up, the home page and the footer show a "POWERED BY BRAVE" badge with Brave's logo and a link to the Brave Search API, as Brave's [terms of use](https://api-dashboard.search.brave.com/terms-of-service) (section 4 d) describe for attribution. The logo belongs to Brave and is therefore **not** part of the source code: your server fetches the official file from brave.com once and then serves it itself, so visitors load nothing from third-party servers. If that fails, only the lettering is shown. This search engine is an independent project and is not endorsed or sponsored by Brave.
 - **Search operators** are passed to the search service unchanged. Brave understands most of them, the other services mainly quotes and `site:`.
 - **Endless scrolling:** every reload is a real Brave search, so 20 results are fetched at a time. Brave delivers at most 10 pages per query.
 - **Providers' terms:** results may not be resold, Brave only allows short-term caching. The services used are named at the bottom of every page.
@@ -277,3 +278,5 @@ Free hobby software, provided **as is, without any warranty**. Use at your own r
 GNU Affero General Public License v3.0, see [LICENSE](LICENSE).
 
 Built in: scan engine [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT) with zxing-cpp (Apache 2.0), details in `app/assets/vendor/LIZENZEN.txt`. Passphrase word lists: German from [dys2p/wordlists-de](https://github.com/dys2p/wordlists-de) (CC0), English from the [EFF](https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases) word lists (CC BY 3.0 US). Icons in the style of Lucide (ISC).
+
+Brave, Brave Search and the Brave logo are trademarks of Brave Software, Inc. and are not covered by this license. The logo is not included in the source code (see [Good to know](#good-to-know)).

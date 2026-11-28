@@ -15,6 +15,7 @@ function smRun(): void
     if ($a === 'offline') smServeOffline();
     if ($a === 'logo') smServeLogo();
     if ($a === 'appicon') smServeAppIcon();
+    if ($a === 'bravelogo') smServeBraveLogo();
     if ($a === 'look') smServeLook();
     if ($a === 'font') smServeFont();
     if ($a === 'myip') smServeMyIp();
