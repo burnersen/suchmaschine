@@ -11,6 +11,24 @@
     function loading(on) { body.classList.toggle('is-loading', on); }
     window.addEventListener('pageshow', function () { loading(false); });
 
+    /* Startseite: Kopf, Suche und Fußzeile auf einen Bildschirm. Die echte sichtbare Höhe messen
+       und, solange es nicht passt, Stufe für Stufe enger setzen. */
+    if (body.classList.contains('is-home')) {
+        var fitHome = function () {
+            root.style.setProperty('--app-h', window.innerHeight + 'px');
+            body.classList.remove('home-fit1', 'home-fit2', 'home-fit3');
+            ['home-fit1', 'home-fit2', 'home-fit3'].some(function (c) {
+                if (root.scrollHeight <= window.innerHeight + 1) return true;
+                body.classList.add(c);
+                return false;
+            });
+        };
+        fitHome();
+        window.addEventListener('resize', fitHome);
+        window.addEventListener('pageshow', fitHome);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHome);
+    }
+
     function plainClick(ev) { return ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey; }
 
     /* ---------- Zurück-Taste: schließt erst, was gerade offen ist (Bildvorschau, QR-Code, Tastenkürzel), statt die Seite zu verlassen ----------

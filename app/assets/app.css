@@ -196,6 +196,16 @@ a.iconbtn { color: inherit; text-decoration: none; }
 @media (hover: none) { .home__hint { display: none; } }
 /* Startseite: Kopf, Suche und Fußzeile sollen ohne Scrollen zu sehen sein. Nichts wird abgeschnitten:
    reicht der Platz nicht, scrollt die Seite ganz normal. */
+body.is-home { min-height: var(--app-h, 100dvh); }
+body.home-fit1 .home { padding-top: 8px; }
+body.home-fit1 .home__brand { margin-bottom: 14px; }
+body.home-fit1 .home__hint { display: none; }
+body.home-fit1 .foot { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+body.home-fit2 .home__fb small, body.home-fit2 .home__help { display: none; }
+body.home-fit2 .home__name .brand__t1 { font-size: 34px; }
+body.home-fit3 .home__name .brand__t1 { font-size: 28px; }
+body.home-fit3 .home__name .brand__t2 { display: none; }
+body.home-fit3 .home__brand { margin-bottom: 10px; }
 body.is-home .home { margin-top: 0; padding-top: clamp(12px, 8vh, 100px); padding-bottom: 12px; }
 @media (max-height: 700px) {
     body.is-home .home__brand { margin-bottom: 20px; }
