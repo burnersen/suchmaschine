@@ -194,6 +194,19 @@ a.iconbtn { color: inherit; text-decoration: none; }
 .home__tab { margin: -18px 0 18px; color: var(--text-3); font-weight: 500; }
 .home__hint { margin-top: 28px; font-size: 13px; color: var(--text-3); }
 @media (hover: none) { .home__hint { display: none; } }
+/* Startseite passt immer auf einen Bildschirm: Kopf, Suche und Fußzeile sind ohne Scrollen zu sehen.
+   Wird es doch zu eng, scrollt nur der Mittelteil, Kopf und Fußzeile bleiben stehen. */
+body.is-home { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+body.is-home .top, body.is-home .foot { flex: none; }
+body.is-home .home { min-height: 0; overflow-y: auto; margin-top: 0; padding-top: clamp(16px, 9dvh, 110px); padding-bottom: 16px; -webkit-overflow-scrolling: touch; }
+@media (max-height: 700px) {
+    body.is-home .home__brand { margin-bottom: 20px; }
+    body.is-home .home__hint { margin-top: 16px; }
+}
+@media (max-height: 560px) {
+    body.is-home .home__brand .brand__mark--big { transform: scale(.8); }
+    body.is-home .home__hint { display: none; }
+}
 
 /* ---------- Buttons, Formulare ---------- */
 .btn {
