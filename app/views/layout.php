@@ -56,9 +56,13 @@ $flash = smFlash();
     <?php $big = false; require __DIR__ . '/_searchbox.php'; ?>
 <?php endif; ?>
     <nav class="top__right">
-<?php if ($home): ?>
-        <a class="top__link" href="<?= h(smUrl(['t' => 'images'])) ?>" data-tab-home="images"><?= h(t('Bilder')) ?></a>
-        <a class="top__link" href="<?= h(smUrl(['t' => 'news'])) ?>" data-tab-home="news"><?= h(t('News')) ?></a>
+<?php if ($home): $homeTab = $tab ?? 'web'; ?>
+<?php if ($homeTab !== 'web'): ?>
+        <a class="top__link" href="<?= h(smBase()) ?>" data-tab-home="web"><?= h(t('Web')) ?></a>
+<?php endif; ?>
+<?php foreach (['images' => t('Bilder'), 'news' => t('News')] as $k => $v): ?>
+        <a class="top__link<?= $homeTab === $k ? ' is-active' : '' ?>" href="<?= h(smUrl(['t' => $k])) ?>" data-tab-home="<?= $k ?>"<?= $homeTab === $k ? ' aria-current="page"' : '' ?>><?= h($v) ?></a>
+<?php endforeach; ?>
 <?php endif; ?>
 <?php if ($me || smSetting('public') === '1'): ?>
         <a class="iconbtn<?= ($_GET['a'] ?? '') === 'tools' ? ' is-active' : '' ?>" href="<?= h(smUrl(['a' => 'tools'])) ?>" title="<?= h(t('Werkzeuge')) ?>" aria-label="<?= h(t('Werkzeuge')) ?>">

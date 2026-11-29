@@ -231,6 +231,9 @@ async function run() {
         api.tabs.set('cmp');
         api.renderPanel();
         const codec = hw.soft.avc ? 'avc' : 'vp9';
+        const aq = await api.autoQuality({ codecs: [codec] });
+        const aqr = aq && aq.rows[0];
+        row('Auto-Qualität schlägt eine Bitrate vor', aqr && aqr.kbit > 0 && aqr.db > 5, aqr && !aqr.failed ? aqr.kbit + ' kbit/s, ' + aqr.db.toFixed(1) + ' dB, ' + aqr.tries + ' Messungen' : 'kein Ergebnis');
         const done = await api.compress({ res: '480', preset: 'compact', codec }, { quiet: true });
         if (done) {
             files[done.name] = done.blob;

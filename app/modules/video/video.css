@@ -78,6 +78,15 @@
     .vd-play { width: 4.2rem; height: 3rem; }
     .vd-marks { width: 100%; justify-content: center; }
     .vd-io { flex: 1; height: 3rem; max-width: 9rem; }
+    /* Umschalter bleiben nebeneinander: lange Beschriftungen brechen im Knopf um, statt untereinander zu rutschen */
+    .cf .vd-side .seg.full { flex-wrap: nowrap; }
+    .cf .vd-side .seg.full button { white-space: normal; min-height: 2.9rem; padding-inline: .4rem; line-height: 1.2; }
+    /* Dateikarte: „Anderes Video“ unter die Angaben, damit der Text Platz hat */
+    .vd-src { flex-wrap: wrap; }
+    .vd-src .btn { flex: 1 0 100%; justify-content: center; min-height: 2.8rem; }
+    /* Vorschläge der Messung: Knopf unter den Text, über die ganze Breite */
+    .vd-aqrow { flex-direction: column; align-items: stretch; }
+    .vd-aqrow .btn { justify-content: center; min-height: 2.9rem; width: 100%; }
 }
 
 /* Zeitleiste: vd-tl rollt bei Vergrößerung waagerecht, die Seite selbst nie */
@@ -137,6 +146,18 @@
 .vd-form { display: grid; grid-template-columns: 1fr; gap: .7rem; }
 .vd-form select.in, .vd-form .in { font-size: 16px; }
 .vd-go { min-height: 3rem; }
+/* Auto-Qualität: Messknopf und Vorschläge je Codec */
+.vd-aq { display: flex; flex-direction: column; gap: .5rem; padding: .75rem; border-radius: .8rem; border: 1px dashed var(--line2); }
+.vd-aq h4 { margin: 0; font-size: .95rem; }
+.vd-aq p { margin: 0; }
+.vd-aqrows { display: flex; flex-direction: column; gap: .4rem; }
+.vd-aqrow { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .65rem; border-radius: .7rem; background: var(--card2); border: 1px solid var(--line); }
+.vd-aqrow > div { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.vd-aqrow strong { overflow-wrap: anywhere; }
+.vd-aqrow .btn { flex: none; min-height: 2.6rem; }
+.vd-aqrow.best { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.vd-aqrow.on { background: var(--ok-soft); }
+.vd-tag { align-self: flex-start; padding: .05rem .45rem; border-radius: 999px; font-size: .72rem; font-weight: 600; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); }
 .vd-compare { padding: .75rem; border-radius: .8rem; border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); background: var(--ok-soft); }
 .vd-cmpnums { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
 .vd-cmpnums small { display: block; font-size: .74rem; color: var(--muted); }

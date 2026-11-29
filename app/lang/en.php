@@ -55,7 +55,7 @@ return [
     'Das Formular war veraltet. Bitte noch einmal versuchen.' => 'The form was out of date. Please try again.',
     'Anmelden' => 'Sign in',
     'Eigene Suchmaschine ohne Werbung' => 'Your own search engine without ads',
-    'Alle' => 'All', 'Bilder' => 'Images', 'News' => 'News', 'Videos' => 'Videos',
+    'Alle' => 'All', 'Web' => 'Web', 'Bilder' => 'Images', 'News' => 'News', 'Videos' => 'Videos',
     'Da ist intern etwas schiefgelaufen. Die Einzelheiten stehen im Fehlerprotokoll des Servers.' => 'Something went wrong internally. The details are in the server\'s error log.',
     'Gespeichert.' => 'Saved.',
     'Das bisherige Passwort stimmt nicht.' => 'The current password is wrong.',
