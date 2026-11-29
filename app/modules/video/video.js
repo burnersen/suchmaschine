@@ -332,7 +332,10 @@ CF.views.video = {
 
         const video = el('video', { class: 'vd-video', controls: true, playsinline: true, 'webkit-playsinline': true, preload: 'metadata' });
         const noPrev = el('div', { class: 'vd-noprev', hidden: true });
-        const stage = el('div', { class: 'vd-stage' }, video, noPrev);
+        const fbCanvas = el('canvas', { class: 'vd-video vd-fbcanvas', hidden: true, 'data-vd-fb': '' });
+        const stage = el('div', { class: 'vd-stage' }, video, fbCanvas, noPrev);
+        // Ersatz-Vorschau: Spielt der Browser die Datei nicht selbst ab, dekodiert die Seite die Bilder und zeichnet sie (ohne Ton)
+        const fb = { on: false, failed: false, sink: null, want: null, busy: false, playing: false, run: 0 };
         const tcNow = el('span', { class: 'vd-tc mono', text: fmtTime(0), 'data-vd-tc': '' });
         const tcDur = el('span', { class: 'vd-tc2 mono muted', text: '' });
         const playBtn = el('button', { class: 'btn btn-primary vd-play', type: 'button', title: T('Abspielen oder anhalten (Leertaste)'), 'aria-label': T('Abspielen oder anhalten (Leertaste)'), icon: 'play', onclick: () => togglePlay() });
@@ -381,6 +384,9 @@ CF.views.video = {
             cancelAnimationFrame(raf);
             stopAt = null;
             try { video.pause(); } catch (e) { /* egal */ }
+            Object.assign(fb, { on: false, failed: false, sink: null, want: null, playing: false });
+            fb.run++;
+            fbCanvas.hidden = true;
             video.removeAttribute('src');
             try { video.load(); } catch (e) { /* egal */ }
             if (st.objUrl) { URL.revokeObjectURL(st.objUrl); st.objUrl = ''; }
@@ -450,6 +456,7 @@ CF.views.video = {
                 st.t0 = info.t0;
                 st.fd = 1 / info.fps;
                 if (src.kind === 'url' && info.size) src.size = info.size;
+                checkPreview();
             } catch (e) {
                 if (inp) { try { inp.dispose(); } catch (e2) { /* egal */ } }
                 if (gen !== st.gen) return;
@@ -529,9 +536,84 @@ CF.views.video = {
             t = clamp(t, 0, Math.max(0, st.dur - 0.001));
             st.pos = t;
             if (st.playable && video.readyState > 0) { try { video.currentTime = t; } catch (e) { /* egal */ } }
+            if (fb.on) { if (fb.playing) fbPause(); fbShow(t); }
             drawHead();
         }
+
+        /* ----- Ersatz-Vorschau (wenn der Browser die Datei nicht selbst abspielt) ----- */
+
+        /** Nach dem Laden und bei Player-Fehlern: Zeigt der Browser kein Bild, übernimmt die Ersatz-Vorschau */
+        function checkPreview() {
+            if (!st.src || !st.editable || !st.info || fb.on || fb.failed) return;
+            // Manche Dateien spielt der Browser nur als Ton ab (Bildspur verworfen): auch dann selbst zeichnen
+            const soundOnly = st.playable && video.readyState > 0 && !video.videoWidth;
+            if (st.playable && !soundOnly) return;
+            if (!st.info.canDecode || !MB.CanvasSink) return;
+            if (soundOnly) { try { video.pause(); } catch (e) { /* egal */ } st.playable = false; video.hidden = true; }
+            const f = Math.min(1, 1280 / Math.max(st.info.w, st.info.h));
+            try { fb.sink = new MB.CanvasSink(st.info.v, { width: even(st.info.w * f), height: even(st.info.h * f), fit: 'fill', poolSize: 3 }); } catch (e) { fbFail(e); return; }
+            fbCanvas.width = even(st.info.w * f);
+            fbCanvas.height = even(st.info.h * f);
+            fb.on = true;
+            fbCanvas.hidden = false;
+            noPrev.hidden = true;
+            fbShow(st.pos);
+            renderAll();
+        }
+        function fbFail(e) {
+            if (window.console) console.warn('Video: Ersatz-Vorschau nicht möglich', e);
+            fb.run++;
+            Object.assign(fb, { on: false, failed: true, sink: null, want: null, playing: false });
+            fbCanvas.hidden = true;
+            noPrev.hidden = false;
+            syncPlayIcon();
+            renderAll();
+        }
+        function fbDraw(c) { fbCanvas.getContext('2d').drawImage(c, 0, 0, fbCanvas.width, fbCanvas.height); }
+        /** Bild an der Stelle t zeigen. Kommen beim Ziehen viele Wünsche, zählt nur der letzte. */
+        async function fbShow(t) {
+            fb.want = t;
+            if (fb.busy) return;
+            fb.busy = true;
+            const gen = st.gen;
+            try {
+                while (fb.on && fb.want != null && gen === st.gen) {
+                    const at = fb.want + st.t0, sink = fb.sink;
+                    fb.want = null;
+                    let r = await sink.getCanvas(at);
+                    if (!r) { const it = sink.canvases(); r = (await it.next()).value; await it.return(); }   // vor dem ersten Bild: das erste zeigen
+                    if (r && fb.on && gen === st.gen && !fb.playing) fbDraw(r.canvas);
+                }
+            } catch (e) { if (gen === st.gen) fbFail(e); }
+            fb.busy = false;
+        }
+        async function fbPlay() {
+            if (!fb.on || fb.playing) return;
+            const my = ++fb.run, gen = st.gen;
+            fb.playing = true;
+            syncPlayIcon();
+            const start = st.pos >= st.dur - 0.05 ? 0 : st.pos, wall = performance.now();
+            try {
+                for await (const c of fb.sink.canvases(start + st.t0)) {
+                    if (fb.run !== my) break;
+                    const t = c.timestamp - st.t0, wait = (t - start) * 1000 - (performance.now() - wall);
+                    if (wait > 0) await CF.sleep(wait);
+                    if (fb.run !== my) break;
+                    fbDraw(c.canvas);
+                    st.pos = clamp(t, 0, st.dur);
+                    drawHead();
+                    if (stopAt != null && t >= stopAt) break;
+                }
+            } catch (e) { if (gen === st.gen && fb.run === my) { fbFail(e); return; } }
+            if (fb.run === my) { fb.playing = false; stopAt = null; syncPlayIcon(); }
+        }
+        function fbPause() {
+            fb.run++;
+            fb.playing = false;
+            syncPlayIcon();
+        }
         function togglePlay() {
+            if (fb.on) { stopAt = null; if (fb.playing) fbPause(); else fbPlay(); return; }
             if (!st.playable || !video.currentSrc) return;
             stopAt = null;
             if (video.paused) video.play().catch(() => {}); else video.pause();
@@ -544,9 +626,10 @@ CF.views.video = {
             const fs = document.fullscreenElement || document.webkitFullscreenElement;
             if (fs) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
             // iPhone: nur das Video selbst kann ins Vollbild (eigener Player des Systems)
-            const go = video.requestFullscreen || video.webkitRequestFullscreen || video.webkitEnterFullscreen || video.msRequestFullscreen;
+            const target = fb.on ? fbCanvas : video;
+            const go = target.requestFullscreen || target.webkitRequestFullscreen || target.webkitEnterFullscreen || target.msRequestFullscreen;
             if (!go) { CF.toast(T('Vollbild wird von diesem Browser nicht unterstützt.'), 'warn'); return; }
-            try { const p = go.call(video); if (p && p.catch) p.catch(() => {}); } catch (e) { if (video.webkitEnterFullscreen) { try { video.webkitEnterFullscreen(); } catch (e2) { /* egal */ } } }
+            try { const p = go.call(target); if (p && p.catch) p.catch(() => {}); } catch (e) { if (video.webkitEnterFullscreen) { try { video.webkitEnterFullscreen(); } catch (e2) { /* egal */ } } }
         }
         function tick() {
             cancelAnimationFrame(raf);
@@ -554,7 +637,7 @@ CF.views.video = {
             drawHead();
             if (!video.paused && !video.ended) raf = requestAnimationFrame(tick);
         }
-        function syncPlayIcon() { playBtn.innerHTML = CF.icon(video.paused ? 'play' : 'vdPause'); }
+        function syncPlayIcon() { playBtn.innerHTML = CF.icon((fb.on ? !fb.playing : video.paused) ? 'play' : 'vdPause'); }
         video.addEventListener('play', () => { syncPlayIcon(); tick(); });
         video.addEventListener('pause', () => { syncPlayIcon(); drawHead(); });
         video.addEventListener('seeked', drawHead);
@@ -562,12 +645,14 @@ CF.views.video = {
         video.addEventListener('loadedmetadata', () => {
             if (!st.dur && isFinite(video.duration)) { st.dur = video.duration; renderAll(); }
             if (!st.info && video.videoWidth) renderSource();
+            checkPreview();
         });
         video.addEventListener('error', () => {
             if (!st.src || !video.getAttribute('src')) return;
             st.playable = false;
             video.hidden = true;
             noPrev.hidden = false;
+            checkPreview();
             renderAll();
         });
 
@@ -580,7 +665,7 @@ CF.views.video = {
             head.style.left = pct(t);
             tcNow.textContent = fmtTime(t);
             tl.setAttribute('aria-valuenow', String(Math.round(t)));
-            if (st.zoom > 1 && st.playable && !video.paused) follow();
+            if (st.zoom > 1 && (fb.on ? fb.playing : st.playable && !video.paused)) follow();
         }
         function follow() {
             const x = (st.dur > 0 ? st.pos / st.dur : 0) * inner.offsetWidth;
@@ -731,6 +816,7 @@ CF.views.video = {
             paintSegs();
         }
         function playSeg(s) {
+            if (fb.on) { seek(s.start); stopAt = s.end; fbPlay(); return; }
             if (!st.playable) { seek(s.start); return; }
             seek(s.start);
             stopAt = s.end;
@@ -1550,6 +1636,7 @@ CF.views.video = {
             if (navigator.brave && mode !== 'folder' && size > DISK_FROM) {
                 list.push(msg('info', T('Brave: Schalte unter brave://flags/#file-system-access-api die „File System Access API“ ein und starte Brave neu. Dann schreibt Brave große Ergebnisse direkt in einen Ordner, ohne Größengrenze.')));
             }
+            if (fb.on) list.push(msg('info', T('Ersatz-Vorschau ohne Ton: Der Browser spielt diese Datei nicht selbst ab, darum zeichnet die Seite das Bild selbst. Schneiden und Komprimieren klappen wie gewohnt, der Ton bleibt im Ergebnis erhalten.')));
             if (!st.playable) {
                 fill(noPrev, el('div', {}, el('strong', { text: T('Keine Vorschau') }), el('p', { class: 'small', text: st.editable
                     ? T('Dieser Browser kann das Format nicht abspielen. Schneiden nach Zeit klappt trotzdem.')
