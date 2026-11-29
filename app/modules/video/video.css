@@ -20,7 +20,7 @@
 .vd-hwtext { min-width: 0; flex: 1; }
 .vd-diag { margin-top: .3rem; font-size: .8rem; color: var(--muted); }
 .vd-diag summary { cursor: pointer; display: inline-block; padding: .2rem 0; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
-.vd-diag table { border-collapse: collapse; margin: .4rem 0; }
+.vd-diag table { border-collapse: collapse; margin: .4rem 0; display: block; max-width: 100%; overflow-x: auto; }
 .vd-diag th, .vd-diag td { padding: .2rem .7rem .2rem 0; text-align: left; font-weight: 400; }
 .vd-diag th { color: var(--faint); font-size: .74rem; }
 .vd-diag p { margin: .2rem 0 0; overflow-wrap: anywhere; }

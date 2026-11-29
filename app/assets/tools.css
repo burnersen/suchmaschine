@@ -551,3 +551,116 @@
     /* Verschachtelte Karten: weniger Rand, mehr Platz für den Inhalt */
     .cf .card .card { padding-left: .85rem; padding-right: .85rem; }
 }
+
+/* ---------- 4.5.0: Jedes Werkzeug passt aufs Handy, ohne Zoomen ---------- */
+/* Raster und Stapel dürfen nie breiter werden als ihr Platz: „1fr“ allein wächst mit dem breitesten Inhalt mit
+   (QR-Studio, Text-Schnipsel und Unix-Zeitstempel ragten so über den Rand, die Seite wurde verkleinert dargestellt) */
+@media (max-width: 1100px) {
+    .cf .layout, .cf .layout.rev { grid-template-columns: minmax(0, 1fr); }
+}
+.cf .layout > *, .cf .stack > *, .cf .grid2 > *, .cf .grid3 > * { min-width: 0; }
+.cf, .cf .card, .tool__app, .tool__fallback { max-width: 100%; }
+.tool--single { min-width: 0; }
+.tool--single > * { min-width: 0; max-width: 100%; }
+.cf .in { max-width: 100%; }
+.cf pre, .cf .out-box { max-width: 100%; }
+/* Tabellen: Wörter bleiben ganz („Lese-n“, „Seemeil-e“), nur überlange Zeichenketten brechen um; reicht der Platz nicht, schiebt man die Tabelle seitlich */
+.cf .tbl th, .cf .tbl td { overflow-wrap: break-word; word-break: normal; }
+.cf .tbl .mono, .cf .tbl code { overflow-wrap: anywhere; }
+.cf .tbl-wrap { max-width: 100%; -webkit-overflow-scrolling: touch; }
+.cf .kv .k { overflow-wrap: break-word; hyphens: auto; }
+/* Umschalter mit mehreren Zeilen: Knöpfe füllen jede Zeile, statt links zu kleben */
+.cf .seg button { flex: 1 1 auto; justify-content: center; }
+/* Eingabezeile mit Knopf (DNS, WHOIS, SSL, Header …): das Feld behält eine lesbare Breite, sonst rutscht der Knopf darunter */
+.cf .row.nw.ask { flex-wrap: wrap; }
+.cf .row.nw.ask > .grow { flex: 1 1 13rem; }
+.cf .row.nw.ask > .btn { flex: 0 1 auto; }
+
+@media (max-width: 560px) {
+    /* Der äußere Rahmen fällt weg: die Karten des Werkzeugs bekommen die ganze Breite, statt Rahmen in Rahmen in Rahmen */
+    .page--tools { padding-left: 12px; padding-right: 12px; }
+    .page--tools .tool--app { border: 0; border-radius: 0; padding: 0; background: none !important; gap: 10px; }
+    .page--tools .tool--app .tool__desc { margin-bottom: 6px; }
+    .page--tools .tool--single:not(.tool--app) { padding: 16px 14px; }
+    .cf .card, .cf .card .card { padding: .9rem .8rem; }
+    .cf .card.tight { padding: .7rem; }
+    .cf .stack.lg { gap: .9rem; }
+    .cf .card + .card { margin-top: .8rem; }
+    /* Schlüssel/Wert: engere Ränder, der Wert bekommt den Platz */
+    .cf .kv { grid-template-columns: fit-content(38%) minmax(0, 1fr) auto; gap: 0 .35rem; }
+    .cf .kv > div { padding: .5rem .6rem; }
+    .cf .kv .a { padding-left: 0; padding-right: .45rem; }
+    .cf .pw-kv { grid-template-columns: fit-content(50%) minmax(0, 1fr) 0; }
+    /* Lange Werte: Schlüssel oben, Wert darunter über die ganze Breite */
+    .cf .kv .k.wide { grid-column: 1 / -1; padding-bottom: 0; }
+    .cf .kv .v.wide { grid-column: 1 / 3; border-top: 0; padding-top: .15rem; }
+    .cf .kv .a.wide { border-top: 0; padding-top: .15rem; align-self: start; }
+    .cf .kv .a.wide:empty { display: block; }
+    /* Eingabezeile: Knopf über die ganze Breite, wenn er umbricht */
+    .cf .row.nw.ask > .btn { flex: 1 1 auto; }
+    .cf .in.big { font-size: 1.05rem; padding: .8rem .85rem; }
+    .cf .btn-lg { padding: .9rem 1.1rem; }
+    /* Knöpfe mit langem Text dürfen umbrechen, statt die Karte zu sprengen */
+    .cf .btn { white-space: normal; text-align: center; line-height: 1.2; max-width: 100%; }
+    .cf .chip { max-width: 100%; text-align: left; }
+    .cf .chip code { overflow-wrap: anywhere; }
+    .cf .seg { display: flex; width: 100%; }
+    .cf .seg.inline { display: inline-flex; width: auto; }
+    .cf .seg button { padding: .55rem .6rem; min-height: 2.5rem; }
+    /* Kacheln: mehr pro Zeile, damit nichts verwaist */
+    .cf .tpls { grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: .4rem; }
+    .cf .tpl { padding: .65rem .25rem; overflow-wrap: anywhere; hyphens: auto; }
+    .cf .styles { grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); gap: .4rem; }
+    /* Design-Vorlagen: alle sichtbar in Zeilen, statt die Hälfte hinter dem Rand zu verstecken */
+    .cf .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: .5rem .3rem; overflow: visible; padding: 0; }
+    .cf .preset { width: auto; }
+    .cf .preview { min-height: 14rem; padding: 1rem; }
+    .cf .big-num { font-size: 1.65rem; }
+    .cf .color-big { padding: 1.1rem 1rem; }
+    .cf .conv { flex-wrap: wrap; }
+    .cf .conv .k { min-width: 0; flex: 1 0 100%; }
+    .cf .formats { grid-template-columns: minmax(0, 1fr); }
+    .cf .dyn-row { grid-template-columns: minmax(0, 1fr); }
+    .cf .viewer { margin: 0; }
+    .cf .cd { padding: 1.1rem .6rem; min-height: 13rem; }
+    .cf .cd__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; width: 100%; }
+    .cf .cd__cell { padding: .65rem .2rem; }
+    .cf .cd__cell b { font-size: clamp(1.5rem, 8vw, 2.2rem); }
+    .cf .cd__label { font-size: 1.25rem; overflow-wrap: anywhere; }
+    .cf .tm__time { font-size: 2.2rem; }
+    .cf .calc-pad { gap: .35rem; }
+    .cf .calc-k { height: 3.4rem; }
+    .cf .tbl th, .cf .tbl td { padding: .45rem .45rem; }
+    .cf .msg { padding: .65rem .7rem; }
+    .cf .empty { padding: 1.6rem .8rem; }
+    .cf .dialog .dh, .cf .dialog .db, .cf .dialog .df { padding-left: .9rem; padding-right: .9rem; }
+    .cf .dialog .df .btn { flex: 1 1 auto; }
+}
+/* Weltzeit: Ort, Uhrzeit und Datum bekommen feste Plätze, nichts liegt mehr übereinander */
+.cf .wz > .grow { flex: 1 1 0; min-width: 0; }
+.cf .wz > .grow b, .cf .wz > .grow .tiny { display: block; overflow-wrap: anywhere; }
+.cf .wz__t { flex: none; }
+@media (max-width: 560px) {
+    .cf .wz { gap: .5rem; padding: .65rem .7rem; flex-wrap: wrap; }
+    .cf .wz__t { font-size: 1.5rem; }
+}
+.cf .wz__r { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+@media (max-width: 560px) {
+    /* Listen mit Knöpfen (Kurzlinks, Schnipsel): der Text bekommt die ganze Zeile, die Knöpfe stehen darunter */
+    .cf .hrow.short-row { flex-wrap: wrap; }
+    .cf .hrow.short-row > .grow { flex: 1 1 100%; }
+    .cf .hrow.short-row > .row.nw { flex-wrap: wrap; gap: .45rem; }
+    .cf .hrow.short-row .ibtn.sm { width: 2.4rem; height: 2.4rem; }
+    .cf .hrow .t { min-width: 0; }
+}
+.cf .code-line { overflow-wrap: anywhere; word-break: break-all; min-width: 0; }
+.cf .note-row { cursor: default; }
+.cf .note-row .t { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+    /* Fertiger Kurzlink oder Schnipsel: QR-Code oben in der Mitte, Text und Knöpfe darunter über die ganze Breite */
+    .cf .row.nw.res-row { flex-wrap: wrap; justify-content: center; }
+    .cf .row.nw.res-row > .stack { flex: 1 1 100%; }
+    .cf .res-row .domain { font-size: 1.1rem; }
+    .cf .note-row { flex-wrap: wrap; gap: .5rem .6rem; }
+    .cf .note-row > .grow { flex: 1 1 9rem; }
+}

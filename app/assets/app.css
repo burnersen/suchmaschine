@@ -1388,3 +1388,51 @@ html.has-js [data-calc] .keypad__nojs { display: none; }
     .plan__head h2 { flex: 1 1 100%; }
     .plan__head { gap: 4px 10px; margin-bottom: 0; }
 }
+
+/* ---------- 4.5.0: Alles passt aufs Handy, ohne Zoomen ---------- */
+/* Datum, Uhrzeit, Adresse, E-Mail: dieselben Felder wie Text und Zahl (vorher nackte Browser-Felder, z. B. im Datumsrechner und bei „Bilder groß“) */
+.field input[type="date"], .field input[type="time"], .field input[type="datetime-local"], .field input[type="url"], .field input[type="email"], .field input[type="tel"], .recipes__form input[type="url"] {
+    width: 100%; min-width: 0; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 16px; font-family: inherit;
+    -webkit-appearance: none; appearance: none;
+}
+.field input[type="date"], .field input[type="time"], .field input[type="datetime-local"] { display: block; line-height: 44px; }
+.field input::-webkit-date-and-time-value { text-align: left; }
+/* Umschalter mit vielen Möglichkeiten (Datumsrechner): bricht um, statt die Seite breiter als den Bildschirm zu machen */
+.seg { max-width: 100%; }
+.seg--wrap { flex-wrap: wrap; border-radius: 22px; }
+.seg--wrap label { flex: 1 1 auto; text-align: center; }
+.seg--wrap span { white-space: nowrap; }
+.tool__inline { min-width: 0; }
+.tool__inline select { flex: 1 1 auto; }
+.page--tools .tool, .page--tools .tool__fallback, .page--tools .tool__form { min-width: 0; max-width: 100%; }
+.page--tools .ia { max-width: 100%; min-width: 0; }
+@media (max-width: 640px) {
+    /* Knöpfe mit langem Text (Hilfe: Lesezeichen, Rezepte) brechen um, statt über den Rand zu laufen */
+    .btn { white-space: normal; height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; text-align: center; line-height: 1.25; max-width: 100%; }
+    .pop__panel .btn { flex: none; white-space: nowrap; }
+    .pop__panel { flex-wrap: wrap; }
+    .form__row { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+    .form__row--tool { grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
+    .form__actions .btn { flex: 0 1 auto; }
+    .crumbs { margin-bottom: 10px; }
+    .toolmore { gap: 6px; }
+    .toolmore .chip { max-width: 100%; }
+}
+/* Datumsrechner „plus oder minus“: Vorzeichen schmal, die Zahl behält ihren Platz */
+.tool__inline select:first-child { flex: 0 0 74px; padding-left: 12px; padding-right: 30px; background-position: calc(100% - 16px) 20px, calc(100% - 11px) 20px; }
+.tool__inline input[type="number"] { flex: 1 1 70px; min-width: 64px; padding: 0 10px; }
+.tool__inline select:last-child { flex: 1 1 110px; }
+/* Jahreskalender am Bildschirm: Monate als Raster, jede Tabelle füllt ihre Spalte (am Handy eine Spalte über die ganze Breite) */
+@media screen {
+    .yearcal { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 18px 22px; margin-top: 10px; }
+    .yearcal__m { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+    .yearcal__m caption { font-weight: 650; text-align: left; padding: 0 0 4px 4px; }
+    .yearcal__m th, .yearcal__m td { text-align: center; padding: 5px 0; font-size: 14px; }
+    .yearcal__m th { font-size: 12px; font-weight: 600; color: var(--text-2); }
+    .yearcal__kw { color: var(--text-3); font-size: 12px !important; }
+}
+@media screen {
+    .yearcal__m td.is-we { color: var(--text-2); }
+    .yearcal__m td.is-hol { color: var(--accent); font-weight: 700; }
+    .yearcal__m td.is-today { background: var(--accent); color: #fff; border-radius: 8px; font-weight: 700; }
+}

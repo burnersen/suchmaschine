@@ -38,7 +38,7 @@ CF.views.kurzlinks = {
         function showResult(l) {
             const pv = el('div', { class: 'preview', style: { minHeight: '0', padding: '.6rem', maxWidth: '9rem' } });
             pv.innerHTML = qrSvg(l.short);
-            fill(resBox, el('div', { class: 'card flat', style: { marginTop: '.8rem' } }, el('div', { class: 'row nw', style: { alignItems: 'flex-start' } },
+            fill(resBox, el('div', { class: 'card flat', style: { marginTop: '.8rem' } }, el('div', { class: 'row nw res-row', style: { alignItems: 'flex-start' } },
                 pv, el('div', { class: 'stack grow' },
                     el('div', { class: 'domain', text: l.short }),
                     el('div', { class: 'small muted break', text: l.title ? l.title + ' · ' + l.url : l.url }),

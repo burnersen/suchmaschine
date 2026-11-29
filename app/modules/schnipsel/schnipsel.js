@@ -59,7 +59,7 @@ CF.views.schnipsel = {
                 ta.value = ''; pass.value = randomPass(); label.value = ''; count.textContent = '';
                 const pv = el('div', { class: 'preview', style: { minHeight: '0', padding: '.6rem', maxWidth: '9rem' } });
                 pv.innerHTML = qrSvg(link);
-                fill(out, el('div', { class: 'card flat', style: { marginTop: '.8rem' } }, el('div', { class: 'row nw', style: { alignItems: 'flex-start' } }, pv,
+                fill(out, el('div', { class: 'card flat', style: { marginTop: '.8rem' } }, el('div', { class: 'row nw res-row', style: { alignItems: 'flex-start' } }, pv,
                     el('div', { class: 'stack grow' }, CF.msg('ok', T('Fertig. Schick diesen Link an die Person, die den Text lesen soll:')),
                         el('div', { class: 'code-line' }, el('span', { text: link })),
                         el('div', { class: 'row' }, btn(T('Link kopieren'), 'btn-primary btn-sm', () => CF.copy(link), 'copy'),
@@ -78,7 +78,7 @@ CF.views.schnipsel = {
         async function load() {
             try {
                 const r = await CF.api('note_list', {});
-                fill(listBox, r.notes.length ? r.notes.map(n => el('div', { class: 'hrow' },
+                fill(listBox, r.notes.length ? r.notes.map(n => el('div', { class: 'hrow note-row' },
                     el('div', { class: 'ico', icon: n.pass ? 'lock' : 'text' }),
                     el('div', { class: 'grow' }, el('div', { class: 't', text: n.label || T('Schnipsel vom %s', fmtDT(n.created)) }),
                         el('div', { class: 'm', text: T('gültig bis %s', fmtDT(n.expires)) + ' · ' + (n.left === 0 ? T('beliebig oft bis dahin') : n.left === 1 ? T('wird beim Lesen gelöscht') : T('noch %s Abrufe', n.left)) })),

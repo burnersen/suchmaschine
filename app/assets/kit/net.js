@@ -22,7 +22,7 @@ function askBar(key, placeholder, label, run, params) {
     const inp = input({ class: 'in big', placeholder, value: (params && (params.q || params.url)) || CF.ls.get('net.' + key, ''), autocomplete: 'off', spellcheck: 'false', inputmode: 'url' });
     const go = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } CF.ls.set('net.' + key, v); run(v); };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    const bar = el('div', { class: 'row nw' }, el('div', { class: 'grow' }, inp), btn(label, 'btn-primary btn-lg', go, 'search'));
+    const bar = el('div', { class: 'row nw ask' }, el('div', { class: 'grow' }, inp), btn(label, 'btn-primary btn-lg', go, 'search'));
     bar.go = go;
     bar.inp = inp;
     if (params && (params.q || params.url)) setTimeout(go, 0);

@@ -24,6 +24,16 @@ CF.mount = (view, params) => {
     return true;
 };
 
+// Schlüssel/Wert-Tabellen: Zeilen mit langem Wert (Prüfsummen, Zeitangaben, Kopfzeilen) markieren. Auf schmalen Bildschirmen
+// steht der Wert dann unter dem Schlüssel und bekommt die ganze Breite (tools.css, .kv .wide), statt in einer engen Spalte zu zerfallen.
+function kvFit() {
+    host.querySelectorAll('.kv > .v').forEach(v => {
+        const wide = v.textContent.length > 22;
+        [v.previousElementSibling, v, v.nextElementSibling].forEach(n => { if (n && n.classList.contains('wide') !== wide) n.classList.toggle('wide', wide); });
+    });
+}
+if (window.MutationObserver) new MutationObserver(kvFit).observe(host, { childList: true, subtree: true, characterData: true });
+
 const tool = host.getAttribute('data-tool') || CF.boot.tool;
 const view = host.getAttribute('data-cf-app');
 // Werte aus der Adresse (z. B. ?a=tools&tool=qr&text=…) und von anderen Werkzeugen (CF.go)
