@@ -45,6 +45,11 @@ const PROBE_SIZES = [[1920, 1080], [1280, 720]];
 /* Bit pro Bildpunkt und Bild für H.264, die anderen Codecs brauchen für dieselbe Qualität weniger */
 const BPP = { compact: 0.045, balanced: 0.09, high: 0.16 };
 const CODEC_GAIN = { avc: 1, hevc: 0.65, av1: 0.55, vp9: 0.7 };
+/* Auto-Qualität: Ziel als SSIM in Dezibel (−10·log10(1−SSIM)), gemessen an kurzen Proben des Videos. Höher = näher am Original. */
+const AQ_TARGET = { compact: 13, balanced: 16, high: 19 };
+const AQ_LEN = 1.5;              // Sekunden je Probe
+const AQ_SIDE = 960;             // längere Seite der Vergleichsbilder
+const AQ_EVERY = 3;              // jedes dritte Bild der Probe wird verglichen
 const AUDIO_RATE = { compact: 96000, balanced: 128000, high: 160000, manual: 128000 };
 
 /* ---------- Helfer ---------- */
@@ -76,6 +81,37 @@ function fmtDur(s) {
 const cleanName = s => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80);
 const baseName = n => cleanName(String(n).replace(/\.[a-z0-9]{2,5}$/i, '')) || 'video';
 const even = n => Math.max(2, Math.round(n / 2) * 2);
+
+/** Helligkeit eines Canvas als Bytes (für den Bildvergleich). Über eine eigene Fläche, die fürs häufige Auslesen angelegt ist. */
+let lumaCv = null;
+function lumaOf(canvas) {
+    const w = canvas.width, h = canvas.height;
+    if (!lumaCv) lumaCv = document.createElement('canvas');
+    if (lumaCv.width !== w || lumaCv.height !== h) { lumaCv.width = w; lumaCv.height = h; }
+    const c = lumaCv.getContext('2d', { willReadFrequently: true });
+    c.drawImage(canvas, 0, 0);
+    const d = c.getImageData(0, 0, w, h).data;
+    const out = new Uint8Array(d.length >> 2);
+    for (let i = 0, j = 0; j < out.length; i += 4, j++) out[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+    return out;
+}
+/** SSIM zweier Helligkeitsbilder über 8 × 8 große Felder, 1 = gleich */
+function ssim(a, b, w, h) {
+    const C1 = 6.5025, C2 = 58.5225;
+    let sum = 0, n = 0;
+    for (let y = 0; y + 8 <= h; y += 8) for (let x = 0; x + 8 <= w; x += 8) {
+        let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+        for (let v = 0; v < 8; v++) {
+            let o = (y + v) * w + x;
+            for (let u = 0; u < 8; u++, o++) { const p = a[o], q = b[o]; sa += p; sb += q; saa += p * p; sbb += q * q; sab += p * q; }
+        }
+        const ma = sa / 64, mb = sb / 64, va = saa / 64 - ma * ma, vb = sbb / 64 - mb * mb, cov = sab / 64 - ma * mb;
+        sum += ((2 * ma * mb + C1) * (2 * cov + C2)) / ((ma * ma + mb * mb + C1) * (va + vb + C2));
+        n++;
+    }
+    return n ? sum / n : 1;
+}
+const ssimDb = v => -10 * Math.log10(Math.max(1e-4, 1 - v));
 
 /* ---------- Grafikkarte und Codecs erkennen ---------- */
 
@@ -352,6 +388,7 @@ CF.views.video = {
             clearResults();
             Object.assign(st, { src: null, input: null, info: null, editable: false, why: '', playable: true, dur: 0, t0: 0, pos: 0, keys: [], keysDone: false, segs: [], sel: null, pin: null, zoom: 1 });
             st.cmp.resTouched = false;
+            st.aq = null;
         }
 
         function loadFile(file) {
@@ -1064,7 +1101,7 @@ CF.views.video = {
             setTimeout(renderEstimate, 0);
             return [el('div', { class: 'vd-form' }, field(T('Auflösung'), resSel), field(T('Qualität'), preSel),
                 c.preset === 'manual' ? field(T('Video-Bitrate'), kbit, 'kbit/s') : null, field(T('Codec'), codecSel)),
-                cmpEstimate, cmpProgress, go, cmpResult];
+                aqBox, cmpEstimate, cmpProgress, go, cmpResult];
         }
 
         function renderEstimate() {
@@ -1077,6 +1114,218 @@ CF.views.video = {
                 el('strong', { text: T('Ergebnis etwa %s', fmtSize(est)) }),
                 el('span', { class: 'muted', text: (src ? ' · ' + T('vorher %s', fmtSize(src)) : '') + ' · ' + w + ' × ' + h + ' · ' + (vb / 1e6).toLocaleString(CF.locale(), { maximumFractionDigits: 1 }) + ' Mbit/s' }),
                 src && est > src * 0.95 ? el('div', { class: 'vd-moved', text: T('Das wäre nicht kleiner als das Original. Wähle eine kleinere Auflösung oder Qualität.') }) : null);
+            renderAq();
+        }
+
+        /* ----- Auto-Qualität: an kurzen Proben messen, welche Bitrate je Codec das Qualitätsziel gerade hält -----
+           Vorbild ist das Auto-CQ von NVENCForge, hier in klein: Proben wählen (die schwerste Szene ist immer dabei), mit dem echten
+           Kodierer des Browsers bei zwei Bitraten kodieren, gegen das gleich skalierte Original messen (SSIM), die passende Bitrate
+           ausrechnen und nachmessen. Das Ziel ist eine Untergrenze: Vorgeschlagen wird die kleinste gemessene Bitrate, die es hält. */
+        const aqBox = el('div', { class: 'vd-aq', 'data-vd-aq': '' });
+        const aqPreset = () => (st.cmp.preset === 'manual' ? (st.aq && st.aq.preset) || 'balanced' : st.cmp.preset);
+        const aqKey = () => { const { w, h } = targetSize(); return w + 'x' + h + ':' + aqPreset(); };
+        const presetBitrate = (preset, codec) => { const { w, h } = targetSize(); return w * h * clamp(st.info.fps, 10, 60) * BPP[preset] * (CODEC_GAIN[codec] || 1); };
+
+        /** Bis zu drei Probenfenster: das schwerste (meiste Daten je Sekunde) und zwei gewöhnlichere, jeweils ab einem Keyframe */
+        async function aqWindows() {
+            const { t0, v } = st.info, dur = st.dur;
+            if (dur <= AQ_LEN * 1.5) return [{ start: t0, end: t0 + dur }];
+            const sink = new MB.EncodedPacketSink(v), n = Math.min(12, Math.floor(dur / AQ_LEN)), cand = [];
+            for (let i = 0; i < n; i++) {
+                const key = await sink.getKeyPacket(t0 + dur * (i + 0.5) / n, { metadataOnly: true }).catch(() => null);
+                if (!key) continue;
+                const start = Math.max(t0, key.timestamp);
+                if (start + AQ_LEN > t0 + dur || cand.some(c => Math.abs(c.start - start) < AQ_LEN)) continue;
+                let bytes = 0, count = 0;
+                for await (const pk of sink.packets(key, undefined, { metadataOnly: true })) {
+                    if (pk.timestamp >= start + AQ_LEN || ++count > 400) break;
+                    bytes += pk.byteLength;
+                }
+                cand.push({ start, end: start + AQ_LEN, bytes });
+            }
+            if (!cand.length) return [{ start: t0, end: t0 + Math.min(dur, AQ_LEN) }];
+            cand.sort((a, b) => b.bytes - a.bytes);
+            const pick = [cand[0]];
+            for (const i of [Math.floor(cand.length / 2), Math.floor(cand.length / 4)]) if (i > 0 && !pick.includes(cand[i])) pick.push(cand[i]);
+            return pick;
+        }
+
+        /** Vergleichsbilder des Originals je Fenster (jedes AQ_EVERY-te Bild, auf die Vergleichsgröße skaliert) */
+        async function aqReference(wins, cw, ch, job) {
+            const sink = new MB.CanvasSink(st.info.v, { width: cw, height: ch, fit: 'fill', poolSize: 2 });
+            for (const win of wins) {
+                win.ref = [];
+                let i = 0;
+                for await (const fr of sink.canvases(win.start, win.end)) {
+                    if (job.cancelled) return;
+                    if (i++ % AQ_EVERY === 0) win.ref.push(lumaOf(fr.canvas));
+                }
+            }
+        }
+
+        /** Eine Messung: alle Fenster mit dieser Bitrate kodieren und mit dem Original vergleichen → { b, db, secs, video } */
+        async function aqMeasure(codec, bitrate, wins, size, accel, job) {
+            const C = OUT[codec === 'vp9' ? 'webm' : 'mp4'];
+            // Der Schnitt trifft nicht immer genau dasselbe erste Bild: Für −1, 0 und +1 Bild Versatz mitrechnen, der beste zählt
+            const acc = [0, 0, 0], cnt = [0, 0, 0];
+            let secs = 0, video = 0;
+            for (const win of wins) {
+                const out = new MB.Output({ format: C.make(MB, false), target: new MB.BufferTarget() });
+                const conv = await MB.Conversion.init({
+                    input: st.input, output: out, showWarnings: false, trim: { start: win.start, end: win.end },
+                    video: { codec, bitrate, width: size.w, height: size.h, fit: 'fill', hardwareAcceleration: accel, forceTranscode: true },
+                    audio: { discard: true },
+                });
+                if (!conv.isValid) throw new Error(T('Dieses Video lässt sich hier nicht umwandeln.'));
+                job.cancel = async () => { job.cancelled = true; await conv.cancel().catch(() => {}); };
+                const t = Date.now();
+                try { await conv.execute(); } catch (e) { if (job.cancelled) return null; throw e; }
+                if (job.cancelled) return null;
+                secs += (Date.now() - t) / 1000;
+                video += win.end - win.start;
+                const inp = new MB.Input({ source: new MB.BufferSource(out.target.buffer), formats: MB.ALL_FORMATS });
+                try {
+                    const sink = new MB.CanvasSink(await inp.getPrimaryVideoTrack(), { width: size.cw, height: size.ch, fit: 'fill', poolSize: 2 });
+                    let j = 0;
+                    for await (const fr of sink.canvases()) {
+                        for (let off = -1; off <= 1; off++) {
+                            const i = j - off;
+                            if (i < 0 || i % AQ_EVERY || !win.ref[i / AQ_EVERY]) continue;
+                            acc[off + 1] += ssim(win.ref[i / AQ_EVERY], lumaOf(fr.canvas), size.cw, size.ch);
+                            cnt[off + 1]++;
+                        }
+                        j++;
+                    }
+                } finally { try { inp.dispose(); } catch (e) { /* egal */ } }
+                job.step();
+            }
+            const best = Math.max(...acc.map((a, k) => (cnt[k] ? a / cnt[k] : 0)));
+            return { b: bitrate, db: ssimDb(best), secs, video };
+        }
+
+        /** Bitrate suchen, die das Ziel hält: zwei Anker, daraus rechnen, nachmessen, bei Bedarf ein Schritt nach */
+        async function aqSearch(codec, target, wins, size, job) {
+            const hwOk = await MB.canEncodeVideo(codec, { width: size.w, height: size.h, bitrate: 4e6, hardwareAcceleration: 'prefer-hardware' }).catch(() => false);
+            let accel = hwOk ? 'prefer-hardware' : 'no-preference';
+            const base = presetBitrate('balanced', codec), lo = Math.max(100e3, base / 10);
+            // Mehr als das Original braucht niemand (bei gleicher Bildgröße)
+            const srcRate = st.src.size && st.dur ? st.src.size * 8 / st.dur : Infinity;
+            const hi = Math.max(lo * 2, Math.min(base * 4, 60e6, size.w === st.info.w ? srcRate : Infinity));
+            const round = b => Math.round(clamp(b, lo, hi) / 50e3) * 50e3;
+            const pts = [];
+            const measure = async b => {
+                b = round(b);
+                const known = pts.find(p => p.b === b);
+                if (known) return known;
+                let m;
+                try { m = await aqMeasure(codec, b, wins, size, accel, job); } catch (e) {
+                    if (accel !== 'prefer-hardware' || job.cancelled) throw e;
+                    accel = 'no-preference';   // die Grafikkarte ist ausgestiegen: weiter mit dem Prozessor
+                    m = await aqMeasure(codec, b, wins, size, accel, job);
+                }
+                if (m) pts.push(m);
+                return m;
+            };
+            /** Aus den zwei Messpunkten, die dem Ziel am nächsten liegen: Qualität wächst etwa gleichmäßig mit dem Logarithmus der Bitrate */
+            const guess = () => {
+                const near = pts.slice().sort((a, b) => Math.abs(a.db - target) - Math.abs(b.db - target));
+                const p = near[0], q = near[1];
+                const slope = Math.max(0.8, (p.db - q.db) / (Math.log(p.b) - Math.log(q.b)) || 0);
+                return Math.exp(Math.log(p.b) + (target - p.db) / slope);
+            };
+            const a = await measure(Math.min(base, hi));
+            if (!a) return null;
+            if (!await measure(a.db >= target ? a.b / 2.5 : a.b * 2)) return null;
+            for (let i = 0; i < 3; i++) {
+                const ok = pts.filter(p => p.db >= target).sort((x, y) => x.b - y.b)[0];
+                const next = round(guess() * (i ? 1.08 : 1.04));   // knapp darüber zielen, das Ziel ist eine Untergrenze
+                // Fertig, wenn ein Punkt das Ziel hält und der nächste Versuch kaum noch etwas sparen würde
+                if (pts.some(p => p.b === next) || (ok && i && next > ok.b * 0.88)) break;
+                if (!await measure(next)) return null;
+            }
+            const ok = pts.filter(p => p.db >= target - 0.15).sort((x, y) => x.b - y.b)[0];
+            const top = pts.slice().sort((x, y) => y.db - x.db)[0];
+            const pick = ok || top, speed = pts.reduce((n, p) => n + p.video, 0) / Math.max(0.01, pts.reduce((n, p) => n + p.secs, 0));
+            return { codec, kbit: Math.round(pick.b / 1000), db: pick.db, hit: !!ok, gpu: accel === 'prefer-hardware', speed, tries: pts.length };
+        }
+
+        async function autoQuality(opts) {
+            if (st.busy || !st.editable) return null;
+            const preset = aqPreset(), target = AQ_TARGET[preset], { w, h } = targetSize();
+            const f = Math.min(1, AQ_SIDE / Math.max(w, h));
+            const size = { w, h, cw: Math.max(16, Math.round(w * f / 8) * 8), ch: Math.max(16, Math.round(h * f / 8) * 8) };
+            const want = (opts && opts.codecs) || ['avc', 'hevc', 'av1', 'vp9'].filter(k => st.hw.soft[k] && (k !== 'vp9' || st.cmp.codec === 'vp9'));
+            const codecs = want.slice().sort((x, y) => (y === st.cmp.codec) - (x === st.cmp.codec));
+            const job = progressUi(cmpProgress, T('Qualität wird gemessen'));
+            setBusy(job);
+            const aq = { key: aqKey(), preset, rows: [] };
+            try {
+                const wins = await aqWindows();
+                let done = 0;
+                const total = codecs.length * 4 * wins.length + 1;
+                let label = T('Proben werden vorbereitet');
+                job.step = () => job.progress(Math.min(0.99, ++done / total), label);
+                job.cancel = async () => { job.cancelled = true; };
+                job.progress(0, label);
+                await aqReference(wins, size.cw, size.ch, job);
+                job.step();
+                for (let i = 0; i < codecs.length && !job.cancelled; i++) {
+                    label = T('%s wird gemessen', CODECS[codecs[i]]);
+                    done = i * 4 * wins.length + 1;
+                    job.progress(done / total, label);
+                    try {
+                        const r = await aqSearch(codecs[i], target, wins, size, job);
+                        if (r) aq.rows.push(r);
+                    } catch (e) {
+                        if (job.cancelled) break;
+                        if (window.console) console.warn('Video: Messung für ' + codecs[i] + ' fehlgeschlagen', e);
+                        aq.rows.push({ codec: codecs[i], failed: explain(e) });
+                    }
+                }
+            } catch (e) {
+                if (window.console) console.error(e);
+                if (!job.cancelled) CF.toast(T('Die Messung ist fehlgeschlagen: %s', explain(e)), 'bad', 9000);
+            }
+            cmpProgress.hidden = true;
+            setBusy(null);
+            if (!job.cancelled && aq.rows.length) st.aq = aq;
+            renderPanel();
+            return job.cancelled ? null : aq;
+        }
+
+        function aqApply(r) {
+            Object.assign(st.cmp, { codec: r.codec, preset: 'manual', kbit: r.kbit });
+            renderPanel();
+            CF.toast(T('%s mit %s übernommen', CODECS[r.codec], fmtRate(r.kbit)), 'ok', 2500);
+        }
+        const fmtRate = kbit => (kbit >= 1000 ? (kbit / 1000).toLocaleString(CF.locale(), { maximumFractionDigits: 1 }) + ' Mbit/s' : kbit + ' kbit/s');
+
+        function renderAq() {
+            const names = { compact: T('WhatsApp / Kompakt'), balanced: T('Ausgewogen (gute Qualität)'), high: T('Hohe Qualität') };
+            const go = btn(st.aq ? T('Neu messen') : T('Optimale Bitrate messen'), 'btn-ghost full', () => autoQuality(), 'vdChip', { 'data-vd-aqgo': '' });
+            go.disabled = !!st.busy;
+            const hint = el('p', { class: 'small muted', text: T('Kodiert kurze Proben deines Videos und vergleicht sie mit dem Original. So findet sich je Codec die kleinste Bitrate, die das Ziel „%s“ hält.', names[aqPreset()]) });
+            if (!st.aq) return fill(aqBox, go, hint);
+            const stale = st.aq.key !== aqKey();
+            const good = st.aq.rows.filter(r => !r.failed), best = good.slice().sort((a, b) => a.kbit - b.kbit)[0];
+            const ab = st.info.auds.length ? AUDIO_RATE.manual : 0, src = st.src.size;
+            fill(aqBox,
+                el('h4', { text: T('Gemessen für „%s“', names[st.aq.preset]) }),
+                stale ? el('p', { class: 'small vd-moved', text: T('Auflösung oder Qualität haben sich seitdem geändert. Miss neu, damit die Werte passen.') }) : null,
+                el('div', { class: 'vd-aqrows' }, st.aq.rows.map(r => {
+                    if (r.failed) return el('div', { class: 'vd-aqrow' }, el('div', {}, el('strong', { text: CODECS[r.codec] }), el('small', { class: 'muted', text: T('Messung nicht möglich') })));
+                    const est = (r.kbit * 1000 + ab) / 8 * st.dur, pct = src ? Math.round((est / src - 1) * 100) : null;
+                    const on = st.cmp.preset === 'manual' && st.cmp.codec === r.codec && Number(st.cmp.kbit) === r.kbit;
+                    return el('div', { class: 'vd-aqrow' + (r === best ? ' best' : '') + (on ? ' on' : ''), 'data-vd-aqrow': r.codec },
+                        el('div', {},
+                            el('strong', { text: CODECS[r.codec] + ' · ' + fmtRate(r.kbit) }),
+                            r === best && good.length > 1 ? el('span', { class: 'vd-tag', text: T('kleinste Datei') }) : null,
+                            el('small', { class: 'muted', text: T('etwa %s', fmtSize(est)) + (pct != null ? ' (' + (pct > 0 ? '+' : '') + pct + ' %)' : '')
+                                + ' · ' + (r.gpu ? 'GPU' : 'CPU') + ' · ' + T('dauert etwa %s', fmtDur(Math.max(1, st.dur / Math.max(0.01, r.speed))))
+                                + (r.hit ? '' : ' · ' + T('Ziel nicht ganz erreicht')) })),
+                        btn(on ? T('Gewählt') : T('Übernehmen'), 'btn-sm ' + (on ? 'btn-ghost' : 'btn-primary'), () => aqApply(r), null, { 'data-vd-aqpick': r.codec }));
+                })),
+                go);
         }
 
         /** Ton: unverändert übernehmen, wenn er ins Ziel passt, sonst AAC (MP4) oder Opus neu kodieren */
@@ -1297,6 +1546,10 @@ CF.views.video = {
             } else if (mode === 'memory' && size > 500e6) {
                 list.push(msg('warn', T('Große Datei (%s): Dieser Browser kann Ergebnisse nur im Arbeitsspeicher halten, ab etwa 1,5 GB wird es eng. Ohne Grenze geht es mit Chrome oder Edge am Computer.', fmtSize(size))));
             }
+            // Brave ist Chrome-Technik, hält den direkten Zugriff auf Ordner aber ab Werk verschlossen
+            if (navigator.brave && mode !== 'folder' && size > DISK_FROM) {
+                list.push(msg('info', T('Brave: Schalte unter brave://flags/#file-system-access-api die „File System Access API“ ein und starte Brave neu. Dann schreibt Brave große Ergebnisse direkt in einen Ordner, ohne Größengrenze.')));
+            }
             if (!st.playable) {
                 fill(noPrev, el('div', {}, el('strong', { text: T('Keine Vorschau') }), el('p', { class: 'small', text: st.editable
                     ? T('Dieser Browser kann das Format nicht abspielen. Schneiden nach Zeit klappt trotzdem.')
@@ -1364,7 +1617,7 @@ CF.views.video = {
 
         /* ----- Selbsttest ----- */
         if (selftest || params.selftest === 'api') {
-            const api = { st, MB, root, testBox, bigMode, unloadResults: () => clearResults(), loadFile, loadUrl, load, unload, addSeg, parts, exportCut, compress, renderAll, paintSegs, renderPanel, detectHw, seek, tabs,
+            const api = { st, MB, root, testBox, bigMode, unloadResults: () => clearResults(), loadFile, loadUrl, load, unload, addSeg, parts, exportCut, compress, autoQuality, renderAll, paintSegs, renderPanel, detectHw, seek, tabs,
                 setMode: m => { st.cutMode = m; }, setJoin: v => { st.join[st.cutMode] = v; } };
             CF.videoApi = api;   // selftest=api: nur die Funktionen bereitstellen (für Tests mit eigenen Dateien)
             if (selftest) {
