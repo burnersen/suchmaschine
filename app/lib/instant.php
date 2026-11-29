@@ -9,10 +9,6 @@ defined('SM_VERSION') || exit;
 function smLegacyInstant(string $raw, string $l, ?array $me): ?array
 {
     // Feste Kurzbefehle
-    if (preg_match('/^(meine ip|meine ip-?adresse|was ist meine ip(-?adresse)?|my ip|my ip address|what is my ip( address)?|ip|ip-?adresse)$/u', $l)) {
-        $ip = smClientIp();
-        return ['type' => 'ip', 'ip' => $ip, 'v6' => strpos($ip, ':') !== false];
-    }
     if (preg_match('/^(?:kw|kalenderwoche|welche kw(?: ist heute| haben wir)?|aktuelle kw|welche kalenderwoche(?: ist heute| haben wir)?|week|week number|calendar week|current week)(?:\s+(?<w>\d{1,2}))?(?:\s+(?<y>\d{4}))?$/u', $l, $m)) {
         return smCardWeek(isset($m['w']) && $m['w'] !== '' ? (int)$m['w'] : 0, isset($m['y']) && $m['y'] !== '' ? (int)$m['y'] : 0);
     }

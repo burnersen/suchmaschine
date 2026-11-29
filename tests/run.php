@@ -194,6 +194,7 @@ same('Adresse zusammensetzen', 'https://example.org/a/c', smNetAbs('https://exam
 same('Werkzeug-Abkürzung !qr', ['qr', 'text'], smToolBang('qr'));
 same('Werkzeug-Abkürzung !json', ['json', 'text'], smToolBang('json'));
 same('Unbekannte Abkürzung', null, smToolBang('gibtsnicht'));
+smModuleLib('header');   // Funktionen eines Werkzeugs liegen in app/modules/<id>/lib.php
 $sec = smSecurityHeaders([['Strict-Transport-Security', 'max-age=31536000'], ['X-Content-Type-Options', 'nosniff']], 'https://example.org/');
 same('Sicherheits-Kopfzeilen: HSTS gut', 'ok', $sec[0][1]);
 same('Sicherheits-Kopfzeilen: CSP fehlt', 'bad', $sec[1][1]);

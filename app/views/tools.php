@@ -247,11 +247,6 @@ case 'rechner': ?>
         </ul>
 <?php endif; ?>
 <?php endif; ?>
-<?php break; case 'ip': ?>
-        <?= $form('ip') ?>
-            <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('IP-Adresse zeigen')) ?></button></div>
-        </form>
-<?php $result('ip'); ?>
 <?php break; case 'qr': if ($qr !== ''): ?>
         <div class="ia__qr"><img src="<?= h(smUrl(['a' => 'qr', 'd' => $qr])) ?>" alt="<?= h(t('QR-Code für %s', $qr)) ?>" width="240" height="240"></div>
 <?php endif; break; endswitch; endif; ?>

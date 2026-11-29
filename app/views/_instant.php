@@ -40,18 +40,6 @@ case 'calc': ?>
         <p class="ia__expr"><?= h($nf($c['value'])) ?> <?= h($c['from']) ?> =</p>
         <p class="ia__big"><output><?= h(smFmtNumber($c['result'], abs($c['result']) >= 100 ? 3 : 6)) ?></output> <?= h($c['to']) ?></p>
         <p class="ia__hint muted small"><?= h(t('Länge, Gewicht, Temperatur, Datenmengen, Volumen, Fläche, Geschwindigkeit und Zeit, z. B. „5 kg in lb“, „20 °C in F“, „1 GiB in MB“.')) ?></p>
-<?php break; case 'ip': ?>
-        <p class="ia__label"><?= h(t('Deine IP-Adresse')) ?></p>
-        <p class="ia__big"><output><?= h($c['ip']) ?></output> <button type="button" class="btn btn--small" data-copy-text="<?= h($c['ip']) ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button></p>
-        <p class="muted small"><?= h($c['v6'] ? 'IPv6' : 'IPv4') ?> · <?= h(t('So sieht dieser Server dich. Hinter einem VPN, Proxy oder Mobilfunk-NAT ist das deren Adresse.')) ?></p>
-<?php $other = $c['v6'] ? 'IPv4' : 'IPv6'; $src = smIpOtherSources($c['v6']); ?>
-        <div class="ipother" data-ip-other data-own="<?= h($src['own']) ?>" data-ext="<?= h($src['ext']) ?>" data-fail="<?= h(t('Keine %s gefunden. Vermutlich hat dein Anschluss gerade keine.', $other)) ?>" hidden>
-            <p class="ia__label"><?= h(t('Deine %s-Adresse', $other)) ?></p>
-            <p class="ia__big" data-ip-out hidden><output></output> <button type="button" class="btn btn--small" data-copy-text="" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button></p>
-            <p class="muted small" data-ip-msg></p>
-            <p data-ip-ask hidden><button type="button" class="btn btn--small" data-ip-go><?= h(t('%s auch anzeigen', $other)) ?></button>
-                <small class="muted"><?= h(t('Fragt dafür einmal ipify.org. Der Dienst sieht dabei deine Adresse.')) ?></small></p>
-        </div>
 <?php break; case 'week': ?>
         <p class="ia__label"><?= h($c['current'] ? t('Aktuelle Kalenderwoche') : t('Kalenderwoche')) ?></p>
         <p class="ia__big"><?= h(t('KW %d', $c['week'])) ?> <small class="muted"><?= (int)$c['year'] ?></small></p>

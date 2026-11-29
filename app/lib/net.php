@@ -295,6 +295,27 @@ function smNetErrText(string $e): string
     return $m[$e] ?? $e;
 }
 
+/** Ports, zu denen smNetSocket() verbinden darf: WHOIS und verschlüsselte Dienste (Web, Mail, LDAP, DNS, SIP, IRC) */
+const SM_NET_SOCKET_PORTS = [43, 443, 8443, 465, 993, 995, 636, 853, 5061, 6697];
+
+/**
+ * Verbindung zu einem öffentlichen Rechner öffnen, für alles, was kein http ist (TLS-Zertifikat ansehen, WHOIS fragen).
+ * Prüft wie jeder Abruf, dass das Ziel eine öffentliche Adresse ist, und erlaubt nur die Ports aus SM_NET_SOCKET_PORTS.
+ * $ssl = Optionen für eine verschlüsselte Verbindung (dann ssl:// statt tcp://). Liefert [Verbindung oder null, IP, Fehler: '' | nx | blocked | Text].
+ */
+function smNetSocket(string $host, int $port, int $timeout = 8, ?array $ssl = null): array
+{
+    if (!in_array($port, SM_NET_SOCKET_PORTS, true)) return [null, '', 'blocked'];
+    $r = smNetHost(trim($host, '[]'));
+    if ($r['state'] !== 'ok') return [null, '', $r['state'] === 'nx' ? 'nx' : 'blocked'];
+    $addr = ($ssl !== null ? 'ssl://' : 'tcp://') . (strpos($r['ip'], ':') !== false ? '[' . $r['ip'] . ']' : $r['ip']) . ':' . $port;
+    $fp = $ssl !== null ? @stream_socket_client($addr, $en, $es, $timeout, STREAM_CLIENT_CONNECT, stream_context_create(['ssl' => $ssl]))
+                        : @stream_socket_client($addr, $en, $es, $timeout);
+    if (!$fp) return [null, $r['ip'], (string)($es ?: '?')];
+    stream_set_timeout($fp, $timeout);
+    return [$fp, $r['ip'], ''];
+}
+
 /* ---------- Abrufen von kostenlosen Diensten: NUR fest eingebaute https-Adressen, mit Zwischenspeicher ---------- */
 
 /**
