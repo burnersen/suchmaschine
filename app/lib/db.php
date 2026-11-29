@@ -2,7 +2,7 @@
 /* Suchmaschine – Datenordner, Datenbank (SQLite), Einstellungen, Cache, Zähler */
 defined('SM_VERSION') || exit;
 
-define('SM_SCHEMA', 10);
+define('SM_SCHEMA', 11);
 
 function smFatal(string $msg): void
 {
@@ -193,13 +193,21 @@ function smMigrate(PDO $pdo, int $from): void
     }
     if ($from < 10) {
         // 4.2: Werkzeug „Drop“ (Dateien direkt von Gerät zu Gerät). Hier liegt nur die Vermittlung, alles verfällt nach 60 Sekunden:
-        // wer gerade da ist (lobby = Prüfsumme der Adresse mit Tages-Salz, room = Raum-Code) und die Nachrichten für den Verbindungsaufbau.
+        // wer gerade da ist (lobby = Prüfsumme der Adresse mit Tages-Salz, bis Schema 10 noch mit Raum-Code) und die Nachrichten für den Verbindungsaufbau.
         $pdo->exec("CREATE TABLE IF NOT EXISTS drop_peers (id TEXT PRIMARY KEY, lobby TEXT NOT NULL, room TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
             dev TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL)");
         $pdo->exec('CREATE INDEX IF NOT EXISTS drop_peers_lobby ON drop_peers (lobby)');
         $pdo->exec('CREATE INDEX IF NOT EXISTS drop_peers_room ON drop_peers (room)');
         $pdo->exec("CREATE TABLE IF NOT EXISTS drop_signals (id INTEGER PRIMARY KEY AUTOINCREMENT, dst TEXT NOT NULL, src TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)");
         $pdo->exec('CREATE INDEX IF NOT EXISTS drop_signals_dst ON drop_signals (dst)');
+    }
+    if ($from < 11) {
+        // 4.3.1: Drop nur noch im selben Netzwerk, ohne Räume. Die Kennung errechnet sich aus einem Token im Browser, ep = Kennzeichen des Seitenaufrufs.
+        // In der Tabelle liegt nur Flüchtiges (verfällt nach 60 Sekunden), darum einfach neu anlegen.
+        $pdo->exec('DROP TABLE IF EXISTS drop_peers');
+        $pdo->exec("CREATE TABLE drop_peers (id TEXT PRIMARY KEY, lobby TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', dev TEXT NOT NULL DEFAULT '',
+            ep TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL)");
+        $pdo->exec('CREATE INDEX IF NOT EXISTS drop_peers_lobby ON drop_peers (lobby)');
     }
     $pdo->exec('PRAGMA user_version = ' . SM_SCHEMA);
     $pdo->commit();
