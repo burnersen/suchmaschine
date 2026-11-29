@@ -125,7 +125,7 @@ function smModulesScan(string $dir, array $ids): array
             'bangs' => $bangs, 'app' => !empty($m['app']),
             'uses' => array_values(array_filter((array)($m['uses'] ?? []), function ($u) { return is_string($u) && preg_match(SM_MOD_USES, $u); })),
             'scripts' => $own($m['scripts'] ?? [], '.js'), 'styles' => $own($m['styles'] ?? [], '.css'),
-            'wasm' => !empty($m['wasm']), 'camera' => !empty($m['camera']), 'api' => $api,
+            'wasm' => !empty($m['wasm']), 'camera' => !empty($m['camera']), 'media' => !empty($m['media']), 'api' => $api,
             'instant' => isset($m['instant']) && is_file($base . '/instant.php') && is_file($base . '/card.php') ? (int)$m['instant'] : null,   // nur mit Erkennung und Karte
             'card' => ['scripts' => $own($card['scripts'] ?? [], '.js'), 'styles' => $own($card['styles'] ?? [], '.css')],
             'help' => $help, 'files' => $files,

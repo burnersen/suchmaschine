@@ -85,8 +85,11 @@ function smHeaders(bool $html = false): void
         $v4 = smHasUsersSafe() ? smSetting('ipv4_host') : '';
         $connect = "'self' https://api4.ipify.org https://api6.ipify.org" . ($v4 !== '' ? ' https://' . $v4 : '');
         // wasm-unsafe-eval nur, wo die Scan-Engine (WebAssembly) läuft: Scanner, QR-Studio, Nummern-Detektiv, Scan-Knopf im Suchfeld
+        // Video-Werkzeug ('media' im Manifest): Videos vom Gerät (blob:) und direkte https-Links abspielen. Zum Schneiden liest der Browser
+        // die Datei selbst von der fremden Adresse (wenn deren Server das erlaubt), darum dort auch connect-src https:
+        $media = !empty($GLOBALS['sm_csp_media']);
         header("Content-Security-Policy: default-src 'none'; script-src 'self'" . (!empty($GLOBALS['sm_csp_wasm']) ? " 'wasm-unsafe-eval'" : '') . "; style-src 'self'; worker-src 'self'; "
-            . "img-src 'self' data: blob: https://imgs.search.brave.com; font-src 'self'; media-src 'self'; connect-src " . $connect . "; manifest-src 'self'; "
+            . "img-src 'self' data: blob: https://imgs.search.brave.com; font-src 'self'; media-src 'self'" . ($media ? ' blob: https:' : '') . "; connect-src " . $connect . ($media ? ' https:' : '') . "; manifest-src 'self'; "
             . "frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     } else {
         header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
