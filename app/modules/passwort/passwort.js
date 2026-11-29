@@ -1,4 +1,4 @@
-/* Suchmaschine – Passwort-Generator und Stärke-Check. Läuft nur im Browser (Web Crypto), der Server sieht kein Passwort.
+/* Suchmaschine – Werkzeug „Passwort-Generator“: Generator und Stärke-Check. Läuft nur im Browser (Web Crypto), der Server sieht kein Passwort.
    Modi: zufällige Zeichen, Passphrase (Wortlisten aus ShrinkURL), PIN, aussprechbar, eigenes Muster, Tokens für Entwickler. */
 (function () {
 'use strict';

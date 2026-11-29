@@ -11,5 +11,5 @@ return [
     'bangs'  => ['whois' => 'q'],
     'access' => 'login',
     'advice' => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',
-    'legacy' => ['app' => ['tools/net']],
+    'legacy' => ['app' => ['kit/net', 'tools/net']],
 ];

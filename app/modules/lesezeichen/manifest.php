@@ -10,5 +10,5 @@ return [
     'new'    => true,
     'access' => 'public',
     'advice' => 'Die Datei bleibt im Browser. Das Prüfen der Links fragt den Server und geht nur mit Konto. Kann öffentlich bleiben.',
-    'legacy' => ['app' => ['tools/net']],
+    'legacy' => ['app' => ['kit/net', 'tools/net']],
 ];

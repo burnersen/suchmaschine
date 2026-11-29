@@ -294,3 +294,32 @@ function smNetErrText(string $e): string
     ];
     return $m[$e] ?? $e;
 }
+
+/* ---------- Abrufen von kostenlosen Diensten: NUR fest eingebaute https-Adressen, mit Zwischenspeicher ---------- */
+
+/**
+ * JSON von einer fest eingebauten Adresse holen (Wetter, Wechselkurse, freie Bildquellen), $ttl Sekunden gemerkt.
+ * Nie für Adressen, die ein Besucher eingibt: dafür gibt es smNetChain() und smNetOnce() mit Prüfung auf öffentliche Ziele.
+ */
+function smFetchJson(string $url, int $ttl, int $timeout = 5): ?array
+{
+    $ck = 'fetch|' . $url;
+    if ($ttl > 0 && ($hit = smCacheGet($ck))) return $hit;
+    if (!function_exists('curl_init')) return null;
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_ENCODING => '', CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        CURLOPT_USERAGENT => 'Suchmaschine/' . SM_VERSION . ' (+https://github.com/' . SM_REPO . ')',
+        CURLOPT_NOPROGRESS => false,
+        CURLOPT_PROGRESSFUNCTION => function ($c, $t, $d) { return $d > 3000000 ? 1 : 0; },
+    ]);
+    $body = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    $d = $status === 200 ? json_decode((string)$body, true) : null;
+    if (!is_array($d)) return null;
+    smCacheSet($ck, $d, $ttl);
+    return $d;
+}

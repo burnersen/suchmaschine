@@ -10,5 +10,8 @@ return [
     'bangs'  => ['pw' => '', 'password' => ''],
     'access' => 'public',
     'advice' => 'Läuft ganz im Browser, kein Passwort verlässt das Gerät. Kann öffentlich bleiben.',
-    'legacy' => ['app' => ['tools/words', 'tools/pw']],
+    'app'     => true,
+    'scripts' => ['words.js', 'passwort.js'],
+    'instant' => 14,
+    'card'    => ['scripts' => ['card.js']],
 ];

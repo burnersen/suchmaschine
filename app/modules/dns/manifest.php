@@ -11,5 +11,8 @@ return [
     'bangs'  => ['dns' => 'q'],
     'access' => 'login',
     'advice' => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',
-    'legacy' => ['app' => ['tools/net']],
+    'app'     => true,
+    'uses'    => ['kit/net'],
+    'scripts' => ['dns.js'],
+    'api'     => ['dns' => ['rate' => [30, 300]]],
 ];

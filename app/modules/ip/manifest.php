@@ -9,5 +9,5 @@ return [
     'kw'     => 'ip adresse browser fingerprint user agent webrtc',
     'access' => 'public',
     'advice' => 'Zeigt nur, was der Besucher selbst mitschickt. Öffentlich unbedenklich.',
-    'legacy' => ['app' => ['tools/net']],
+    'legacy' => ['app' => ['kit/net', 'tools/net']],
 ];

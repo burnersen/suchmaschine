@@ -1,8 +1,9 @@
 <?php defined('SM_VERSION') || exit;
-/** Passwort-Generator: läuft komplett im Browser (crypto.getRandomValues), der Server sieht das Passwort nie */
+/** Sofort-Antwort „Passwort-Generator“: läuft komplett im Browser (crypto.getRandomValues, card.js), der Server sieht das Passwort nie */
 $pwLen = (int)($c['len'] ?? 20);
 $pwPhrase = !empty($c['phrase']);
 ?>
+        <p class="ia__label"><?= h(t('Passwort-Generator')) ?></p>
         <div class="pwgen" data-pwgen>
             <div class="pwgen__out">
                 <input type="text" class="pwgen__pw" data-pw-out readonly aria-label="<?= h(t('Erzeugtes Passwort')) ?>" spellcheck="false" autocomplete="off" value="">

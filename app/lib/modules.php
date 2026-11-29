@@ -279,6 +279,7 @@ function smToolAssets(array $m): array
     if ($m['app']) {
         if (smLang() === 'en') {
             $scripts = ['cf/en.js', 'kit/en.js'];
+            if (is_file(SM_APP . '/assets/tools/en.js')) $scripts[] = 'tools/en.js';   // nur während des Umbaus
             if ($m['has']['enjs']) $scripts[] = 'm/' . $m['id'] . '/en.js';
         }
         $scripts[] = 'cf/ui.js';

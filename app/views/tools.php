@@ -221,14 +221,6 @@ case 'rechner': ?>
         </form>
 <?php $result('zufall'); ?>
         <p class="muted small"><?= h(t('Echter Zufall vom Server (kryptografisch sicher).')) ?></p>
-<?php break; case 'wetter': ?>
-        <?= $form('wetter') ?>
-            <div class="form__row form__row--tool">
-                <label class="field"><span><?= h(t('Ort')) ?></span><input type="text" name="ort" value="<?= h($g('ort', (string)($me['prefs']['city'] ?? ''))) ?>" maxlength="60" placeholder="<?= h(t('z. B. Berlin')) ?>"></label>
-            </div>
-            <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Wetter zeigen')) ?></button></div>
-        </form>
-<?php $result('wetter'); ?>
 <?php break; case 'kurzlinks': $links = $me ? smShortList($me['id']) : []; ?>
 <?php if (!$me): ?>
         <p class="muted"><?= h(t('Kurzlinks kann man nach dem Anmelden anlegen.')) ?></p>

@@ -5,32 +5,7 @@
 const CF = window.CF;
 const { el, fill, btn, ibtn, T, field, input, select } = CF;
 
-const statusKind = s => s >= 200 && s < 300 ? 'ok' : s >= 300 && s < 400 ? 'info' : s ? 'danger' : 'warn';
-const dt = ts => ts ? new Date(ts * 1000).toLocaleString(CF.locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
-const spin = text => el('div', { class: 'row small muted' }, el('span', { class: 'spinner' }), text || T('Wird abgefragt …'));
-function kv(rows) {
-    const g = el('div', { class: 'kv' });
-    rows.filter(Boolean).forEach(([k, v, copy]) => {
-        g.append(el('div', { class: 'k', text: k }), el('div', { class: 'v' + (typeof v === 'string' && v.length > 60 ? ' break' : '') }, v == null || v === '' ? '–' : v),
-            el('div', { class: 'a' }, copy ? ibtn('copy', T('Kopieren'), () => CF.copy(String(copy === true ? v : copy)), 'sm') : null));
-    });
-    return g;
-}
-/** Eingabezeile mit Knopf; merkt sich die letzte Eingabe; ?q=… in der Adresse startet sofort */
-function askBar(key, placeholder, label, run, params) {
-    const inp = input({ class: 'in big', placeholder, value: (params && (params.q || params.url)) || CF.ls.get('net.' + key, ''), autocomplete: 'off', spellcheck: 'false', inputmode: 'url' });
-    const go = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } CF.ls.set('net.' + key, v); run(v); };
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    const bar = el('div', { class: 'row nw' }, el('div', { class: 'grow' }, inp), btn(label, 'btn-primary btn-lg', go, 'search'));
-    bar.go = go;
-    bar.inp = inp;
-    if (params && (params.q || params.url)) setTimeout(go, 0);
-    else setTimeout(() => CF.focus(inp), 30);
-    return bar;
-}
-function shell(root, bar, out, side) {
-    fill(root, el('div', { class: 'stack lg' }, bar, out, side || null));
-}
+const { statusKind, dt, spin, kv, askBar, shell } = CF.Net;
 
 /* ---------- Meine IP und was Seiten sehen ---------- */
 CF.views.ip = {
@@ -179,31 +154,6 @@ CF.views.ssl = {
             } catch (e) { fill(out, CF.msg('danger', e.message)); }
         }, params);
         shell(root, bar, out);
-    },
-};
-
-/* ---------- DNS ---------- */
-CF.views.dns = {
-    mount(root, params) {
-        const out = el('div', { class: 'stack' });
-        const bar = askBar('dns', 'example.org', T('Abfragen'), async v => {
-            fill(out, spin());
-            try {
-                const r = await CF.api('dns', { name: v });
-                const types = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'CAA', 'SOA', 'PTR'];
-                const groups = types.map(t => [t, r.records.filter(x => x.type === t)]).filter(g => g[1].length);
-                fill(out,
-                    r.mail ? CF.card(T('E-Mail-Sicherheit'), 'mail', el('div', { class: 'stack' },
-                        CF.msg(r.mail.mx ? 'ok' : 'info', r.mail.mx ? T('%s Mailserver (MX)', r.mail.mx) : T('Kein Mailserver eingetragen.')),
-                        CF.msg(r.mail.spf ? 'ok' : 'warn', r.mail.spf ? 'SPF: ' + r.mail.spf : T('Kein SPF-Eintrag: Fremde können leichter E-Mails im Namen dieser Domain fälschen.')),
-                        CF.msg(r.mail.dmarc ? (r.mail.policy === 'none' ? 'warn' : 'ok') : 'warn', r.mail.dmarc ? 'DMARC: ' + r.mail.dmarc + (r.mail.policy === 'none' ? ' · ' + T('nur beobachten (p=none)') : '') : T('Kein DMARC-Eintrag.')))) : null,
-                    groups.length ? el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl' }, el('tr', {}, el('th', { text: T('Typ') }), el('th', { text: T('Wert') }), el('th', { class: 'num', text: 'TTL' })),
-                        groups.map(([t, list]) => list.map(x => el('tr', {}, el('td', { class: 'mono', text: t }), el('td', { class: 'mono break', text: x.value }), el('td', { class: 'num', text: x.ttl ? x.ttl + ' s' : '' }))))))
-                        : CF.msg('warn', T('Keine Einträge gefunden.')),
-                    el('div', { class: 'row' }, btn(T('WHOIS'), 'btn-ghost btn-sm', () => CF.go('whois', { q: v }), 'user'), btn(T('SSL prüfen'), 'btn-ghost btn-sm', () => CF.go('ssl', { q: v }), 'lock')));
-            } catch (e) { fill(out, CF.msg('danger', e.message)); }
-        }, params);
-        shell(root, bar, out, el('p', { class: 'tiny faint', text: T('Gefragt wird der DNS-Server, den dieser Server benutzt. Auch eine IP-Adresse geht (Reverse DNS).') }));
     },
 };
 
