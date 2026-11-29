@@ -1,4 +1,4 @@
-/* Suchmaschine – Seite „Werkzeuge“: Übersicht mit Suche, Favoriten (☆) und „Zuletzt benutzt“ (nur im Browser gespeichert).
+/* Suchmaschine – Seite „Werkzeuge“: Übersicht mit Suche, Favoriten (☆) und „Zuletzt benutzt“ (Favoriten mit Konto beim Konto, sonst im Browser).
    Wird nur auf den Werkzeug-Seiten geladen. Die Werkzeuge selbst bringen ihre Skripte mit (app/modules/<id>/). */
 (function () {
 'use strict';
@@ -13,7 +13,25 @@ if (/[?&]a=tools(&|$)/.test(location.search) && !/[?&]tool=/.test(location.searc
 /* ---------- Werkzeuge: Suche, Favoriten (☆) und „Zuletzt benutzt“, alles nur im Browser gespeichert ---------- */
 var TF = 'sm_tools_fav', TR = 'sm_tools_recent';
 function tget(k) { try { var v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-function tset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function tsetLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+/* Mit Konto liegen die Favoriten beim Konto (gleich auf jedem Gerät), der Browser hält nur eine Kopie. Ohne Konto bleibt es beim Browser. */
+var favHost = $('[data-tools-fav-post]');
+function favPush(v) {
+    if (!favHost || !window.fetch) return;
+    var fd = new FormData();
+    fd.append('csrf', favHost.getAttribute('data-csrf'));
+    fd.append('ids', JSON.stringify(v));
+    fetch(favHost.getAttribute('data-tools-fav-post'), { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(function () {});
+}
+function tset(k, v) { tsetLocal(k, v); if (k === TF) favPush(v); }
+if (favHost) {
+    var favSrv = [];
+    try { favSrv = JSON.parse(favHost.getAttribute('data-tools-favs') || '[]'); } catch (e) {}
+    // Erster Besuch nach dem Update: Favoriten aus diesem Browser einmalig zum Konto umziehen
+    if (!favSrv.length && tget(TF).length && !localStorage.getItem(TF + '_moved')) favPush(tget(TF));
+    else tsetLocal(TF, favSrv);
+    try { localStorage.setItem(TF + '_moved', '1'); } catch (e) {}
+}
 var page = $('[data-tool-page]');
 if (page) {
     var tid = page.getAttribute('data-tool-page');

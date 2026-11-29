@@ -227,6 +227,7 @@ function smConfigKeys(): array
         'auto_update'   => $in(['0', '1']),
         'img_proxy'     => $in(['0', '1']),
         'shortener'     => $in(['0', '1']),
+        'brave_badge'   => $in(['0', '1']),
         'ipv4_host'     => function ($v) { return is_string($v) ? smCleanHostname($v) : null; },
         'sort_videos'   => $in(['date', 'rel']),
         'fallback_url'  => function ($v) { return is_string($v) && smFallbackValid($v) ? $v : null; },

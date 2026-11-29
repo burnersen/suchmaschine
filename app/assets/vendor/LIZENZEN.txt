@@ -35,3 +35,7 @@ Video-Werkzeug: Mediabunny 1.66.5 (app/modules/video/mediabunny.js, app/modules/
 Schrift: Inter (https://github.com/rsms/inter), SIL Open Font License 1.1
 
 Symbole: im Stil von Lucide (https://lucide.dev), ISC License
+
+Brave-Logo („Powered by Brave“ auf der Startseite, in app/lib/branding.php)
+  Simple Icons, https://simpleicons.org, CC0 1.0
+  Brave ist eine Marke von Brave Software, Inc.

@@ -57,11 +57,8 @@ $flash = smFlash();
 <?php endif; ?>
     <nav class="top__right">
 <?php if ($home): $homeTab = $tab ?? 'web'; ?>
-<?php if ($homeTab !== 'web'): ?>
-        <a class="top__link" href="<?= h(smBase()) ?>" data-tab-home="web"><?= h(t('Web')) ?></a>
-<?php endif; ?>
-<?php foreach (['images' => t('Bilder'), 'news' => t('News')] as $k => $v): ?>
-        <a class="top__link<?= $homeTab === $k ? ' is-active' : '' ?>" href="<?= h(smUrl(['t' => $k])) ?>" data-tab-home="<?= $k ?>"<?= $homeTab === $k ? ' aria-current="page"' : '' ?>><?= h($v) ?></a>
+<?php foreach (['web' => t('Web'), 'images' => t('Bilder'), 'news' => t('News')] as $k => $v): ?>
+        <a class="top__link<?= $homeTab === $k ? ' is-active' : '' ?>" href="<?= h($k === 'web' ? smBase() : smUrl(['t' => $k])) ?>" data-tab-home="<?= $k ?>"<?= $homeTab === $k ? ' aria-current="page"' : '' ?>><?= h($v) ?></a>
 <?php endforeach; ?>
 <?php endif; ?>
 <?php if ($me || smSetting('public') === '1'): ?>

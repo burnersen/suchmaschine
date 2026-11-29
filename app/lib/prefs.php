@@ -75,6 +75,17 @@ function smFallbackFromPost(): array
     return ['', t('Die eigene Suchmaschine muss mit https:// beginnen und {q} für den Suchbegriff enthalten, z. B. https://example.org/search?q={q}')];
 }
 
+/** Angeheftete Werkzeuge (☆): nur Kennungen, die es gibt, ohne Doppelte, höchstens 60 */
+function smCleanToolFavs($list): array
+{
+    $out = [];
+    foreach (is_array($list) ? $list : [] as $id) {
+        if (is_string($id) && preg_match('~^[a-z0-9_-]{1,40}$~', $id) && !in_array($id, $out, true)) $out[] = $id;
+        if (count($out) >= 60) break;
+    }
+    return $out;
+}
+
 /* ---------- Persönliche Einstellungen sichern und wiederherstellen ---------- */
 
 /** Alle persönlichen Einstellungen geprüft und bereinigt (für Import und zum Speichern) */
@@ -95,6 +106,7 @@ function smCleanPrefs(array $p): array
     if (isset($p['city']) && is_string($p['city'])) $out['city'] = trim(mb_substr(smPlain($p['city']), 0, 60));
     if (isset($p['weather_src']) && isset(smWeatherSources()[$p['weather_src']])) $out['weather_src'] = $p['weather_src'];
     foreach (['block', 'raise', 'lower'] as $k) $out[$k] = smCleanDomains($p[$k] ?? []);
+    $out['tool_favs'] = smCleanToolFavs($p['tool_favs'] ?? []);
     $out['bangs'] = smCleanBangs($p['bangs'] ?? []);
     $out['lenses'] = smCleanLenses($p['lenses'] ?? []);
     $out['bang_off'] = smCleanBangOff($p['bang_off'] ?? []);

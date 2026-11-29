@@ -2,6 +2,7 @@
 <main class="home">
     <h1 class="home__brand"><?= smLogoHtml(true) ?><span class="home__name"><?= smSiteNameHtml() ?></span></h1>
     <?php if ($tab !== 'web'): ?><p class="home__tab"><?= h(smTabs()[$tab]) ?></p><?php endif; ?>
+    <?= smBraveBadgeHtml($me ?? null) ?>
     <?php $big = true; require __DIR__ . '/_searchbox.php'; ?>
     <p class="home__hint"><?= t('Tipp: <kbd>/</kbd> springt ins Suchfeld') ?> · <?= t('<kbd>!w</kbd> Berlin sucht direkt bei Wikipedia') ?> · <?= t('<kbd>100 usd in eur</kbd> rechnet sofort') ?></p>
 <?php if (empty($me)): $fbMine = smFallbackFor(null); ?>
