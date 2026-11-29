@@ -2,7 +2,7 @@
 /* Suchmaschine – Datenordner, Datenbank (SQLite), Einstellungen, Cache, Zähler */
 defined('SM_VERSION') || exit;
 
-define('SM_SCHEMA', 9);
+define('SM_SCHEMA', 10);
 
 function smFatal(string $msg): void
 {
@@ -190,6 +190,16 @@ function smMigrate(PDO $pdo, int $from): void
         $pdo->exec("CREATE TABLE IF NOT EXISTS picsets (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT NOT NULL, src TEXT NOT NULL DEFAULT '',
             created INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL)");
         $pdo->exec('CREATE INDEX IF NOT EXISTS picsets_user ON picsets (user_id, created)');
+    }
+    if ($from < 10) {
+        // 4.2: Werkzeug „Drop“ (Dateien direkt von Gerät zu Gerät). Hier liegt nur die Vermittlung, alles verfällt nach 60 Sekunden:
+        // wer gerade da ist (lobby = Prüfsumme der Adresse mit Tages-Salz, room = Raum-Code) und die Nachrichten für den Verbindungsaufbau.
+        $pdo->exec("CREATE TABLE IF NOT EXISTS drop_peers (id TEXT PRIMARY KEY, lobby TEXT NOT NULL, room TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+            dev TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL)");
+        $pdo->exec('CREATE INDEX IF NOT EXISTS drop_peers_lobby ON drop_peers (lobby)');
+        $pdo->exec('CREATE INDEX IF NOT EXISTS drop_peers_room ON drop_peers (room)');
+        $pdo->exec("CREATE TABLE IF NOT EXISTS drop_signals (id INTEGER PRIMARY KEY AUTOINCREMENT, dst TEXT NOT NULL, src TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)");
+        $pdo->exec('CREATE INDEX IF NOT EXISTS drop_signals_dst ON drop_signals (dst)');
     }
     $pdo->exec('PRAGMA user_version = ' . SM_SCHEMA);
     $pdo->commit();

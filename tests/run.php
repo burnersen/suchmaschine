@@ -618,6 +618,41 @@ $rm($sandbox . '/GROSS');
 foreach ((array)glob($sandbox . '/*') as $l) if (is_link($l)) unlink($l);
 @rmdir($sandbox);
 
+/* ---------- Werkzeug „Drop“: Vermittlung für Direktverbindungen (nur Verbindungsaufbau, alles verfällt nach 60 Sekunden) ---------- */
+smModuleLib('drop');
+$t0 = 1800000000;
+check('Drop: gleiche IPv4-Adresse, gleiche Lobby, andere Adresse, andere Lobby', smDropLobby('203.0.113.7', $t0) === smDropLobby('203.0.113.7', $t0) && smDropLobby('203.0.113.7', $t0) !== smDropLobby('203.0.113.8', $t0));
+check('Drop: IPv6 zählt das Netz des Anschlusses (/64), nicht das einzelne Gerät', smDropLobby('2001:db8:1:2:aaaa::1', $t0) === smDropLobby('2001:db8:1:2:ffff:1:2:3', $t0) && smDropLobby('2001:db8:1:2::1', $t0) !== smDropLobby('2001:db8:1:3::1', $t0));
+check('Drop: IPv4 in IPv6-Schreibweise ist dieselbe Lobby', smDropLobby('::ffff:203.0.113.7', $t0) === smDropLobby('203.0.113.7', $t0));
+check('Drop: Lobby wechselt jeden Tag und enthält die Adresse nicht', smDropLobby('203.0.113.7', $t0) !== smDropLobby('203.0.113.7', $t0 + 86400) && strpos(smDropLobby('203.0.113.7', $t0), '203') !== 0 && strlen(smDropLobby('203.0.113.7', $t0)) === 32);
+$da = smDropPoll(['name' => "Anna\x07", 'dev' => 'iPhone / Safari', 'room' => 'new'], '203.0.113.7', $t0);
+check('Drop: erstes Lebenszeichen gibt Kennung, Schlüssel und Raum', (bool)preg_match('/^[a-f0-9]{20}$/', $da['id']) && $da['key'] === smDropKey($da['id']) && (bool)preg_match('/^\d{6}$/', $da['room']) && $da['peers'] === []);
+$db = smDropPoll(['name' => 'Ben', 'dev' => 'Windows PC / Chrome'], '203.0.113.7', $t0 + 1);
+same('Drop: zweites Gerät hinter derselben Adresse sieht das erste (ohne Steuerzeichen im Namen)', [['id' => $da['id'], 'name' => 'Anna', 'dev' => 'iPhone / Safari', 'via' => 'lan']], $db['peers']);
+$dc = smDropPoll(['name' => 'Cem'], '198.51.100.9', $t0 + 1);
+check('Drop: fremde Adresse sieht niemanden', $dc['peers'] === []);
+$dc = smDropPoll(['id' => $dc['id'], 'key' => $dc['key'], 'name' => 'Cem', 'room' => $da['room']], '198.51.100.9', $t0 + 2);
+same('Drop: mit Raum-Code sieht das fremde Gerät den Raum, aber nicht die Lobby', [$da['id'] => 'room'], array_column($dc['peers'], 'via', 'id'));
+check('Drop: falscher Raum-Code und gefälschter Schlüssel', smDropPoll(['id' => $dc['id'], 'key' => $dc['key'], 'room' => '12ab'], '198.51.100.9', $t0 + 2)['roomErr'] === 'code'
+    && smDropPoll(['id' => $da['id'], 'key' => str_repeat('0', 32)], '198.51.100.9', $t0 + 2)['id'] !== $da['id']);
+smQ('DELETE FROM drop_peers WHERE lobby = ? AND id NOT IN (?, ?)', [smDropLobby('198.51.100.9', $t0), $dc['id'], '']);
+smDropPoll(['id' => $dc['id'], 'key' => $dc['key'], 'name' => 'Cem', 'room' => $da['room'], 'send' => [[$da['id'], '{"t":"offer"}'], [$db['id'], 'nicht sichtbar'], [$da['id'], str_repeat('x', SM_DROP_MAX_BODY + 1)]]], '198.51.100.9', $t0 + 3);
+$da2 = smDropPoll(['id' => $da['id'], 'key' => $da['key'], 'name' => 'Anna', 'room' => $da['room']], '203.0.113.7', $t0 + 4);
+same('Drop: Nachricht kommt an, aber nur bei sichtbaren Geräten und nicht zu groß', [[$dc['id'], '{"t":"offer"}']], $da2['signals']);
+check('Drop: abgeholt ist gelöscht', smDropPoll(['id' => $da['id'], 'key' => $da['key'], 'room' => $da['room']], '203.0.113.7', $t0 + 5)['signals'] === [] && (int)smQ('SELECT COUNT(*) FROM drop_signals')->fetchColumn() === 0);
+for ($i = 0; $i < SM_DROP_MAX_QUEUE + 20; $i++) smDropPoll(['id' => $dc['id'], 'key' => $dc['key'], 'room' => $da['room'], 'send' => [[$da['id'], 'x']]], '198.51.100.9', $t0 + 6);
+same('Drop: Postfach eines Geräts läuft nicht über', SM_DROP_MAX_QUEUE, (int)smQ('SELECT COUNT(*) FROM drop_signals WHERE dst = ?', [$da['id']])->fetchColumn());
+$full = '';
+try { for ($i = 0; $i < SM_DROP_MAX_LOBBY + 5; $i++) smDropPoll([], '192.0.2.50', $t0 + 6); } catch (SmFail $e) { $full = $e->getMessage(); }
+check('Drop: eine Adresse kann die Lobby nicht fluten', $full !== '' && (int)smQ('SELECT COUNT(*) FROM drop_peers WHERE lobby = ?', [smDropLobby('192.0.2.50', $t0)])->fetchColumn() === SM_DROP_MAX_LOBBY);
+smDropLeave(['id' => $dc['id'], 'key' => 'falsch']);
+check('Drop: abmelden nur mit Schlüssel', (bool)smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$dc['id']])->fetch());
+smDropLeave(['id' => $dc['id'], 'key' => $dc['key']]);
+check('Drop: abmelden löscht Gerät und seine Nachrichten', !smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$dc['id']])->fetch() && !smQ('SELECT 1 FROM drop_signals WHERE src = ?', [$dc['id']])->fetch());
+smDropCleanup($t0 + 7 + SM_DROP_TTL);
+check('Drop: nach 60 Sekunden ohne Lebenszeichen ist alles weg', (int)smQ('SELECT COUNT(*) FROM drop_peers')->fetchColumn() === 0 && (int)smQ('SELECT COUNT(*) FROM drop_signals')->fetchColumn() === 0);
+check('Drop: Kürzel !drop, !senden und !p2p führen zum Werkzeug', smToolBang('drop') === ['drop', 'room'] && smToolBang('senden') === ['drop', 'room'] && strpos((string)(smBangTarget('!p2p 123456', null)['to'] ?? ''), 'tool=drop&room=123456') !== false);
+
 /* ---------- Zugang der Werkzeuge: öffentlich, nur mit Konto, aus (Verwaltung → Werkzeuge) ---------- */
 smSetup('Tester', 'geheim-12345', 'geheim-12345', '');
 $acct = ['id' => 1];
