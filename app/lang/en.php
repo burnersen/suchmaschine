@@ -1054,6 +1054,7 @@ return [
     'Geteilter Link' => 'Shared link',
     'Ohne Werbung lesen und drucken' => 'Read without ads and print',
     'Anmelden und ohne Werbung lesen' => 'Sign in and read without ads',
+    'Video abspielen oder schneiden' => 'Play or cut the video',
     'Kurzlink machen' => 'Make a short link',
     'Seite öffnen' => 'Open page',
     'Rezept drucken' => 'Print recipe',

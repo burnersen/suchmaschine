@@ -33,7 +33,15 @@ const BIG_FILE = 1.5e9;          // ab hier ein Hinweis zum Arbeitsspeicher
 const DISK_FROM = 300e6;         // größere Ergebnisse entstehen auf der Festplatte (privater Speicher des Browsers) statt im Arbeitsspeicher
 const MIN_SEG = 0.04;
 const CODECS = { avc: 'H.264', hevc: 'H.265 (HEVC)', av1: 'AV1', vp9: 'VP9', vp8: 'VP8' };
-const PROBE = { avc: 'avc1.640028', hevc: 'hvc1.1.6.L120.B0', av1: 'av01.0.08M.08', vp9: 'vp09.00.40.08' };
+/* Schreibweisen je Codec, mit denen der Browser nach seinen Fähigkeiten gefragt wird. Treiber und Browser sind wählerisch:
+   Manche Grafikkarten-Kodierer melden sich nur bei einem bestimmten Profil oder einer bestimmten Stufe. Darum mehrere Versuche. */
+const PROBE = {
+    avc: ['avc1.640028', 'avc1.64002a', 'avc1.640033', 'avc1.4d0028', 'avc1.4d002a', 'avc1.42e028', 'avc1.42002a', 'avc1.42001f'],
+    hevc: ['hvc1.1.6.L120.B0', 'hev1.1.6.L120.B0', 'hvc1.1.6.L123.B0', 'hev1.1.6.L123.B0', 'hvc1.1.6.L93.B0'],
+    av1: ['av01.0.08M.08', 'av01.0.09M.08', 'av01.0.12M.08', 'av01.0.05M.08'],
+    vp9: ['vp09.00.40.08', 'vp09.00.41.08', 'vp09.00.31.08'],
+};
+const PROBE_SIZES = [[1920, 1080], [1280, 720]];
 /* Bit pro Bildpunkt und Bild für H.264, die anderen Codecs brauchen für dieselbe Qualität weniger */
 const BPP = { compact: 0.045, balanced: 0.09, high: 0.16 };
 const CODEC_GAIN = { avc: 1, hevc: 0.65, av1: 0.55, vp9: 0.7 };
@@ -74,11 +82,16 @@ const even = n => Math.max(2, Math.round(n / 2) * 2);
 /** Aus „ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti Direct3D11 vs_5_0 ps_5_0, D3D11)“ wird „NVIDIA GeForce RTX 5070 Ti“ */
 function gpuName(raw) {
     if (!raw || /swiftshader|llvmpipe|software|basic render|softpipe/i.test(raw)) return '';
+    // Firefox nennt zum Schutz vor Wiedererkennung nur eine ähnliche Karte („…, or similar“). Dann stimmt nur der Hersteller.
+    if (/or similar\s*$/i.test(raw)) {
+        const v = /nvidia|amd|radeon|intel|apple|qualcomm|adreno|mali/i.exec(raw);
+        return v ? T('%s-Grafikkarte', v[0].replace(/radeon/i, 'AMD').replace(/adreno/i, 'Qualcomm').replace(/^nvidia$/i, 'NVIDIA').replace(/^amd$/i, 'AMD').replace(/^intel$/i, 'Intel').replace(/^apple$/i, 'Apple')) : '';
+    }
     let s = raw;
     const m = /^ANGLE \((.*)\)$/.exec(s);
     if (m) { const p = m[1].split(','); s = p[1] || p[0]; }
     return s.replace(/^\s*ANGLE Metal Renderer:\s*/i, '').replace(/\s*\(0x[0-9a-f]+\)/ig, '').replace(/\s+(Direct3D|OpenGL|Vulkan|Metal|D3D)\d*\b.*$/i, '')
-        .replace(/\/PCIe.*$/i, '').replace(/,? or similar$/i, '').replace(/\((R|TM)\)/g, '').replace(/\s+/g, ' ').trim();
+        .replace(/\/PCIe.*$/i, '').replace(/\((R|TM)\)/g, '').replace(/\s+/g, ' ').trim();
 }
 
 let hwPromise = null;
@@ -97,12 +110,23 @@ function detectHw() {
         } catch (e) { /* ohne WebGL bleibt der Name leer */ }
         if (!r.webcodecs) return r;
         const ok = async (cls, cfg) => { try { return !!(await cls.isConfigSupported(cfg)).supported; } catch (e) { return false; } };
-        await Promise.all(Object.entries(PROBE).map(async ([k, codec]) => {
-            const e = { codec, width: 1920, height: 1080, bitrate: 6e6, framerate: 30 };
-            const d = { codec, codedWidth: 1920, codedHeight: 1080 };
-            [r.enc[k], r.soft[k], r.dec[k]] = await Promise.all([
-                ok(VideoEncoder, Object.assign({ hardwareAcceleration: 'prefer-hardware' }, e)), ok(VideoEncoder, e),
-                ok(VideoDecoder, Object.assign({ hardwareAcceleration: 'prefer-hardware' }, d))]);
+        const MB = window.Mediabunny;
+        r.how = {};   // für die Diagnose: mit welcher Schreibweise die Grafikkarte zugesagt hat
+        await Promise.all(Object.entries(PROBE).map(async ([k, list]) => {
+            r.enc[k] = r.dec[k] = r.soft[k] = false;
+            for (const [w, h] of PROBE_SIZES) {
+                // Erst so fragen, wie später wirklich kodiert wird (Mediabunny wählt Profil und Stufe selbst), dann die Liste durchgehen
+                if (!r.enc[k] && MB && await MB.canEncodeVideo(k, { width: w, height: h, bitrate: 6e6, hardwareAcceleration: 'prefer-hardware' }).catch(() => false)) { r.enc[k] = true; r.how[k] = 'auto ' + w + '×' + h; }
+                if (!r.soft[k] && MB && await MB.canEncodeVideo(k, { width: w, height: h, bitrate: 6e6 }).catch(() => false)) r.soft[k] = true;
+                for (const codec of list) {
+                    const e = { codec, width: w, height: h, bitrate: 6e6, framerate: 30 };
+                    if (!r.enc[k]) for (const extra of [{}, { latencyMode: 'realtime' }, k === 'avc' ? { avc: { format: 'annexb' } } : null]) {
+                        if (extra && await ok(VideoEncoder, Object.assign({ hardwareAcceleration: 'prefer-hardware' }, e, extra))) { r.enc[k] = true; r.how[k] = codec + ' ' + w + '×' + h + (Object.keys(extra).length ? ' ' + JSON.stringify(extra) : ''); break; }
+                    }
+                    if (!r.soft[k] && await ok(VideoEncoder, e)) r.soft[k] = true;
+                    if (!r.dec[k] && await ok(VideoDecoder, { codec, codedWidth: w, codedHeight: h, hardwareAcceleration: 'prefer-hardware' })) r.dec[k] = true;
+                }
+            }
             if (r.enc[k]) r.soft[k] = true;
         }));
         return r;
@@ -113,15 +137,31 @@ function detectHw() {
 function hwBadge(hw) {
     const names = ['avc', 'hevc', 'av1'].filter(k => hw.enc[k] || hw.dec[k])
         .map(k => CODECS[k].replace(' (HEVC)', '') + ' (' + (hw.enc[k] && hw.dec[k] ? T('Kodieren und Dekodieren') : hw.enc[k] ? T('Kodieren') : T('Dekodieren')) + ')');
+    const canEnc = ['avc', 'hevc', 'av1'].some(k => hw.enc[k]);
     const b = el('div', { class: 'vd-hw' + (names.length ? ' on' : ''), 'data-vd-hw': names.length ? 'gpu' : 'cpu' });
     b.insertAdjacentHTML('beforeend', CF.icon('vdChip'));
+    const text = el('div', { class: 'vd-hwtext' });
     if (names.length) {
-        b.append(el('div', {}, el('strong', { text: hw.gpu ? T('GPU-Beschleunigung aktiv: %s', hw.gpu) : T('GPU-Beschleunigung aktiv') }),
-            el('small', { text: T('Hardware-Codecs: %s', names.join(', ')) })));
+        text.append(el('strong', { text: hw.gpu ? T('GPU-Beschleunigung aktiv: %s', hw.gpu) : T('GPU-Beschleunigung aktiv') }),
+            el('small', { text: T('Hardware-Codecs: %s', names.join(', ')) }));
+        if (!canEnc) text.append(el('small', { class: 'vd-moved', 'data-vd-noenc': '', text: /Firefox\//.test(navigator.userAgent)
+            ? T('Firefox lässt Webseiten nicht mit der Grafikkarte kodieren, Komprimieren rechnet darum der Prozessor. Mit Chrome oder Edge übernimmt das die Grafikkarte.')
+            : T('Der Browser bietet dieser Seite keinen Kodierer der Grafikkarte an. Komprimieren rechnet darum der Prozessor.') }));
     } else {
-        b.append(el('div', {}, el('strong', { text: T('CPU-Modus aktiv') }),
-            el('small', { text: hw.webcodecs ? T('Schneiden läuft ohne Rechenaufwand, Komprimieren rechnet der Prozessor.') : T('Schneiden klappt hier, zum Komprimieren fehlt diesem Browser die Technik (WebCodecs).') })));
+        text.append(el('strong', { text: T('CPU-Modus aktiv') }),
+            el('small', { text: hw.webcodecs ? T('Schneiden läuft ohne Rechenaufwand, Komprimieren rechnet der Prozessor.') : T('Schneiden klappt hier, zum Komprimieren fehlt diesem Browser die Technik (WebCodecs).') }));
     }
+    if (hw.webcodecs) {
+        // Diagnose: was der Browser je Codec gemeldet hat. Hilft beim Vergleich mit chrome://gpu („Video Acceleration Information“).
+        const yes = v => (v ? T('ja') : T('nein'));
+        const rows = ['avc', 'hevc', 'av1', 'vp9'].map(k => el('tr', {}, el('td', { text: CODECS[k] }), el('td', { text: yes(hw.enc[k]) }), el('td', { text: yes(hw.soft[k]) }), el('td', { text: yes(hw.dec[k]) })));
+        const ua = (/(Edg|OPR|Firefox|Chrome|Version)\/[\d.]+/.exec(navigator.userAgent) || [''])[0].replace('Version', 'Safari').replace('Edg', 'Edge') + ' · ' + (navigator.platform || '');
+        text.append(el('details', { class: 'vd-diag' }, el('summary', { text: T('Diagnose') }),
+            el('table', {}, el('tr', {}, el('th', { text: T('Codec') }), el('th', { text: T('Kodieren GPU') }), el('th', { text: T('Kodieren CPU') }), el('th', { text: T('Dekodieren GPU') })), rows),
+            el('p', { class: 'small muted', 'data-vd-diag': '', text: ua + (hw.gpu ? ' · ' + hw.gpu : '') + (Object.keys(hw.how || {}).length ? ' · ' + Object.entries(hw.how).map(([k, v]) => k + ': ' + v).join(', ') : '') }),
+            el('p', { class: 'small muted', text: T('Ob die Grafikkarte kodieren darf, entscheidet der Browser. In Chrome und Edge zeigt die Seite chrome://gpu unter „Video Acceleration Information“, welche Kodierer er freigibt. Steht dort bei „Encoding“ nichts, hilft meist ein aktueller Grafiktreiber und eingeschaltete Hardwarebeschleunigung in den Browser-Einstellungen.') })));
+    }
+    b.append(text);
     return b;
 }
 
@@ -136,27 +176,69 @@ async function opfsDir(create) {
 async function opfsPurge() {
     try { const root = await navigator.storage.getDirectory(); await root.removeEntry(OPFS_DIR, { recursive: true }); } catch (e) { /* nichts da */ }
 }
+/** Was dieser Browser für große Ergebnisse kann: 'folder' (direkt in einen Ordner schreiben), 'store' (Browser-Speicher), 'memory' */
+function bigMode() {
+    if (typeof window.showDirectoryPicker === 'function') return 'folder';
+    return navigator.storage && navigator.storage.getDirectory && window.FileSystemFileHandle && 'createWritable' in FileSystemFileHandle.prototype ? 'store' : 'memory';
+}
+/** Freier Platz im Browser-Speicher in Byte (null = unbekannt) */
+async function storeFree() {
+    try { const e = await navigator.storage.estimate(); return e.quota ? Math.max(0, e.quota - (e.usage || 0)) : null; } catch (e) { return null; }
+}
+/** Freien Dateinamen im Ordner finden: aus „film.mp4“ wird „film (2).mp4“, wenn es die Datei schon gibt */
+async function freeName(dir, name) {
+    const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+    for (let i = 1; i < 500; i++) {
+        const n = i === 1 ? name : stem + ' (' + i + ')' + ext;
+        try { await dir.getFileHandle(n); } catch (e) { return n; }
+    }
+    return stem + ' ' + CF.uid() + ext;
+}
 /**
- * Ziel für eine Ausgabedatei: bis DISK_FROM im Arbeitsspeicher, darüber im privaten Speicher des Browsers auf der Festplatte.
- * Liefert { target, disk, finish(mime) → Blob, discard() }.
+ * Ziel für eine Ausgabedatei. o = { estimate, disk (erzwingen), dir (Ordner des Besuchers), name }
+ *   Ordner gewählt:  direkt dorthin schreiben, ohne Größengrenze und ohne zweite Kopie
+ *   groß, kein Ordner: privater Speicher des Browsers auf der Festplatte (begrenzt durch dessen Kontingent)
+ *   sonst:           Arbeitsspeicher
+ * Liefert { target, disk, saved (Name im Ordner oder ''), finish(mime) → Blob, discard() }.
  */
-async function makeTarget(estimate, forceDisk) {
+async function makeTarget(o) {
     const MB = window.Mediabunny;
-    if (estimate > DISK_FROM || forceDisk) {
+    const stream = w => new MB.StreamTarget(w, { chunked: true, chunkSize: 8 * 1024 * 1024 });
+    if (o.dir) {
+        const name = await freeName(o.dir, o.name);
+        const fh = await o.dir.getFileHandle(name, { create: true });
+        const w = await fh.createWritable();
+        return {
+            target: stream(w), disk: true, saved: name,
+            finish: async () => fh.getFile(),
+            discard: async () => { try { await w.abort(); } catch (e) { /* schon zu */ } try { await o.dir.removeEntry(name); } catch (e) { /* schon weg */ } },
+        };
+    }
+    if (o.estimate > DISK_FROM || o.disk) {
+        let dir = null, name = '', w = null, fh = null;
         try {
-            const dir = await opfsDir(true);
-            const name = CF.uid() + '.bin';
-            const fh = await dir.getFileHandle(name, { create: true });
-            const w = await fh.createWritable();
+            dir = await opfsDir(true);
+            name = CF.uid() + '.bin';
+            fh = await dir.getFileHandle(name, { create: true });
+            w = await fh.createWritable();
+        } catch (e) { w = null; /* kein Zugriff (z. B. privates Fenster): dann eben im Arbeitsspeicher */ }
+        if (w) {
+            // Der Browser schreibt erst in eine Zwischendatei und kopiert am Ende: es braucht etwa den doppelten Platz
+            const free = await storeFree();
+            if (free != null && o.estimate * 2.1 > free) {
+                try { await w.abort(); } catch (e) { /* egal */ }
+                try { await dir.removeEntry(name); } catch (e) { /* egal */ }
+                throw Object.assign(new Error('store full'), { vdFull: free });
+            }
             return {
-                target: new MB.StreamTarget(w, { chunked: true, chunkSize: 4 * 1024 * 1024 }), disk: true,
+                target: stream(w), disk: true, saved: '',
                 finish: async mime => { const f = await fh.getFile(); return f.slice(0, f.size, mime); },
                 discard: async () => { try { await w.abort(); } catch (e) { /* schon zu */ } try { await dir.removeEntry(name); } catch (e) { /* schon weg */ } },
             };
-        } catch (e) { /* kein Zugriff (z. B. privates Fenster): dann eben im Arbeitsspeicher */ }
+        }
     }
     const target = new MB.BufferTarget();
-    return { target, disk: false, finish: async mime => { const b = new Blob([target.buffer], { type: mime }); target.buffer = null; return b; }, discard: async () => { target.buffer = null; } };
+    return { target, disk: false, saved: '', finish: async mime => { const b = new Blob([target.buffer], { type: mime }); target.buffer = null; return b; }, discard: async () => { target.buffer = null; } };
 }
 
 /* ---------- Ausgabeformat ---------- */
@@ -193,11 +275,11 @@ CF.views.video = {
             gen: 0, src: null, objUrl: '', input: null, info: null, editable: false, why: '', playable: true,
             dur: 0, t0: 0, pos: 0, fd: 1 / 30, keys: [], keysDone: false,
             segs: [], sel: null, pin: null, cutMode: 'keep', join: { keep: false, remove: true }, snap: true, zoom: 1,
-            tab: 'cut', results: [], busy: null, hw: { gpu: '', webcodecs: false, enc: {}, dec: {}, soft: {} },
+            tab: 'cut', results: [], busy: null, outDir: null, free: null, hw: { gpu: '', webcodecs: false, enc: {}, dec: {}, soft: {} },
             cmp: { res: 'orig', preset: 'balanced', codec: 'avc', kbit: 2500, resTouched: false },
         };
         let segSeq = 0, stopAt = null, raf = 0;
-        opfsPurge();
+        opfsPurge().then(storeFree).then(f => { st.free = f; if (st.src) renderNotes(); });
 
         /* ----- Gerüst ----- */
         const hwBox = el('div', { class: 'vd-hwbox' });
@@ -277,12 +359,17 @@ CF.views.video = {
             return load({ kind: 'file', file, name: file.name || 'video', size: file.size });
         }
         function loadUrl(raw) {
-            let u = null;
-            try { u = new URL(String(raw).trim(), location.href); } catch (e) { u = null; }
+            let text = String(raw).trim(), u = null, upgraded = false;
+            // „example.org/film.mp4“ ohne Anfang: https ergänzen
+            if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?\//i.test(text)) text = 'https://' + text;
+            try { u = new URL(text, location.href); } catch (e) { u = null; }
+            // http-Links: Die Seite darf fremde Videos nur über https laden, darum umstellen (die meisten Server bieten beides)
+            if (u && u.protocol === 'http:' && u.origin !== location.origin) { u.protocol = 'https:'; upgraded = true; }
             if (!u || (u.protocol !== 'https:' && u.origin !== location.origin)) {
                 CF.toast(T('Bitte einen vollständigen Link eingeben, der mit https:// beginnt.'), 'warn', 4000);
                 return null;
             }
+            if (upgraded) CF.toast(T('Der Link wurde auf https umgestellt.'), 'info', 3000);
             let name = 'video';
             try { name = decodeURIComponent(u.pathname.split('/').pop() || '') || u.hostname; } catch (e) { name = u.hostname; }
             urlInp.value = u.href;
@@ -747,7 +834,10 @@ CF.views.video = {
             fill(cutSummary,
                 el('strong', { text: join ? T('Es entsteht 1 Datei aus %s Teilen', ps.length) : ps.length === 1 ? T('Es entsteht 1 Datei') : T('Es entstehen %s Dateien', ps.length) }),
                 el('span', { class: 'muted', text: ' · ' + fmtDur(total) + (est ? ' · ' + T('etwa %s', fmtSize(est)) : '') }),
-                el('ol', { class: 'vd-parts' }, rows));
+                el('ol', { class: 'vd-parts' }, rows),
+                est > DISK_FROM && bigMode() === 'folder' ? el('div', { class: 'muted', 'data-vd-folder': '', text: st.outDir
+                    ? T('Wird direkt in den Ordner „%s“ geschrieben.', st.outDir.name)
+                    : T('Großes Ergebnis: Beim Export fragt der Browser nach einem Ordner und schreibt direkt dorthin.') }) : null);
         }
 
         /* ----- Verlustfreies Kopieren ----- */
@@ -769,7 +859,7 @@ CF.views.video = {
             const C = OUT[pick.id];
             const length = ranges.reduce((a, r) => a + r.end - r.start, 0);
             const estimate = st.src.size && st.dur ? st.src.size * length / st.dur : 0;
-            const tgt = await makeTarget(estimate, opts && opts.disk);
+            const tgt = await makeTarget({ estimate, disk: opts && opts.disk, dir: opts && opts.dir, name: opts && opts.fileName ? opts.fileName(C.ext) : 'video.' + C.ext });
             const out = new MB.Output({ format: C.make(MB, !tgt.disk && estimate < 150e6), target: tgt.target });
             job.cancel = async () => { job.cancelled = true; };
             try {
@@ -848,7 +938,7 @@ CF.views.video = {
                 if (job.cancelled) { await out.cancel(); await tgt.discard(); return null; }
                 await out.finalize();
                 const blob = await tgt.finish(C.mime);
-                return { blob, ext: C.ext, dur: offset, discard: tgt.discard, disk: tgt.disk, dropped: auds.length - tracks.length };
+                return { blob, ext: C.ext, dur: offset, discard: tgt.saved ? null : tgt.discard, disk: tgt.disk, saved: tgt.saved, dropped: auds.length - tracks.length };
             } catch (e) {
                 try { await out.cancel(); } catch (e2) { /* egal */ }
                 await tgt.discard();
@@ -890,6 +980,9 @@ CF.views.video = {
             const join = st.join[st.cutMode] && ps.length > 1;
             const stem = baseName(st.src.name);
             const groups = join ? [ps] : ps.map(p => [p]);
+            const total = st.src.size && st.dur ? st.src.size * ps.reduce((a, p) => a + p.end - p.start, 0) / st.dur : 0;
+            const dir = await askFolder(total, opts);
+            if (dir === false) { CF.toast(T('Kein Ordner gewählt, der Export wurde nicht gestartet.'), 'warn', 4000); return null; }
             const job = progressUi(cutProgress, T('Wird geschnitten'));
             setBusy(job);
             clearResults();
@@ -900,23 +993,24 @@ CF.views.video = {
                     const g = groups[i];
                     const sub = { cancelled: false, cancel: null, progress: p => job.progress((i + p) / groups.length, groups.length > 1 ? T('Teil %s von %s', i + 1, groups.length) : null) };
                     job.cancel = async () => { job.cancelled = true; sub.cancelled = true; };
-                    const r = await copyRanges(g.map(p => ({ start: p.start + st.t0, end: p.end + st.t0 })), sub, Object.assign({ strict: st.cutMode === 'remove' }, opts));
+                    const label = join ? (st.cutMode === 'remove' ? T('geschnitten') : T('zusammen')) : (cleanName(g[0].name) || T('teil%s', g[0].no));
+                    const fileName = ext => stem + '_' + label + '.' + ext;
+                    const r = await copyRanges(g.map(p => ({ start: p.start + st.t0, end: p.end + st.t0 })), sub, Object.assign({ strict: st.cutMode === 'remove' }, opts, { dir, fileName }));
                     if (!r || job.cancelled) break;
                     dropped = Math.max(dropped, r.dropped);
-                    const label = join ? (st.cutMode === 'remove' ? T('geschnitten') : T('zusammen')) : (cleanName(g[0].name) || T('teil%s', g[0].no));
-                    made.push(addResult(stem + '_' + label + '.' + r.ext, r));
+                    made.push(addResult(fileName(r.ext), r));
                 }
                 job.progress(1);
             } catch (e) {
                 if (window.console) console.error(e);
-                CF.toast(T('Der Export ist fehlgeschlagen: %s', e.message || String(e)), 'bad', 6000);
+                CF.toast(T('Der Export ist fehlgeschlagen: %s', explain(e)), 'bad', 9000);
             }
             cutProgress.hidden = true;
             setBusy(null);
             renderResults(dropped ? T('Hinweis: %s Tonspur(en) passten nicht in das Zielformat und fehlen.', dropped) : '');
             renderCutSummary();
             if (made.length && !job.cancelled) {
-                CF.toast(made.length === 1 ? T('Fertig: 1 Datei') : T('Fertig: %s Dateien', made.length), 'ok');
+                doneToast(made, dir);
                 if (!(opts && opts.quiet)) downloadAll(made);
             }
             return made;
@@ -1007,6 +1101,10 @@ CF.views.video = {
             const c = st.cmp, { w, h, p } = targetSize(), bitrate = videoBitrate();
             const cid = c.codec === 'vp9' ? 'webm' : 'mp4';
             const C = OUT[cid];
+            const estimate = (bitrate + AUDIO_RATE[c.preset]) / 8 * st.dur;
+            const outName = baseName(st.src.name) + '_' + (c.res === 'orig' ? T('komprimiert') : p + 'p') + '.' + C.ext;
+            const dir = await askFolder(estimate, opts);
+            if (dir === false) { CF.toast(T('Kein Ordner gewählt, der Export wurde nicht gestartet.'), 'warn', 4000); return null; }
             const job = progressUi(cmpProgress, T('Wird komprimiert'));
             setBusy(job);
             cmpResult.hidden = true;
@@ -1014,12 +1112,11 @@ CF.views.video = {
             let made = null, used = 'CPU';
             try {
                 const plan = await audioPlan(cid, c.preset);
-                const hwOk = st.hw.enc[c.codec] && await MB.canEncodeVideo(c.codec, { width: w, height: h, bitrate, hardwareAcceleration: 'prefer-hardware' }).catch(() => false);
+                const hwOk = await MB.canEncodeVideo(c.codec, { width: w, height: h, bitrate, hardwareAcceleration: 'prefer-hardware' }).catch(() => false);
                 const softOk = hwOk || await MB.canEncodeVideo(c.codec, { width: w, height: h, bitrate }).catch(() => false);
                 if (!softOk) throw new Error(T('%s in %s kann dieser Browser nicht kodieren. Wähle eine kleinere Auflösung oder einen anderen Codec.', CODECS[c.codec], w + ' × ' + h));
-                const estimate = (bitrate + AUDIO_RATE[c.preset]) / 8 * st.dur;
                 const run = async accel => {
-                    const tgt = await makeTarget(estimate, opts && opts.disk);
+                    const tgt = await makeTarget({ estimate, disk: opts && opts.disk, dir, name: outName });
                     const out = new MB.Output({ format: C.make(MB, !tgt.disk && estimate < 150e6), target: tgt.target });
                     try {
                         const conv = await MB.Conversion.init({
@@ -1032,7 +1129,7 @@ CF.views.video = {
                         job.cancel = async () => { job.cancelled = true; await conv.cancel(); };
                         await conv.execute();
                         if (job.cancelled) { await tgt.discard(); return null; }
-                        return { blob: await tgt.finish(C.mime), ext: C.ext, dur: st.dur, discard: tgt.discard, disk: tgt.disk };
+                        return { blob: await tgt.finish(C.mime), ext: C.ext, dur: st.dur, discard: tgt.saved ? null : tgt.discard, disk: tgt.disk, saved: tgt.saved };
                     } catch (e) {
                         try { await out.cancel(); } catch (e2) { /* egal */ }
                         await tgt.discard();
@@ -1052,7 +1149,7 @@ CF.views.video = {
                 } else r = await run('no-preference');
                 if (r) {
                     job.progress(1);
-                    made = addResult(baseName(st.src.name) + '_' + (c.res === 'orig' ? T('komprimiert') : p + 'p') + '.' + r.ext, r);
+                    made = addResult(outName, r);
                     made.used = used;
                     made.note = plan.note;
                     made.w = w;
@@ -1060,7 +1157,7 @@ CF.views.video = {
                 }
             } catch (e) {
                 if (window.console) console.error(e);
-                CF.toast(T('Das Komprimieren ist fehlgeschlagen: %s', e.message || String(e)), 'bad', 7000);
+                CF.toast(T('Das Komprimieren ist fehlgeschlagen: %s', explain(e)), 'bad', 9000);
             }
             cmpProgress.hidden = true;
             setBusy(null);
@@ -1076,7 +1173,7 @@ CF.views.video = {
                     el('p', { class: 'small muted', text: T('Kodiert mit %s in %s', used === 'GPU' ? T('der Grafikkarte') : T('dem Prozessor'), fmtDur(secs)) + (made.note ? ' · ' + made.note : '') }));
                 cmpResult.hidden = false;
                 renderResults(made.note);
-                CF.toast(T('Fertig: 1 Datei'), 'ok');
+                doneToast([made], dir);
                 if (!(opts && opts.quiet)) downloadAll([made]);
             } else renderResults('');
             const go = panel.querySelector('[data-vd-compress]');
@@ -1086,15 +1183,45 @@ CF.views.video = {
 
         /* ----- Ergebnisse ----- */
 
+        /**
+         * Großes Ergebnis? Dann fragt der Browser nach einem Ordner, in den direkt geschrieben wird (Chrome, Edge am Computer).
+         * Muss gleich auf den Klick folgen. Liefert den Ordner, null (ohne Ordner weiter) oder false (Besucher hat abgebrochen).
+         */
+        async function askFolder(estimate, opts) {
+            if (opts && 'dir' in opts) return opts.dir;
+            if (estimate <= DISK_FROM || bigMode() !== 'folder' || (opts && opts.quiet)) return null;
+            if (st.outDir) {
+                try { if ((await st.outDir.queryPermission({ mode: 'readwrite' })) === 'granted') return st.outDir; } catch (e) { /* neu fragen */ }
+            }
+            try {
+                st.outDir = await window.showDirectoryPicker({ id: 'smvideo', mode: 'readwrite', startIn: 'videos' });
+                return st.outDir;
+            } catch (e) {
+                st.outDir = null;
+                return e && e.name === 'AbortError' ? false : null;   // anderes Problem (z. B. vom Browser verboten): dann über den Browser-Speicher
+            }
+        }
+        /** Fehler in verständliche Worte fassen */
+        function explain(e) {
+            if (e && e.vdFull != null) return T('Im Zwischenspeicher des Browsers ist zu wenig Platz (frei: %s). Mit Chrome oder Edge am Computer wird direkt in einen Ordner geschrieben, dann gibt es keine Grenze.', fmtSize(e.vdFull));
+            if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''))) return T('Der Speicherplatz reicht nicht für das Ergebnis.');
+            if (e && e.name === 'NotAllowedError') return T('Der Browser hat das Schreiben in den Ordner nicht erlaubt.');
+            return (e && e.message) || String(e);
+        }
+        function doneToast(made, dir) {
+            if (made.some(m => m.saved)) CF.toast(made.length === 1 ? T('Gespeichert im Ordner „%s“', dir.name) : T('%s Dateien gespeichert im Ordner „%s“', made.length, dir.name), 'ok', 5000);
+            else CF.toast(made.length === 1 ? T('Fertig: 1 Datei') : T('Fertig: %s Dateien', made.length), 'ok');
+        }
+
         function addResult(name, r) {
-            const res = { name, blob: r.blob, url: URL.createObjectURL(r.blob), dur: r.dur, discard: r.discard, disk: r.disk };
+            const res = { name: r.saved || name, blob: r.blob, url: r.saved ? '' : URL.createObjectURL(r.blob), dur: r.dur, discard: r.discard, disk: r.disk, saved: !!r.saved };
             st.results.push(res);
             return res;
         }
-        /** Speicher freigeben: Adressen der Ergebnisse, ihre Daten und Dateien im privaten Speicher des Browsers */
+        /** Speicher freigeben: Adressen der Ergebnisse, ihre Daten und Dateien im privaten Speicher des Browsers. Im Ordner Gespeichertes bleibt. */
         function clearResults() {
             for (const r of st.results) {
-                URL.revokeObjectURL(r.url);
+                if (r.url) URL.revokeObjectURL(r.url);
                 r.blob = null;
                 if (r.discard) r.discard();
             }
@@ -1110,23 +1237,34 @@ CF.views.video = {
         }
         /** Einzeln und mit Abstand, sonst sperrt der Browser mehrere Downloads auf einmal */
         async function downloadAll(list) {
-            for (let i = 0; i < list.length; i++) {
-                if (i) await CF.sleep(700);
-                if (st.results.includes(list[i])) download(list[i]);
+            let n = 0;
+            for (const r of list) {
+                if (r.saved) continue;
+                if (n++) await CF.sleep(700);
+                if (st.results.includes(r)) download(r);
             }
         }
         function renderResults(note) {
             if (!st.results.length) { resBox.hidden = true; return; }
             const rows = st.results.map(r => {
-                const a = el('a', { class: 'btn btn-second btn-sm', href: r.url, download: r.name, title: T('Herunterladen') });
-                a.insertAdjacentHTML('beforeend', CF.icon('download'));
-                a.append(el('span', { text: T('Herunterladen') }));
+                let a;
+                if (r.saved) {
+                    a = el('span', { class: 'badge ok vd-saved' });
+                    a.insertAdjacentHTML('beforeend', CF.icon('check'));
+                    a.append(el('span', { text: T('gespeichert') }));
+                } else {
+                    a = el('a', { class: 'btn btn-second btn-sm', href: r.url, download: r.name, title: T('Herunterladen') });
+                    a.insertAdjacentHTML('beforeend', CF.icon('download'));
+                    a.append(el('span', { text: T('Herunterladen') }));
+                }
                 return el('div', { class: 'vd-res', 'data-vd-result': r.name }, el('div', { class: 'vd-resname' }, el('strong', { text: r.name }), el('small', { class: 'muted', text: fmtSize(r.blob.size) + ' · ' + fmtDur(r.dur) })), a);
             });
+            const saved = st.results.some(r => r.saved), loose = st.results.some(r => !r.saved);
             fill(resBox, el('div', { class: 'card tight' },
                 el('div', { class: 'row between' }, el('h3', { text: T('Fertige Dateien') }), btn(T('Leeren'), 'btn-ghost btn-sm', () => { clearResults(); cmpResult.hidden = true; }, 'trash')),
                 note ? el('p', { class: 'small vd-moved', text: note }) : null, rows,
-                el('p', { class: 'small muted', text: T('Die Downloads starten von selbst. Falls der Browser nachfragt, mehrere Downloads erlauben oder die Knöpfe benutzen.') })));
+                saved && st.outDir ? el('p', { class: 'small muted', text: T('Die Dateien liegen fertig im Ordner „%s“.', st.outDir.name) }) : null,
+                loose ? el('p', { class: 'small muted', text: T('Die Downloads starten von selbst. Falls der Browser nachfragt, mehrere Downloads erlauben oder die Knöpfe benutzen.') }) : null));
             resBox.hidden = false;
         }
 
@@ -1149,7 +1287,16 @@ CF.views.video = {
         }
         function renderNotes() {
             const list = [];
-            if (st.src && st.src.size > BIG_FILE) list.push(msg('info', T('Große Datei (%s): Schneiden klappt, das Ergebnis wird auf der Festplatte zwischengelagert. Beim Komprimieren braucht es Geduld und freien Speicherplatz.', fmtSize(st.src.size))));
+            const size = st.src ? st.src.size : 0, mode = bigMode();
+            if (size > BIG_FILE && mode === 'folder') {
+                list.push(msg('info', T('Große Datei (%s): Beim Export wählst du einen Ordner, das Ergebnis wird direkt dorthin geschrieben. Eine Größengrenze gibt es so nicht, es zählt nur der freie Platz auf der Festplatte.', fmtSize(size))));
+            } else if (mode === 'store' && size > DISK_FROM && (size > BIG_FILE || (st.free != null && size * 2.1 > st.free))) {
+                list.push(msg(st.free != null && size * 2.1 > st.free ? 'warn' : 'info', st.free != null
+                    ? T('Große Datei (%s): Dieser Browser lagert große Ergebnisse in seinem eigenen Speicher zwischen. Frei sind dort %s, das reicht für Ergebnisse bis etwa %s. Ohne Grenze geht es mit Chrome oder Edge am Computer.', fmtSize(size), fmtSize(st.free), fmtSize(st.free / 2.1))
+                    : T('Große Datei (%s): Dieser Browser lagert große Ergebnisse in seinem eigenen Speicher zwischen, der Platz dort ist begrenzt. Ohne Grenze geht es mit Chrome oder Edge am Computer.', fmtSize(size))));
+            } else if (mode === 'memory' && size > 500e6) {
+                list.push(msg('warn', T('Große Datei (%s): Dieser Browser kann Ergebnisse nur im Arbeitsspeicher halten, ab etwa 1,5 GB wird es eng. Ohne Grenze geht es mit Chrome oder Edge am Computer.', fmtSize(size))));
+            }
             if (!st.playable) {
                 fill(noPrev, el('div', {}, el('strong', { text: T('Keine Vorschau') }), el('p', { class: 'small', text: st.editable
                     ? T('Dieser Browser kann das Format nicht abspielen. Schneiden nach Zeit klappt trotzdem.')
@@ -1217,7 +1364,7 @@ CF.views.video = {
 
         /* ----- Selbsttest ----- */
         if (selftest || params.selftest === 'api') {
-            const api = { st, MB, root, testBox, loadFile, loadUrl, load, unload, addSeg, parts, exportCut, compress, renderAll, paintSegs, renderPanel, detectHw, seek, tabs,
+            const api = { st, MB, root, testBox, bigMode, unloadResults: () => clearResults(), loadFile, loadUrl, load, unload, addSeg, parts, exportCut, compress, renderAll, paintSegs, renderPanel, detectHw, seek, tabs,
                 setMode: m => { st.cutMode = m; }, setJoin: v => { st.join[st.cutMode] = v; } };
             CF.videoApi = api;   // selftest=api: nur die Funktionen bereitstellen (für Tests mit eigenen Dateien)
             if (selftest) {

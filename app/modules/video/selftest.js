@@ -204,6 +204,28 @@ async function run() {
             verify('Schnitt über die Festplatte', await inspect(made[0].blob, [0]), { dur: 2, beeps: [0, 1], secs: [1] });
         } else row('Schnitt über die Festplatte', false, 'kein Ergebnis');
 
+        // Direkt in einen Ordner schreiben (Weg für sehr große Dateien). Als Ordner dient hier einer im privaten Speicher des Browsers,
+        // er verhält sich wie ein Ordner, den der Besucher im Dialog auswählt.
+        if (api.bigMode() !== 'memory') {
+            const rootDir = await navigator.storage.getDirectory();
+            const outDir = await rootDir.getDirectoryHandle('sm-video-selftest', { create: true });
+            try {
+                setSegs([[1, 3, 'Ordner']], 'keep', false);
+                const one = await api.exportCut({ quiet: true, dir: outDir });
+                const two = await api.exportCut({ quiet: true, dir: outDir });
+                const names = [];
+                for await (const k of outDir.keys()) names.push(k);
+                const want = one && one[0] ? one[0].name : '';
+                row('Ordner-Export: Datei liegt im gewählten Ordner', !!want && one[0].saved && !one[0].url && names.includes(want), names.sort().join(', '));
+                row('Ordner-Export: vorhandene Datei wird nicht überschrieben', !!(two && two[0]) && two[0].name !== want && names.includes(two[0].name), two && two[0] ? two[0].name : 'kein Ergebnis');
+                if (want) verify('Ordner-Export: Inhalt', await inspect(await (await outDir.getFileHandle(want)).getFile(), [0]), { dur: 2, beeps: [0, 1], secs: [1] });
+                api.unloadResults();
+                const after = [];
+                for await (const k of outDir.keys()) after.push(k);
+                row('Ordner-Export: „Leeren“ löscht gespeicherte Dateien nicht', after.length === names.length && names.length === 2, after.length + ' Dateien noch da');
+            } finally { await rootDir.removeEntry('sm-video-selftest', { recursive: true }).catch(() => {}); }
+        }
+
         state.textContent = 'Komprimierungs-Test …';
         api.st.tab = 'cmp';
         api.tabs.set('cmp');
