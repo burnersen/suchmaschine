@@ -2,7 +2,8 @@
 /* Werkzeug „Drop“: Vermittlung für den Verbindungsaufbau (WebRTC). Der Server sieht nie eine Datei und nie einen Text,
    er reicht nur für ein paar Sekunden die Angebote der Browser weiter (SDP, ICE). Alles verfällt nach SM_DROP_TTL Sekunden. */
 
-const SM_DROP_TTL = 60;          // so lange gilt ein Gerät ohne Lebenszeichen als da, so lange wartet eine Nachricht
+const SM_DROP_TTL = 60;          // so lange bleibt ein Gerät ohne Lebenszeichen gespeichert, so lange wartet eine Nachricht
+const SM_DROP_FRESH = 25;        // nur wer sich in dieser Zeit gemeldet hat, wird anderen gezeigt (geschlossene Seiten verschwinden so schnell)
 const SM_DROP_MAX_LOBBY = 24;    // Geräte hinter einer Adresse
 const SM_DROP_MAX_ROOM = 12;     // Geräte in einem Raum
 const SM_DROP_MAX_PEERS = 3000;  // Geräte insgesamt
@@ -95,8 +96,8 @@ function smDropPoll(array $d, string $ip, ?int $now = null): array
     // Die anderen: gleiche Lobby (selbes Netzwerk) oder gleicher Raum
     $peers = [];
     $st = $room !== ''
-        ? smQ('SELECT id, lobby, room, name, dev FROM drop_peers WHERE (lobby = ? OR room = ?) AND id <> ? ORDER BY id LIMIT 40', [$lobby, $room, $id])
-        : smQ('SELECT id, lobby, room, name, dev FROM drop_peers WHERE lobby = ? AND id <> ? ORDER BY id LIMIT 40', [$lobby, $id]);
+        ? smQ('SELECT id, lobby, room, name, dev FROM drop_peers WHERE (lobby = ? OR room = ?) AND id <> ? AND seen >= ? ORDER BY id LIMIT 40', [$lobby, $room, $id, $now - SM_DROP_FRESH])
+        : smQ('SELECT id, lobby, room, name, dev FROM drop_peers WHERE lobby = ? AND id <> ? AND seen >= ? ORDER BY id LIMIT 40', [$lobby, $id, $now - SM_DROP_FRESH]);
     foreach ($st->fetchAll() as $p) {
         $peers[$p['id']] = ['id' => $p['id'], 'name' => $p['name'], 'dev' => $p['dev'], 'via' => $p['lobby'] === $lobby ? 'lan' : 'room'];
     }

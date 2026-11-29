@@ -2,6 +2,7 @@
  * Suchmaschine – Werkzeug „Drop“ im echten Browser prüfen. Braucht Node.js und Playwright mit Chromium und eine laufende, eingerichtete Suchmaschine.
  *
  *   BASE=http://127.0.0.1:8765/ node tests/drop.js
+ *   SM_USER=Admin PASS=geheim node tests/drop.js      (prüft zusätzlich den Kontonamen)
  *   SHOTS=1 OUT=/tmp/drop node tests/drop.js      (mit Bildschirmfotos)
  *
  * 1. Selbsttest der Seite (?selftest=1): zwei Geräte auf einer Seite, echte Vermittlung, 2 MB mit Prüfsumme.
@@ -81,6 +82,18 @@ async function layout(pg, name) {
   await layout(P, 'handy-geraet');
   await layout(D, 'rechner-geraet');
 
+  // Neu laden (am Handy passiert das ständig): Das Gerät behält seine Kennung, es bleibt kein Doppelgänger zurück
+  const nameP = await P.textContent('.drop-me__name');
+  check('Ohne Konto: zufälliger Name, nicht änderbar', /^\S+ \S+$/.test(nameP) && (await P.$('.drop-me button')) === null, nameP);
+  await P.reload();
+  await P.waitForSelector('.drop-peer.is-open', { timeout: 40000 });
+  await P.reload();
+  await P.waitForSelector('.drop-peer.is-open', { timeout: 40000 });
+  await D.waitForSelector('.drop-peer.is-open', { timeout: 40000 });
+  await D.waitForTimeout(1500);
+  check('Nach zweimal Neuladen: Rechner sieht das Handy genau einmal', (await D.$$('.drop-peer')).length === 1, (await D.$$('.drop-peer')).length + ' Kacheln');
+  check('Nach zweimal Neuladen: Handy sieht sich nicht selbst, Name bleibt', (await P.$$('.drop-peer')).length === 1 && (await P.textContent('.drop-me__name')) === nameP, (await P.$$('.drop-peer')).length + ' Kacheln');
+
   // Datei vom Rechner zum Handy: 5 MB, am Handy annehmen
   const data = crypto.randomBytes(5 * 1024 * 1024);
   const sum = crypto.createHash('sha256').update(data).digest('hex');
@@ -149,6 +162,29 @@ async function layout(pg, name) {
   check('Handy: Einladungslink führt in den Raum', (await P.textContent('.drop-code')).replace(/\D/g, '') === code);
   await layout(P, 'handy-raum');
   if (SHOTS) await P.screenshot({ path: OUT + 'handy-390.png' });
+
+  // Mit Konto: fester Kontoname (SM_USER und PASS angeben, sonst übersprungen)
+  if (process.env.PASS) {
+    const user = process.env.SM_USER || 'Admin';
+    const acc = await br.newContext({ viewport: { width: 1280, height: 900 } });
+    const A = await acc.newPage();
+    watch(A, errs);
+    await A.goto(B + '?a=login');
+    await A.fill('input[name=name]', user);
+    await A.fill('input[name=pass]', process.env.PASS);
+    await Promise.all([A.waitForNavigation(), A.click('button[type=submit]')]);
+    await A.goto(URL_TOOL);
+    await A.waitForSelector('.drop-peer.is-open', { timeout: 40000 });
+    check('Mit Konto: eigener Name ist der Kontoname', (await A.textContent('.drop-me__name')) === user);
+    await D.waitForFunction(n => [...document.querySelectorAll('.drop-peer.is-open .drop-peer__name')].some(e => e.textContent === n), user, { timeout: 40000 });
+    check('Mit Konto: die anderen Geräte sehen den Kontonamen', true);
+    await A.goto(URL_TOOL + '&selftest=1');
+    await A.waitForSelector('[data-selftest="ok"], [data-selftest="fail"]', { timeout: 120000 });
+    check('Mit Konto: Selbsttest bestanden', (await A.getAttribute('[data-selftest]', 'data-selftest')) === 'ok');
+    await A.goto('about:blank');
+    await acc.close();
+    await D.waitForFunction(() => document.querySelectorAll('.drop-peer').length === 1, null, { timeout: 40000 });
+  }
 
   // Dunkles Design
   await D.emulateMedia({ colorScheme: 'dark' });

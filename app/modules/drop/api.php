@@ -5,7 +5,9 @@
  */
 return [
     'poll' => function (array $d, ?array $me): array {
-        return smDropPoll($d, smClientIp());
+        // Mit Konto zählt der Kontoname (den kann sich niemand ausdenken), ohne Konto der zufällige Name des Besuchs
+        if ($me) $d['name'] = (string)$me['name'];
+        return smDropPoll($d, smClientIp()) + ['name' => $me ? (string)$me['name'] : ''];
     },
     'leave' => function (array $d, ?array $me): array {
         smDropLeave($d);

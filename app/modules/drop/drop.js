@@ -29,8 +29,8 @@ const TEXT_MAX = 200000;
 const FILES_MAX = 500;
 const BIG = 150 * 1024 * 1024;    // ab hier lieber direkt auf die Festplatte schreiben, wenn der Browser das kann
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
-const POLL_FAST = 1500, POLL_IDLE = 5000, POLL_HIDDEN = 20000;
-const CONNECT_TIMEOUT = 40000;      // ein Gerät im Hintergrund meldet sich nur alle 20 Sekunden
+const POLL_FAST = 1500, POLL_IDLE = 5000, POLL_HIDDEN = 15000;
+const CONNECT_TIMEOUT = 40000;      // ein Gerät im Hintergrund meldet sich nur alle 15 Sekunden
 const FAST_FOR = 8000;              // so lange nach dem letzten Zeichen der Gegenseite wird schnell nachgefragt
 
 const canDisk = () => typeof window.showSaveFilePicker === 'function' && typeof window.showDirectoryPicker === 'function';
@@ -165,8 +165,8 @@ class Engine {
         this.dev = this.o.dev || '';
         this.roomWish = this.o.room || '';
         this.room = '';
-        this.id = '';
-        this.key = '';
+        this.id = this.o.id || '';     // Kennung vom letzten Mal (gleicher Tab, neu geladen): so bleibt kein Doppelgänger zurück
+        this.key = this.o.key || '';
         this.peers = new Map();
         this.transfers = new Map();
         this.outbox = [];
@@ -203,10 +203,11 @@ class Engine {
             const body = new URLSearchParams();
             body.set('csrf', CF.boot.csrf || '');
             body.set('data', JSON.stringify({ id: this.id, key: this.key }));
-            try {
-                fetch((CF.boot.base || './') + '?a=tools&tool=' + encodeURIComponent(CF.boot.tool || 'drop') + '&api=leave',
-                    { method: 'POST', body, credentials: 'same-origin', keepalive: true }).catch(() => { /* egal */ });
-            } catch (e) { /* egal */ }
+            const url = (CF.boot.base || './') + '?a=tools&tool=' + encodeURIComponent(CF.boot.tool || 'drop') + '&api=leave';
+            // sendBeacon kommt auch beim Schließen der Seite noch an (wichtig am iPhone), sonst der normale Weg
+            let sent = false;
+            try { sent = !!navigator.sendBeacon && navigator.sendBeacon(url, body); } catch (e) { sent = false; }
+            if (!sent) { try { fetch(url, { method: 'POST', body, credentials: 'same-origin', keepalive: true }).catch(() => { /* egal */ }); } catch (e) { /* egal */ } }
         }
     }
 
@@ -242,8 +243,8 @@ class Engine {
             const r = await this.api('poll', { id: this.id, key: this.key, name: this.name, dev: this.dev, room: this.roomWish, send });
             if (this.stopped) return;
             this.polls++;
-            this.id = r.id;
-            this.key = r.key;
+            if (r.id !== this.id) { this.id = r.id; this.key = r.key; this.emit('id', { id: r.id, key: r.key }); }
+            if (typeof r.name === 'string' && r.name !== '') this.name = r.name;   // angemeldet: der Server setzt den Kontonamen
             if (r.roomErr) { this.roomWish = ''; this.emit('roomerr', r.roomErr); }
             else if (this.roomWish === 'new' && r.room) this.roomWish = r.room;
             this.room = r.room || '';
@@ -739,15 +740,23 @@ function app(root, params) {
         fill(root, msg('danger', T('Dieser Browser kann keine Direktverbindungen aufbauen (WebRTC fehlt oder ist abgeschaltet).')));
         return null;
     }
-    let nick = CF.ls.get('drop.nick', '');
-    if (!nick) { nick = randomNick(); CF.ls.set('drop.nick', nick); }
+    // Name: mit Konto der Kontoname, sonst ein zufälliger für diesen Besuch. Gemerkt wird (wie die Kennung) nur im Tab, bis er geschlossen wird.
+    const ss = {
+        get(k) { try { return JSON.parse(sessionStorage.getItem('sm.drop.' + k)); } catch (e) { return null; } },
+        set(k, v) { try { sessionStorage.setItem('sm.drop.' + k, JSON.stringify(v)); } catch (e) { /* egal */ } },
+    };
+    const account = CF.boot.user && CF.boot.user.name ? String(CF.boot.user.name) : '';
+    let nick = account || ss.get('nick') || '';
+    if (!nick) { nick = randomNick(); ss.set('nick', nick); }
+    const old = ss.get('peer') || {};
     const dev = detectDev();
     const cards = new Map();   // Übertragung → Karte
 
-    const eng = new Engine({ name: nick, dev, room: cleanRoom(params.room), on: (type, data) => {
+    const eng = new Engine({ name: nick, dev, id: old.id, key: old.key, room: cleanRoom(params.room), on: (type, data) => {
         if (type === 'state') { drawMe(); drawRoom(); drawPeers(); }
         else if (type === 'transfer') drawTransfer(data);
         else if (type === 'text') addText(data);
+        else if (type === 'id') ss.set('peer', data);
         else if (type === 'roomerr') {
             CF.toast(data === 'full' ? T('Dieser Raum ist voll.') : T('Ein Raum-Code hat sechs Ziffern.'), 'bad', 3500);
             setUrl('');
@@ -774,15 +783,7 @@ function app(root, params) {
     function drawMe() {
         fill(meBox,
             el('div', { class: 'drop-me__ico', icon: isPhone(dev) || isTablet(dev) ? 'phoneDev' : 'monitor' }),
-            el('div', { class: 'drop-me__txt' }, el('div', { class: 'small muted', text: T('Dieses Gerät') }), el('div', { class: 'drop-me__name', text: nick }), el('div', { class: 'small muted', text: dev })),
-            ibtn('edit', T('Spitzname ändern'), async () => {
-                const v = await CF.prompt(T('Spitzname ändern'), T('So sehen dich die anderen Geräte'), nick, { input: { maxlength: 30 } });
-                if (v == null) return;
-                nick = cleanLabel(v, 30) || randomNick();
-                CF.ls.set('drop.nick', nick);
-                eng.setName(nick);
-                drawMe();
-            }));
+            el('div', { class: 'drop-me__txt' }, el('div', { class: 'small muted', text: T('Dieses Gerät') }), el('div', { class: 'drop-me__name', text: nick }), el('div', { class: 'small muted', text: dev })));
     }
 
     /* --- Raum: Code, Link, QR --- */
@@ -1086,7 +1087,7 @@ function selftest(root) {
         const tConn = performance.now() - t0;
         step(T('Direktverbindung steht (RTCDataChannel offen)'), true, Math.round(tConn) + ' ms, ' + T('%s Aufrufe beim Server', A.polls + B.polls));
         await until(() => B.peers.get(A.id).hi && A.peers.get(B.id).hi, 5000, 'hi');
-        step(T('Namen ausgetauscht'), B.peers.get(A.id).name === 'Selbsttest A' && A.peers.get(B.id).name === 'Selbsttest B');
+        step(T('Namen ausgetauscht'), B.peers.get(A.id).name === A.name && A.peers.get(B.id).name === B.name, A.name + ', ' + B.name);
 
         // Testdatei: 2 MB Zufall, Prüfsumme vorher und nachher
         const size = 2 * 1024 * 1024;
