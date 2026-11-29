@@ -10,6 +10,7 @@ return [
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
+    'offline' => true,
     'uses'    => ['kit/calc'],
     'scripts' => ['einheiten.js'],
     'instant' => 85,

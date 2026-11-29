@@ -55,6 +55,7 @@ return [
     'wasm'    => false,                          // WebAssembly in der CSP erlauben (Scan-Engine)
     'camera'  => false,                          // Kamera auf dieser Seite erlauben
     'media'   => false,                          // Videos und Ton vom Gerät (blob:) und von fremden https-Adressen abspielen und im Browser lesen
+    'offline' => false,                          // true = läuft ganz im Browser (kein api.php, kein Netz): die installierte App legt es auf dem Gerät ab
     'api'     => ['roll' => ['rate' => [30, 60], 'login' => false]],   // Aktionen aus api.php. rate = [Aufrufe, Sekunden]
     'instant' => 20,                             // hat instant.php. Zahl = Reihenfolge, kleine zuerst (Rechner: 90)
     'card'    => ['scripts' => ['card.js'], 'styles' => []],           // was card.php zusätzlich braucht

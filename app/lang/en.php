@@ -1250,4 +1250,9 @@ return [
     'Alles auf Empfehlung zurückstellen' => 'Reset everything to the recommendation',
     'Zugang zu den Werkzeugen gespeichert.' => 'Access to the tools saved.',
     'Alle Werkzeuge stehen wieder auf der Empfehlung.' => 'All tools are back on the recommendation.',
+    // Ohne Internet (installierte App)
+    'Werkzeuge ohne Internet öffnen' => 'Open tools that work offline',
+    'Gerade ohne Internet: Die %d Werkzeuge, die nur im Browser laufen, kannst du trotzdem benutzen. Die anderen sind ausgegraut.' => 'No internet right now: you can still use the %d tools that run entirely in your browser. The others are greyed out.',
+    'Als App gespeichert: %d Werkzeuge liegen auf diesem Gerät und laufen auch ohne Internet, zum Beispiel %s.' => 'Installed as an app: %d tools are stored on this device and also work offline, for example %s.',
+    'Tipp: Speicherst du die Seite als App auf dem Startbildschirm (PWA), laufen %d Werkzeuge auch ohne Internet, zum Beispiel %s.' => 'Tip: add this site to your home screen as an app (PWA) and %d tools also work offline, for example %s.',
 ];

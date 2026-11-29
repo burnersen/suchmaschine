@@ -12,6 +12,7 @@ return [
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, die Kamera bleibt auf dem Gerät. Nur das Link-Röntgen fragt den Server und braucht ein Konto. Kann öffentlich bleiben.',
     'app'     => true,
+    'offline' => true,
     'uses'    => ['cf/qr', 'cf/render', 'cf/bars', 'cf/numbers', 'cf/gs1', 'cf/ticket', 'cf/parse', 'cf/store', 'cf/engine'],
     'scripts' => ['scanner.js'],
     'wasm'    => true,

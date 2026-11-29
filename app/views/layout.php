@@ -5,7 +5,10 @@ $home = !empty($home);
 $bare = !empty($bare);
 $site = smSiteName();
 $logo = smLogoUrl();
-$flash = smFlash();
+$offcopy = !empty($offcopy);   // Fassung für das Gerät (ohne Internet): nichts Persönliches, keine Meldungen
+$flash = $offcopy ? [] : smFlash();
+// Installierte App: Kennung des Offline-Pakets, der Service Worker gleicht damit ab, was auf dem Gerät liegt
+$offKey = $offcopy || !empty($offline) ? '' : smOfflineKey($me);
 ?><!DOCTYPE html>
 <html lang="<?= h(smLang()) ?>" data-theme="<?= h(smTheme()) ?>" data-accent="<?= h(smAccent()) ?>">
 <head>
@@ -44,8 +47,8 @@ $flash = smFlash();
 <script src="<?= h(smAsset($js)) ?>" defer></script>
 <?php endforeach; ?>
 </head>
-<?php $tick = false; try { $tick = smHasUsersSafe() && smBangDue(); } catch (Throwable $e) {} ?>
-<body class="<?= $home ? 'is-home' : ($bare ? 'is-bare' : 'is-page') ?>"<?= smPrefs($me ?? null)['newtab'] ? ' data-newtab' : '' ?><?= $tick ? ' data-tick="' . h(smUrl(['a' => 'bangtick'])) . '"' : '' ?><?= empty($offline) ? ' data-sw="' . h(smUrl(['a' => 'sw'])) . '"' : '' ?>>
+<?php $tick = false; try { $tick = !$offcopy && smHasUsersSafe() && smBangDue(); } catch (Throwable $e) {} ?>
+<body class="<?= $home ? 'is-home' : ($bare ? 'is-bare' : 'is-page') ?>"<?= smPrefs($me ?? null)['newtab'] ? ' data-newtab' : '' ?><?= $tick ? ' data-tick="' . h(smUrl(['a' => 'bangtick'])) . '"' : '' ?><?= empty($offline) ? ' data-sw="' . h(smUrl(['a' => 'sw'])) . '"' : '' ?><?= $offKey !== '' ? ' data-offkey="' . h($offKey) . '" data-offpack="' . h(smUrl(['a' => 'tools', 'offpack' => 1])) . '"' : '' ?>>
 <div class="progress" aria-hidden="true"></div>
 <?php if (!$bare): ?>
 <header class="top<?= isset($q) ? ' top--results' : '' ?>">
@@ -72,7 +75,8 @@ $flash = smFlash();
             <svg class="ico ico--light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
             <svg class="ico ico--dark" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
         </button>
-<?php if ($me): ?>
+<?php if ($offcopy): ?>
+<?php elseif ($me): ?>
         <details class="menu">
             <summary class="avatar" aria-label="<?= h(t('Konto')) ?>"><?= h(mb_strtoupper(mb_substr($me['name'], 0, 1))) ?></summary>
             <div class="menu__panel">
@@ -94,7 +98,7 @@ $flash = smFlash();
     </nav>
 </header>
 <?php endif; ?>
-<?php if ($me && $me['is_admin'] && !$bare && empty($_COOKIE['sm_warn_off']) && ($warns = smPlanWarnings())): ?>
+<?php if ($me && $me['is_admin'] && !$bare && !$offcopy && empty($_COOKIE['sm_warn_off']) && ($warns = smPlanWarnings())): ?>
 <div class="warnbar" data-warnbar role="status">
     <span><strong><?= h(t('Guthaben wird knapp:')) ?></strong> <?= h(implode(' · ', $warns)) ?></span>
     <a href="<?= h(smUrl(['a' => 'admin', 'tab' => 'usage'])) ?>"><?= h(t('Verbrauch ansehen')) ?></a>
@@ -111,7 +115,7 @@ $flash = smFlash();
 <?= $content ?>
 <footer class="foot">
     <span><?= h(t('Ohne Werbung, ohne Tracking')) ?></span>
-<?php $provs = smHasUsersSafe() && $me ? smProvOrder() : []; ?>
+<?php $provs = smHasUsersSafe() && $me && !$offcopy ? smProvOrder() : []; ?>
 <?php if ($provs): ?>
     <span class="foot__sep">·</span>
     <span><?= h(t('Ergebnisse von %s', implode(', ', array_map(function ($i) { return smProviders()[$i]['name']; }, $provs)))) ?></span>

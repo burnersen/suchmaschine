@@ -12,6 +12,7 @@ return [
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser des Besuchers: Kein Video geht an deinen Server, es kostet weder Rechenzeit noch Speicher. Video-Links ruft der Browser direkt bei der fremden Adresse ab.',
     'app'     => true,
+    'offline' => true,
     'media'   => true,
     'scripts' => ['mediabunny.js', 'video.js'],
     'styles'  => ['video.css'],

@@ -120,6 +120,20 @@ foreach (array_unique($tm[1]) as $t) {
     if (preg_match_all('/\?a=asset&amp;f=([A-Za-z0-9\/._%-]+)&amp;v=/', $th, $am)) foreach ($am[1] as $f) $assets[rawurldecode($f)] = true;
 }
 foreach (array_keys($assets) as $f) $pages[] = '?a=asset&f=' . $f;
+// Ohne Internet (installierte App): Paket, jede Datei darin, jede Seite ohne Persönliches
+[$st, $pj] = req($base . '?a=tools&offpack=1');
+$pack = json_decode($pj, true);
+check('Offline-Paket: Liste kommt als JSON', $st === 200 && is_array($pack) && !empty($pack['pages']) && !empty($pack['files']), 'HTTP ' . $st);
+check('Offline-Paket: mehr als 20 Werkzeuge', count($pack['pages'] ?? []) > 20, (string)count($pack['pages'] ?? []));
+foreach ($pack['files'] ?? [] as $u) $pages[] = substr($u, 1);
+foreach ($pack['pages'] ?? [] as $p) {
+    $pages[] = substr($p['u'], 1);
+    [, $oh] = req($base . substr($p['u'], 1));
+    check('Offline-Seite ' . ($p['t'] ?: 'Übersicht') . ' ohne Persönliches', strpos($oh, 'data-csrf') === false && strpos($oh, 'name="csrf"') === false
+        && strpos($oh, 'menu__who') === false && ($p['t'] === '' || strpos($oh, '"csrf":""') !== false));
+}
+[$st] = req($base . '?a=tools&tool=dns&off=1');
+check('Offline-Seite eines Werkzeugs, das Netz braucht: 404', $st === 404, 'HTTP ' . $st);
 $pages[] = '?a=asset&f=vendor/zxing.js';
 $pages[] = '?a=tools&tool=feiertage&ics=1&y=2027&st=BY';
 [$st] = req($base . '?a=tools&tool=losen');
