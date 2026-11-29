@@ -359,12 +359,17 @@ CF.views.video = {
             return load({ kind: 'file', file, name: file.name || 'video', size: file.size });
         }
         function loadUrl(raw) {
-            let u = null;
-            try { u = new URL(String(raw).trim(), location.href); } catch (e) { u = null; }
+            let text = String(raw).trim(), u = null, upgraded = false;
+            // „example.org/film.mp4“ ohne Anfang: https ergänzen
+            if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?\//i.test(text)) text = 'https://' + text;
+            try { u = new URL(text, location.href); } catch (e) { u = null; }
+            // http-Links: Die Seite darf fremde Videos nur über https laden, darum umstellen (die meisten Server bieten beides)
+            if (u && u.protocol === 'http:' && u.origin !== location.origin) { u.protocol = 'https:'; upgraded = true; }
             if (!u || (u.protocol !== 'https:' && u.origin !== location.origin)) {
                 CF.toast(T('Bitte einen vollständigen Link eingeben, der mit https:// beginnt.'), 'warn', 4000);
                 return null;
             }
+            if (upgraded) CF.toast(T('Der Link wurde auf https umgestellt.'), 'info', 3000);
             let name = 'video';
             try { name = decodeURIComponent(u.pathname.split('/').pop() || '') || u.hostname; } catch (e) { name = u.hostname; }
             urlInp.value = u.href;

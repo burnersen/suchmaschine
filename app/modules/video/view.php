@@ -4,6 +4,9 @@
  * einen direkten Video-Link abspielen geht auch so. Helfer: $form, $g
  */
 $vdUrl = trim($g('u'));
+// http-Links auf https umstellen, „example.org/film.mp4“ ergänzen: Fremde Videos darf die Seite nur über https laden
+if (preg_match('~^http://~i', $vdUrl)) $vdUrl = 'https://' . substr($vdUrl, 7);
+elseif ($vdUrl !== '' && !preg_match('~^[a-z][a-z0-9+.-]*:~i', $vdUrl) && preg_match('~^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?/~i', $vdUrl)) $vdUrl = 'https://' . $vdUrl;
 $vdOk = (bool)preg_match('~^https://[^\s"\'<>]{4,2000}$~i', $vdUrl) && filter_var($vdUrl, FILTER_VALIDATE_URL) !== false;
 ?>
         <?= $form('video') ?>

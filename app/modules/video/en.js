@@ -149,4 +149,5 @@ CF.EN = Object.assign(CF.EN || {}, {
     'Große Datei (%s): Dieser Browser lagert große Ergebnisse in seinem eigenen Speicher zwischen. Frei sind dort %s, das reicht für Ergebnisse bis etwa %s. Ohne Grenze geht es mit Chrome oder Edge am Computer.': 'Large file (%s): this browser keeps large results in its own storage. %s are free there, enough for results up to about %s. Chrome or Edge on a computer have no limit.',
     'Große Datei (%s): Dieser Browser lagert große Ergebnisse in seinem eigenen Speicher zwischen, der Platz dort ist begrenzt. Ohne Grenze geht es mit Chrome oder Edge am Computer.': 'Large file (%s): this browser keeps large results in its own storage, where space is limited. Chrome or Edge on a computer have no limit.',
     'Große Datei (%s): Dieser Browser kann Ergebnisse nur im Arbeitsspeicher halten, ab etwa 1,5 GB wird es eng. Ohne Grenze geht es mit Chrome oder Edge am Computer.': 'Large file (%s): this browser can only keep results in memory, above about 1.5 GB it gets tight. Chrome or Edge on a computer have no limit.',
+    'Der Link wurde auf https umgestellt.': 'The link was switched to https.',
 });
