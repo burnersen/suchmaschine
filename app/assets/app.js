@@ -398,6 +398,39 @@
     if ($('[data-offline]')) {
         window.addEventListener('online', function () { location.reload(); });
         $$('[data-offline-retry]').forEach(function (a) { a.addEventListener('click', function (ev) { ev.preventDefault(); loading(true); location.reload(); }); });
+        // Liegen Werkzeuge auf dem Gerät, gibt es einen Knopf dorthin
+        var offLink = $('[data-offline-tools]');
+        if (offLink && window.caches && 'serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration().then(function (reg) {
+                return reg && caches.match(new URL('?sm-off=_', reg.scope).href);
+            }).then(function (hit) { if (hit) offLink.hidden = false; }).catch(function () {});
+        }
+    }
+
+    /* ---------- Installierte App: Werkzeuge für „ohne Internet“ auf dem Gerät ablegen (app/assets/sw.js) ----------
+       Jede Seite nennt die Kennung des Pakets. In der installierten App legt der Service Worker es an, sonst hält er nur
+       ein schon vorhandenes Paket aktuell (zum Beispiel nach dem Abmelden). */
+    var isApp = !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches
+        || matchMedia('(display-mode: minimal-ui)').matches)) || navigator.standalone === true;
+    if (isApp) root.classList.add('is-app');
+    var offKey = body.getAttribute('data-offkey');
+    if (offKey && swUrl && 'serviceWorker' in navigator && window.isSecureContext && navigator.onLine !== false) {
+        navigator.serviceWorker.ready.then(function (reg) {
+            if (reg.active) reg.active.postMessage({ type: 'offsync', key: offKey, url: body.getAttribute('data-offpack'), install: isApp });
+        }).catch(function () {});
+    }
+    // Hinweis in der Werkzeug-Übersicht: in der App „liegt schon auf dem Gerät“ statt „als App speichern“
+    $$('[data-offhint]').forEach(function (p) {
+        var span = $('span', p);
+        if (isApp && span && p.getAttribute('data-app-text')) span.textContent = p.getAttribute('data-app-text');
+    });
+    // Abgelegte Übersicht ohne Internet: Werkzeuge, die das Netz brauchen, ausgrauen
+    if ($('[data-offcopy]')) {
+        $$('.toolcard[data-tool]').forEach(function (a) {
+            if (a.hasAttribute('data-off')) return;
+            a.classList.add('is-needs-net');
+            a.setAttribute('aria-disabled', 'true');
+        });
     }
 
     /* ---------- Reiter (Einstellungen, Verwaltung): der aktive ist immer zu sehen, Schatten zeigen, dass man wischen kann ---------- */

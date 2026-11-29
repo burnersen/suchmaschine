@@ -21,6 +21,17 @@ function smPageTools(?array $me, bool $post): void
         http_response_code(204);
         exit;
     }
+    // Installierte App: welche Seiten und Dateien sie für „ohne Internet“ auf dem Gerät ablegen soll (app/assets/sw.js)
+    if (isset($_GET['offpack'])) {
+        smHeaders();
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(smOfflinePack($me), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    // ?off=1: Fassung der Seite für das Gerät, ohne Persönliches (kein Name, kein Formular-Kennzeichen, keine Meldungen).
+    // Nur für Werkzeuge, die ohne Internet laufen und die dieser Besucher benutzen darf, sonst 404 statt Weiterleitung.
+    $off = isset($_GET['off']);
     $tool = isset($_GET['tool']) && is_string($_GET['tool']) && smToolInfo($_GET['tool']) !== null ? $_GET['tool'] : '';
     // Ältere Adressen (?a=tools&qr=…, ?a=tools&new=…, ?a=tools&tool=losen) öffnen das passende Werkzeug
     if ($tool === '' && isset($_GET['qr']) && is_string($_GET['qr']) && smToolInfo('qr')) $tool = 'qr';
@@ -30,6 +41,10 @@ function smPageTools(?array $me, bool $post): void
     $allowed = $info !== null && smToolAllowed($tool, $me);
     // Haken des Moduls (tool.php): post = Formular ohne JavaScript, open = eigene Ausgabe vor der Seite, query = Felder → Anfrage,
     // error = Fehlertext statt Karte, boot = Daten für die App
+    if ($off && ($post || ($tool !== '' ? !($allowed && $info['offline']) : !smOfflineTools($me)))) {
+        http_response_code(404);
+        exit;
+    }
     $hooks = $allowed ? smModuleLoad($tool, 'tool') : null;
     if (!is_array($hooks)) $hooks = [];
     if ($post) {
@@ -66,12 +81,13 @@ function smPageTools(?array $me, bool $post): void
     if ($isApp && $allowed) {
         $boot = [
             'v' => SM_VERSION, 'lang' => smLang(), 'base' => smBase(), 'origin' => smOrigin(), 'tool' => $tool, 'tools' => array_keys(smTools()),
-            'csrf' => $me['csrf'] ?? '', 'user' => $me ? ['name' => $me['name'], 'admin' => (bool)$me['is_admin']] : null,
-            'login' => smUrl(['a' => 'login', 'next' => smSelf()]), 'search' => smBase() . '?q=',
-            'settings' => ['resolve' => (bool)$me, 'shortener' => smSetting('shortener') === '1' && smToolInfo('kurzlinks') !== null],
+            'csrf' => $off ? '' : ($me['csrf'] ?? ''), 'user' => $me && !$off ? ['name' => $me['name'], 'admin' => (bool)$me['is_admin']] : null,
+            'login' => smUrl(['a' => 'login', 'next' => $off ? smToolUrl($tool) : smSelf()]), 'search' => smBase() . '?q=',
+            'settings' => ['resolve' => (bool)$me && !$off, 'shortener' => !$off && smSetting('shortener') === '1' && smToolInfo('kurzlinks') !== null],
         ];
         if (isset($hooks['boot'])) $boot['data'] = $hooks['boot']($me);
     }
     smRender('tools', ['me' => $me, 'prefs' => smPrefs($me), 'title' => ($info ? t($info['name']) . ' – ' : '') . t('Werkzeuge') . ' – ' . smSiteName(),
+        'offcopy' => $off, 'offTools' => smOfflineTools($me),
         'tool' => $tool, 'info' => $info, 'allowed' => $allowed, 'isApp' => $isApp, 'card' => $card, 'toolErr' => $err, 'scripts' => $scripts, 'styles' => $styles, 'cfBoot' => $boot]);
 }

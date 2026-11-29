@@ -69,6 +69,8 @@ Eine Seite sammelt ihre Daten und ruft `smRender('vorlage', [...])`. Das setzt d
 | `page_admin.php`, `backup.php`, `update.php` | Verwaltung, Sicherung, Updates |
 | `serve.php` | Dateien ausliefern: CSS, JavaScript (auch `m/<id>/…` der Module), Manifest, Service Worker |
 
+**Ohne Internet:** Werkzeuge mit `'offline' => true` im Manifest legt die installierte App auf dem Gerät ab. `smOfflinePack()` in `modules.php` nennt Seiten und Dateien (`?a=tools&offpack=1`), `?a=tools&tool=<id>&off=1` ist die Fassung der Seite ohne Persönliches, `app/assets/sw.js` gleicht das Paket mit der Kennung `data-offkey` jeder Seite ab.
+
 Eine neue Datei in `app/lib/` muss in die Liste in `index.php`.
 
 ## Werkzeuge: app/modules/

@@ -491,6 +491,8 @@ foreach ((array)glob(SM_APP . '/modules/*', GLOB_ONLYDIR) as $dir) {
     foreach ((array)($m['uses'] ?? []) as $u) check($where . 'Baustein ' . $u . ' ist da', (bool)preg_match(SM_MOD_USES, $u) && is_file(SM_APP . '/assets/' . $u . '.js'));
     if (!empty($m['scripts']) && !empty($m['app'])) check($where . 'App meldet sich als CF.views.' . $id . ' an', strpos(implode('', array_map(function ($f) use ($dir) { return (string)file_get_contents($dir . '/' . $f); }, $m['scripts'])), 'CF.views.' . $id . ' = ') !== false);
     if (isset($m['api'])) check($where . 'api.php ist da', is_file($dir . '/api.php'));
+    // Ohne Internet: nur Browser-Apps ohne eigene Schnittstelle und ohne Formular, das zum Server geht
+    if (!empty($m['offline'])) check($where . 'offline nur für Browser-Apps ohne Server', !empty($m['app']) && !isset($m['api']) && !is_file($dir . '/api.php'));
     if (isset($m['instant'])) check($where . 'instant.php und card.php sind da', is_file($dir . '/instant.php') && is_file($dir . '/card.php'));
     foreach ((array)($m['bangs'] ?? []) as $t => $field) {
         if (is_int($t)) $t = $field;

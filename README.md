@@ -93,7 +93,7 @@ Die Keys trägst du nach der Installation unter **Verwaltung → Suchdienste** e
 - **Vorschläge beim Tippen:** aus den eigenen letzten Suchen (bleiben nur im Browser) und, wenn eingerichtet, von Brave.
 - **Hell und dunkel**, automatisch nach dem Gerät oder per Knopf.
 - **Deutsch und Englisch**, je nach Browser, umschaltbar unten auf der Seite.
-- **Für Handy und Rechner**, lässt sich auch als App auf den Startbildschirm legen.
+- **Für Handy und Rechner**, lässt sich auch als App auf den Startbildschirm legen. **Als App laufen rund 30 Werkzeuge auch ohne Internet**, etwa Video Studio, Rechner, QR-Codes und Scanner.
 - **Als Standardsuche im Browser** eintragbar (OpenSearch), z. B. in Firefox mit einem Klick.
 - **Konten:** Wer sich als Erster einträgt, wird Administrator und kann weitere Konten anlegen, etwa für die Familie. Jedes Konto hat eigene Einstellungen (Region, Sprache, SafeSearch, neuer Tab, Seiten oder endlos, Ersatz-Suchmaschine, Hilfen von Brave, Domain-Listen, Bangs, Linsen).
 - **Verwaltung** für den Administrator: Brave mit Keys, Stichtag, Limits und Status, Ersatz-Suchmaschine, Name der Suchmaschine, **eigenes Logo**, **Farbe**, Voreinstellungen für alle, Verbrauch mit Prognose, Kontingente pro Konto, Seite für Gäste offen oder nur mit Anmeldung, Bilder in voller Auflösung an oder aus, Sicherung der Einstellungen.

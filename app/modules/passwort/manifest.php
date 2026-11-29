@@ -11,6 +11,7 @@ return [
     'access' => 'public',
     'advice' => 'Läuft ganz im Browser, kein Passwort verlässt das Gerät. Kann öffentlich bleiben.',
     'app'     => true,
+    'offline' => true,
     'scripts' => ['words.js', 'passwort.js'],
     'instant' => 14,
     'card'    => ['scripts' => ['card.js']],

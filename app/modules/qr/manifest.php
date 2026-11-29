@@ -12,6 +12,7 @@ return [
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser. Nur „dynamische Codes“ (über Kurzlinks) brauchen ein Konto. Kann öffentlich bleiben.',
     'app'     => true,
+    'offline' => true,
     'uses'    => ['cf/qr', 'cf/render', 'cf/bars', 'cf/numbers', 'cf/gs1', 'cf/ticket', 'cf/parse', 'cf/store', 'cf/engine', 'cf/print', 'cf/create'],
     'scripts' => ['qr.js'],
     'wasm'    => true,

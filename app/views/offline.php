@@ -7,5 +7,6 @@
         <h1 class="auth__title"><?= h(t('Keine Verbindung')) ?></h1>
         <p class="muted"><?= h(t('Gerade ist kein Internet da. Sobald die Verbindung zurück ist, geht es von selbst weiter.')) ?></p>
         <p><a class="btn btn--primary btn--wide" href="" data-offline-retry><?= h(t('Noch einmal versuchen')) ?></a></p>
+        <p data-offline-tools hidden><a class="btn btn--wide" href="<?= h(smUrl(['a' => 'tools'])) ?>"><?= h(t('Werkzeuge ohne Internet öffnen')) ?></a></p>
     </div>
 </main>

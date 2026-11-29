@@ -126,6 +126,7 @@ function smModulesScan(string $dir, array $ids): array
             'uses' => array_values(array_filter((array)($m['uses'] ?? []), function ($u) { return is_string($u) && preg_match(SM_MOD_USES, $u); })),
             'scripts' => $own($m['scripts'] ?? [], '.js'), 'styles' => $own($m['styles'] ?? [], '.css'),
             'wasm' => !empty($m['wasm']), 'camera' => !empty($m['camera']), 'media' => !empty($m['media']), 'api' => $api,
+            'offline' => !empty($m['offline']) && !empty($m['app']),   // läuft ganz im Browser, die installierte App legt es auf dem Gerät ab
             'instant' => isset($m['instant']) && is_file($base . '/instant.php') && is_file($base . '/card.php') ? (int)$m['instant'] : null,   // nur mit Erkennung und Karte
             'card' => ['scripts' => $own($card['scripts'] ?? [], '.js'), 'styles' => $own($card['styles'] ?? [], '.css')],
             'help' => $help, 'files' => $files,
@@ -430,4 +431,58 @@ function smApiUrl(array $d, string $k = 'url'): string
     $u = smNetUrl(smApiStr($d, $k));
     if ($u === '') throw new SmFail(t('Bitte eine vollständige Adresse eingeben, z. B. https://example.org/seite.'));
     return $u;
+}
+
+/* ---------- Ohne Internet: Werkzeuge in der installierten App (app/assets/sw.js) ---------- */
+
+/**
+ * Werkzeuge, die dieser Besucher ohne Internet benutzen kann: 'offline' => true im Manifest und Zugang erlaubt.
+ * Gäste bekommen nichts, wenn die Seite nur mit Anmeldung geht.
+ */
+function smOfflineTools(?array $me): array
+{
+    if (!smHasUsersSafe() || (!$me && smSetting('public') !== '1')) return [];
+    $out = [];
+    foreach (smTools() as $id => $m) if ($m['offline'] && smToolAllowed($id, $me)) $out[$id] = $m;
+    return $out;
+}
+
+/** Kennung des Offline-Pakets: ändert sich mit Version, Sprache, Aussehen und erlaubten Werkzeugen. 'none' = nichts ablegen. */
+function smOfflineKey(?array $me): string
+{
+    try {
+        $ids = array_keys(smOfflineTools($me));
+    } catch (Throwable $e) {
+        return 'none';
+    }
+    if (!$ids) return 'none';
+    return substr(sha1(SM_VERSION . '|' . smLang() . '|' . smLookUrl(smLook($me)) . '|' . implode(',', $ids)), 0, 16);
+}
+
+/**
+ * Inhalt des Offline-Pakets (?a=tools&offpack=1): Seiten (Übersicht und je Werkzeug eine Fassung ohne Persönliches)
+ * und alle Dateien, die sie brauchen. Der Service Worker legt das auf dem Gerät ab.
+ */
+function smOfflinePack(?array $me): array
+{
+    $tools = smOfflineTools($me);
+    $pages = [];
+    $files = [smAsset('app.css'), smAsset('app.js'), smAsset('tools.js'), smAsset('tools.css'), smAsset('icon.svg'), smLookUrl(smLook($me))];
+    if ($tools) $pages[] = ['t' => '', 'u' => smUrl(['a' => 'tools', 'off' => 1])];
+    foreach ($tools as $id => $m) {
+        $pages[] = ['t' => $id, 'u' => smToolUrl($id, ['off' => 1])];
+        [$scripts, $styles] = smToolAssets($m);
+        foreach (array_merge($scripts, $styles) as $f) $files[] = smAsset($f);
+        // Alle eigenen Dateien, auch die, die das Werkzeug erst später lädt (Worker, Selbsttest, Übersetzung)
+        foreach ($m['files'] as $f) $files[] = smAsset('m/' . $id . '/' . $f);
+        // Scan-Engine: Worker und WebAssembly lädt cf/engine.js erst bei Bedarf
+        if (in_array('cf/engine', $m['uses'], true)) {
+            foreach (['cf/worker.js', 'vendor/zxing.js', 'vendor/zxing.wasm'] as $f) $files[] = smAsset($f);
+        }
+        // Töne für Timer und Co.
+        if (in_array('kit/time', $m['uses'], true)) {
+            foreach ((array)glob(SM_APP . '/assets/sounds/*.mp3') as $snd) $files[] = smAsset('sounds/' . basename((string)$snd));
+        }
+    }
+    return ['key' => smOfflineKey($me), 'pages' => $pages, 'files' => array_values(array_unique($files))];
 }

@@ -84,7 +84,7 @@ Enter the keys after installing under **Admin → Search services**. Every key (
 - **Help page** with every search operator Brave supports (`site:`, `filetype:`, `intitle:`, `"…"`, `OR`, `NOT`, `-` …), clickable examples and an overview of your own bangs, lenses and domain lists.
 - **Suggestions while typing:** from your own recent searches (stored only in the browser) and, if set up, from Brave.
 - **Light and dark**, automatic or by button. **German and English.**
-- **Phone and desktop**, can be added to the home screen as an app.
+- **Phone and desktop**, can be added to the home screen as an app. **Installed as an app, about 30 tools also work offline**, such as Video Studio, calculator, QR codes and scanner.
 - **Default search in your browser** via OpenSearch.
 - **Accounts:** whoever signs up first becomes the administrator and can add more accounts, e.g. for the family. Every account has its own settings, including its fallback search engine and the Brave helpers.
 - **Admin page:** Brave with keys, reference date, limits and status, fallback search engine, name, **own logo**, **color**, defaults for everyone, usage with forecast, per-account quotas, site open to guests or sign-in only.

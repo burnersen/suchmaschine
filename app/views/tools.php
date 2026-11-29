@@ -35,8 +35,12 @@ $sel = function (string $name, array $opts, string $cur) {
 $state = $g('st', (string)($me['prefs']['state'] ?? ''));
 $needLogin = $info && !$allowed;
 $count = count(smTools());
+$offcopy = !empty($offcopy);
+$offTools = $offTools ?? [];
+// Beispiele für den Hinweis „läuft auch ohne Internet“: bekannte Werkzeuge zuerst, nur was es hier wirklich gibt
+$offEx = implode(', ', array_map(function ($m) { return t($m['name']); }, array_slice(array_merge(array_filter(['video' => $offTools['video'] ?? null, 'rechner' => $offTools['rechner'] ?? null, 'qr' => $offTools['qr'] ?? null]), $offTools), 0, 3)));
 ?>
-<main class="page page--tools"<?php if (!empty($me)): ?> data-tools-favs="<?= h(json_encode(smCleanToolFavs($me['prefs']['tool_favs'] ?? []))) ?>" data-tools-fav-post="<?= h(smUrl(['a' => 'tools', 'fav' => 1])) ?>" data-csrf="<?= h($me['csrf']) ?>"<?php endif; ?>>
+<main class="page page--tools"<?= $offcopy ? ' data-offcopy' : '' ?><?php if (!empty($me) && !$offcopy): ?> data-tools-favs="<?= h(json_encode(smCleanToolFavs($me['prefs']['tool_favs'] ?? []))) ?>" data-tools-fav-post="<?= h(smUrl(['a' => 'tools', 'fav' => 1])) ?>" data-csrf="<?= h($me['csrf']) ?>"<?php endif; ?>>
 <?php if ($tool === ''): ?>
     <div class="tools__head">
         <h1 class="page__title"><?= h(t('Werkzeuge')) ?></h1>
@@ -44,6 +48,11 @@ $count = count(smTools());
             <input type="search" placeholder="<?= h(t('Werkzeug finden … (Taste /)')) ?>" autocomplete="off" spellcheck="false" data-tools-find aria-label="<?= h(t('Werkzeug finden')) ?>"></label>
     </div>
     <p class="muted small page__lead"><?= h(t('%d Helfer, alle ohne Suchdienst und ohne Guthaben. Mit ☆ heftest du Werkzeuge oben an. Vieles geht auch direkt im Suchfeld.', $count)) ?></p>
+<?php if ($offcopy): ?>
+    <div class="alert tools__offnote" role="status"><?= h(t('Gerade ohne Internet: Die %d Werkzeuge, die nur im Browser laufen, kannst du trotzdem benutzen. Die anderen sind ausgegraut.', count($offTools))) ?></div>
+<?php elseif ($offTools): ?>
+    <p class="muted small tools__offhint" data-offhint data-app-text="<?= h(t('Als App gespeichert: %d Werkzeuge liegen auf diesem Gerät und laufen auch ohne Internet, zum Beispiel %s.', count($offTools), $offEx)) ?>">📲 <span><?= h(t('Tipp: Speicherst du die Seite als App auf dem Startbildschirm (PWA), laufen %d Werkzeuge auch ohne Internet, zum Beispiel %s.', count($offTools), $offEx)) ?></span></p>
+<?php endif; ?>
     <section class="tools__pinned" data-tools-pinned hidden>
         <h2 class="tools__group"><?= h(t('Favoriten')) ?></h2>
         <div class="toolgrid" data-tools-pinned-list></div>
@@ -58,7 +67,7 @@ $count = count(smTools());
     <h2 class="tools__group"><?= h(t($gname)) ?></h2>
     <div class="toolgrid">
 <?php foreach ($items as $id => $m): $name = t($m['name']); $desc = t($m['desc']); ?>
-        <a class="toolcard" id="<?= $id ?>" href="<?= h(smToolUrl($id)) ?>" data-tool="<?= $id ?>" data-kw="<?= h(mb_strtolower($name . ' ' . $desc . ' ' . $m['kw'])) ?>"><span class="toolcard__ico" aria-hidden="true"><?= h($m['icon']) ?></span>
+        <a class="toolcard" id="<?= $id ?>" href="<?= h(smToolUrl($id)) ?>" data-tool="<?= $id ?>"<?= isset($offTools[$id]) ? ' data-off' : '' ?> data-kw="<?= h(mb_strtolower($name . ' ' . $desc . ' ' . $m['kw'])) ?>"><span class="toolcard__ico" aria-hidden="true"><?= h($m['icon']) ?></span>
             <span class="toolcard__text"><strong><?= h($name) ?><?php if ($m['new']): ?> <span class="toolcard__new"><?= h(t('neu')) ?></span><?php endif; ?><?php if (!smToolAllowed($id, $me)): ?> <span class="toolcard__lock" title="<?= h(t('nach dem Anmelden')) ?>">🔒</span><?php endif; ?></strong><small><?= h($desc) ?></small></span></a>
 <?php endforeach; ?>
     </div>
