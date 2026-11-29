@@ -5,16 +5,9 @@
    Timer, Countdown, Passwort-Generator, QR-Code, Kurzlinks. Dazu die Wikipedia-Kurzinfo für Suchdienste ohne Infobox. */
 defined('SM_VERSION') || exit;
 
-/**
- * Erkennt eine Sofort-Antwort. Liefert ['type' => …, …] oder null (dann wird ganz normal gesucht).
- */
-function smInstant(string $q, ?array $me): ?array
+/** Noch nicht umgezogene Sofort-Antworten (nur während des Umbaus) */
+function smLegacyInstant(string $raw, string $l, ?array $me): ?array
 {
-    $raw = trim($q);
-    $l = mb_strtolower(preg_replace('/\s+/u', ' ', $raw));
-    $l = rtrim($l, '?! ');
-    if ($l === '' || mb_strlen($l) > 1000) return null;
-
     // Feste Kurzbefehle
     if (preg_match('/^(meine ip|meine ip-?adresse|was ist meine ip(-?adresse)?|my ip|my ip address|what is my ip( address)?|ip|ip-?adresse)$/u', $l)) {
         $ip = smClientIp();

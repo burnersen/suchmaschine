@@ -41,7 +41,7 @@ foreach ([
     'lang', 'util', 'db', 'auth',                          // Grundlagen: Sprache, Helfer, Datenbank, Konten
     'brave', 'providers', 'extras', 'plans', 'filters', 'domains', 'bangs',   // Suchen: Brave Search, Ausweich-Suchmaschine, Vorschläge/Rechtschreibung/KI-Antwort, Filter, Domain-Listen, Bangs und Linsen
     'instant', 'instant_more', 'qr', 'imgproxy', 'reader', 'pics',        // Sofort-Antworten, QR-Codes, Bild-Proxy, Lesemodus, freie Bildquellen und Sammlungen
-    'net', 'shortlinks', 'tools_api',                      // Werkzeuge: sicherer Abruf, Kurzlinks und Schnipsel, Schnittstelle der Werkzeug-Apps
+    'modules', 'net', 'shortlinks', 'tools_api',           // Werkzeuge: Module (app/modules/), sicherer Abruf, Kurzlinks und Schnipsel, gemeinsame Schnittstelle
     'prefs', 'look', 'branding', 'backup', 'update',       // Einstellungen, Aussehen, Logo, Sicherung, Update
     'serve', 'router',                                     // Dateien ausliefern, Ablauf
     'page_search', 'page_tools', 'page_read', 'page_settings', 'page_admin',   // die einzelnen Seiten

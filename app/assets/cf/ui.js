@@ -366,14 +366,15 @@ CF.online = navigator.onLine !== false;
 CF.loggedIn = () => !!CF.session.user;
 CF.isAdmin = () => !!(CF.session.user && CF.session.user.admin);
 
-/** Aufruf an den eigenen Server: ?a=tools&api=<action>, als Formular mit CSRF-Token (gleiche Regeln wie jedes andere Formular) */
+/** Aufruf an den eigenen Server: ?a=tools&tool=<werkzeug>&api=<action>, als Formular mit CSRF-Token (gleiche Regeln wie jedes andere Formular).
+    Die Aktion gehört zum Werkzeug der Seite (app/modules/<id>/api.php) oder zu den gemeinsamen des Kerns (resolve, check). */
 CF.api = async (action, data, opts) => {
     const body = new URLSearchParams();
     body.set('csrf', CF.boot.csrf || '');
     body.set('data', JSON.stringify(data || {}));
     let res;
     try {
-        res = await fetch((CF.boot.base || './') + '?a=tools&api=' + encodeURIComponent(action), { method: 'POST', body, credentials: 'same-origin', cache: 'no-store', redirect: 'manual' });
+        res = await fetch((CF.boot.base || './') + '?a=tools&tool=' + encodeURIComponent(CF.boot.tool || '') + '&api=' + encodeURIComponent(action), { method: 'POST', body, credentials: 'same-origin', cache: 'no-store', redirect: 'manual' });
     } catch (e) {
         const err = new Error(T('Keine Verbindung zum Server.'));
         err.offline = true;

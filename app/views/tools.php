@@ -1,8 +1,16 @@
 <?php defined('SM_VERSION') || exit;
 /**
- * Werkzeuge: alle Helfer an einem Ort. Viele laufen als kleine App im Browser (QR-Studio, Scanner, Passwörter, Entwickler-Werkzeuge …),
- * die übrigen nutzen dieselbe Rechnung wie die Sofort-Antworten im Suchfeld. Nichts davon fragt einen Suchdienst, kostet also kein Guthaben.
- * $tool = gerade benutztes Werkzeug, $info = Angaben dazu, $card = Ergebnis (oder null), $toolErr = Fehlertext
+ * Werkzeuge: Übersicht und Rahmen um ein einzelnes Werkzeug. Das Werkzeug selbst kommt aus seinem Ordner app/modules/<id>/:
+ * view.php ist das Formular (oder der Ersatz ohne JavaScript), die Browser-App hängt sich in <div data-cf-app> ein.
+ * $tool = gerade benutztes Werkzeug, $info = sein Manifest, $allowed = darf der Besucher es benutzen,
+ * $card = Ergebnis als Sofort-Antwort (oder null), $toolErr = Fehlertext
+ *
+ * Helfer für die view.php der Module:
+ *   $g('feld', 'vorgabe')        Feld aus der Adresse
+ *   $form('id', ' attribut')     öffnet das Formular des Werkzeugs (GET), schließen mit </form>
+ *   $sel('name', [wert => text], $aktuell)   Auswahlliste
+ *   $result('id')                zeigt Ergebnis oder Fehler an dieser Stelle
+ *   $ex('200 + 19%')             Beispiel zum Anklicken (sucht danach)
  */
 $de = smLang() === 'de';
 $g = function (string $k, string $def = ''): string { return isset($_GET[$k]) && is_string($_GET[$k]) ? $_GET[$k] : $def; };
@@ -18,16 +26,17 @@ $result = function (string $id) use ($tool, $card, $toolErr, $me, $prefs) {
     $toolId = $id;
     require __DIR__ . '/_instant.php';
 };
-$form = function (string $id, string $extra = '') { return '<form method="get" action="' . h(smBase()) . '" class="form tool__form"' . $extra . '><input type="hidden" name="a" value="tools"><input type="hidden" name="tool" value="' . $id . '">'; };
+$form = function (string $id, string $extra = '') { return '<form method="get" action="' . h(smBase()) . '" class="form tool__form"' . $extra . '><input type="hidden" name="a" value="tools"><input type="hidden" name="tool" value="' . h($id) . '">'; };
 $sel = function (string $name, array $opts, string $cur) {
     $s = '<select name="' . h($name) . '">';
     foreach ($opts as $k => $v) $s .= '<option value="' . h((string)$k) . '"' . ((string)$k === $cur ? ' selected' : '') . '>' . h($v) . '</option>';
     return $s . '</select>';
 };
 $state = $g('st', (string)($me['prefs']['state'] ?? ''));
-// Ansicht der App zu einem Werkzeug (die Bausteine aus CodeForge heißen dort anders)
-$view = ['qr' => 'create', 'scanner' => 'scan', 'nummern' => 'convert', 'qrdruck' => 'print'][$tool] ?? $tool;
-$needLogin = $info && !empty($info[4]['login']) && !$me;
+// Ansicht der App zu einem noch nicht umgezogenen Werkzeug (die Bausteine aus CodeForge heißen dort anders)
+$view = $info && $info['legacy'] !== null ? (['qr' => 'create', 'scanner' => 'scan', 'nummern' => 'convert', 'qrdruck' => 'print'][$tool] ?? $tool) : $tool;
+$needLogin = $info && !$allowed;
+$count = count(smTools());
 ?>
 <main class="page page--tools">
 <?php if ($tool === ''): ?>
@@ -36,7 +45,7 @@ $needLogin = $info && !empty($info[4]['login']) && !$me;
         <label class="tools__find"><span class="visually-hidden"><?= h(t('Werkzeug finden')) ?></span>
             <input type="search" placeholder="<?= h(t('Werkzeug finden … (Taste /)')) ?>" autocomplete="off" spellcheck="false" data-tools-find aria-label="<?= h(t('Werkzeug finden')) ?>"></label>
     </div>
-    <p class="muted small page__lead"><?= h(t('%d Helfer, alle ohne Suchdienst und ohne Guthaben. Mit ☆ heftest du Werkzeuge oben an. Vieles geht auch direkt im Suchfeld.', array_sum(array_map('count', smToolGroups())))) ?></p>
+    <p class="muted small page__lead"><?= h(t('%d Helfer, alle ohne Suchdienst und ohne Guthaben. Mit ☆ heftest du Werkzeuge oben an. Vieles geht auch direkt im Suchfeld.', $count)) ?></p>
     <section class="tools__pinned" data-tools-pinned hidden>
         <h2 class="tools__group"><?= h(t('Favoriten')) ?></h2>
         <div class="toolgrid" data-tools-pinned-list></div>
@@ -48,34 +57,34 @@ $needLogin = $info && !empty($info[4]['login']) && !$me;
     <p class="muted tools__none" data-tools-none hidden><?= h(t('Kein Werkzeug gefunden. Vielleicht hilft die normale Suche?')) ?></p>
 <?php foreach (smToolGroups() as $gname => $items): ?>
     <section class="tools__sec" data-tools-sec>
-    <h2 class="tools__group"><?= h($gname) ?></h2>
+    <h2 class="tools__group"><?= h(t($gname)) ?></h2>
     <div class="toolgrid">
-<?php foreach ($items as $id => [$ico, $name, $desc, $opt]): ?>
-        <a class="toolcard" id="<?= $id ?>" href="<?= h(smToolUrl($id)) ?>" data-tool="<?= $id ?>" data-kw="<?= h(mb_strtolower($name . ' ' . $desc . ' ' . ($opt['kw'] ?? ''))) ?>"><span class="toolcard__ico" aria-hidden="true"><?= $ico ?></span>
-            <span class="toolcard__text"><strong><?= h($name) ?><?php if (!empty($opt['new'])): ?> <span class="toolcard__new"><?= h(t('neu')) ?></span><?php endif; ?><?php if (!empty($opt['login']) && !$me): ?> <span class="toolcard__lock" title="<?= h(t('nach dem Anmelden')) ?>">🔒</span><?php endif; ?></strong><small><?= h($desc) ?></small></span></a>
+<?php foreach ($items as $id => $m): $name = t($m['name']); $desc = t($m['desc']); ?>
+        <a class="toolcard" id="<?= $id ?>" href="<?= h(smToolUrl($id)) ?>" data-tool="<?= $id ?>" data-kw="<?= h(mb_strtolower($name . ' ' . $desc . ' ' . $m['kw'])) ?>"><span class="toolcard__ico" aria-hidden="true"><?= h($m['icon']) ?></span>
+            <span class="toolcard__text"><strong><?= h($name) ?><?php if ($m['new']): ?> <span class="toolcard__new"><?= h(t('neu')) ?></span><?php endif; ?><?php if (!smToolAllowed($id, $me)): ?> <span class="toolcard__lock" title="<?= h(t('nach dem Anmelden')) ?>">🔒</span><?php endif; ?></strong><small><?= h($desc) ?></small></span></a>
 <?php endforeach; ?>
     </div>
     </section>
 <?php endforeach; ?>
     <p class="muted small tools__foot"><a href="<?= h(smUrl(['a' => 'help'])) ?>#sofort"><?= h(t('Alle Sofort-Antworten in der Hilfe')) ?></a> · <?= h(t('Abkürzungen im Suchfeld: !qr, !scan, !pw, !kurz, !notiz, !json …')) ?></p>
-<?php else: $id = $tool; [$gname, $ico, $name, $desc, $opt] = $info; ?>
-    <nav class="crumbs" aria-label="<?= h(t('Brotkrumen')) ?>"><a href="<?= h(smUrl(['a' => 'tools'])) ?>" data-tools-back>← <?= h(t('Alle Werkzeuge')) ?></a> <span aria-hidden="true">·</span> <span><?= h($gname) ?></span></nav>
-    <section class="panel tool tool--single<?= !empty($opt['app']) ? ' tool--app' : '' ?>" id="<?= $id ?>" data-tool-page="<?= $id ?>">
+<?php else: $id = $tool; $gname = $info['group']; $ico = h($info['icon']); $name = t($info['name']); $desc = t($info['desc']); ?>
+    <nav class="crumbs" aria-label="<?= h(t('Brotkrumen')) ?>"><a href="<?= h(smUrl(['a' => 'tools'])) ?>" data-tools-back>← <?= h(t('Alle Werkzeuge')) ?></a> <span aria-hidden="true">·</span> <span><?= h(t($gname)) ?></span></nav>
+    <section class="panel tool tool--single<?= $isApp ? ' tool--app' : '' ?>" id="<?= $id ?>" data-tool-page="<?= $id ?>">
         <div class="tool__top">
             <h1 class="tool__title"><span aria-hidden="true"><?= $ico ?></span> <?= h($name) ?></h1>
             <button type="button" class="iconbtn tool__pin" data-tool-pin="<?= $id ?>" title="<?= h(t('Als Favorit anheften')) ?>" aria-label="<?= h(t('Als Favorit anheften')) ?>" data-on="<?= h(t('Favorit entfernen')) ?>" data-off="<?= h(t('Als Favorit anheften')) ?>">☆</button>
         </div>
         <p class="muted small tool__desc"><?= h($desc) ?></p>
 <?php if ($needLogin): ?>
-        <div class="alert"><?= h(t('Dieses Werkzeug ruft fremde Server ab und ist darum nur nach dem Anmelden verfügbar.')) ?>
+        <div class="alert"><?= h(t('Dieses Werkzeug ist nur nach dem Anmelden verfügbar.')) ?>
             <p><a class="btn btn--primary btn--small" href="<?= h(smUrl(['a' => 'login', 'next' => smSelf()])) ?>"><?= h(t('Anmelden')) ?></a></p></div>
-<?php elseif (!empty($opt['app'])): ?>
+<?php elseif ($isApp): ?>
         <div class="cf tool__app" data-cf-app="<?= h($view) ?>" data-tool="<?= $id ?>"><p class="muted small tool__loading"><span class="spinner"></span> <?= h(t('Wird geladen …')) ?></p></div>
         <noscript><p class="alert alert--error"><?= h(t('Dieses Werkzeug läuft im Browser und braucht JavaScript.')) ?></p></noscript>
 <?php endif; ?>
 <?php if (!$needLogin): ?>
-        <div class="tool__fallback"<?= !empty($opt['app']) ? ' data-cf-fallback' : '' ?>>
-<?php switch ($id):
+        <div class="tool__fallback"<?= $isApp ? ' data-cf-fallback' : '' ?>>
+<?php if ($info['has']['view']): smModuleLib($id); require smModulePath($id, 'view.php'); else: switch ($id):
 case 'rechner': ?>
         <?= $form('rechner', ' data-calc') ?>
             <label class="field"><span><?= h(t('Rechnung')) ?></span><input type="text" name="x" value="<?= h($g('x')) ?>" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="(12,5 + 7) * 3" data-calc-in></label>
@@ -253,7 +262,7 @@ case 'rechner': ?>
 <?php $result('ip'); ?>
 <?php break; case 'qr': if ($qr !== ''): ?>
         <div class="ia__qr"><img src="<?= h(smUrl(['a' => 'qr', 'd' => $qr])) ?>" alt="<?= h(t('QR-Code für %s', $qr)) ?>" width="240" height="240"></div>
-<?php endif; break; endswitch; ?>
+<?php endif; break; endswitch; endif; ?>
         </div>
 <?php endif; ?>
     </section>
@@ -261,8 +270,8 @@ case 'rechner': ?>
     <nav class="toolmore" aria-label="<?= h(t('Weitere Werkzeuge')) ?>">
 <?php if ($sib): ?>
         <span class="toolmore__label"><?= h(t('Mehr dazu:')) ?></span>
-<?php foreach ($sib as $sid => [$sico, $sname]): ?>
-        <a class="chip" href="<?= h(smToolUrl($sid)) ?>"><span aria-hidden="true"><?= $sico ?></span> <?= h($sname) ?></a>
+<?php foreach ($sib as $sid => $sm): ?>
+        <a class="chip" href="<?= h(smToolUrl($sid)) ?>"><span aria-hidden="true"><?= h($sm['icon']) ?></span> <?= h(t($sm['name'])) ?></a>
 <?php endforeach; ?>
 <?php endif; ?>
         <a class="chip chip--all" href="<?= h(smUrl(['a' => 'tools'])) ?>"><?= h(t('Alle Werkzeuge')) ?></a>

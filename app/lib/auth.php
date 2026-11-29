@@ -250,6 +250,20 @@ function smPublicQuota(): bool
     return true;
 }
 
+/**
+ * Tempo-Bremse: höchstens $max Aufrufe in $sec Sekunden, pro Konto oder (ohne Anmeldung) pro Adresse. true = erlaubt (und gezählt).
+ * Gemerkt wird nur eine Prüfsumme, sie verfällt nach einem Tag. Benutzt von der Schnittstelle der Werkzeuge (app/lib/modules.php).
+ */
+function smRateOk(string $bucket, int $max, int $sec, ?array $me): bool
+{
+    $who = $me ? 'u' . $me['id'] : 'ip' . smClientIp();
+    $k = hash('sha256', 'rate|' . $bucket . '|' . $who . '|' . intdiv(time(), max(1, $sec)));
+    $row = smQ('SELECT fails FROM throttle WHERE k = ?', [$k])->fetch();
+    if ($row && (int)$row['fails'] >= $max) return false;
+    smQ('INSERT INTO throttle (k, fails, last) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET fails = fails + 1, last = excluded.last', [$k, time()]);
+    return true;
+}
+
 /* ---------- Einrichtung, Anmeldung, Konten ---------- */
 
 /** Erstes Konto = Administrator, dazu der API-Key. Liefert Fehlertext oder ''. */

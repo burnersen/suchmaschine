@@ -153,6 +153,7 @@ function smPageSearch(?array $me): void
         $card = smInstant($q, $me);
         if ($card !== null) {
             $vars['instant'] = $card;
+            [$vars['scripts'], $vars['styles']] = smCardAssets($card);   // was die Karte des Moduls braucht
             smRender('results', $vars + ['title' => $q . ' – ' . smSiteName()]);
             return;
         }

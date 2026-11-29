@@ -1879,4 +1879,7 @@ return [
     'Randlos in der App, auch am iPhone:' => 'Edge to edge in the app, on iPhone too:',
     'Safari erlaubt Webseiten am iPhone kein echtes Vollbild, die Leisten bleiben. Tippe darum im großen Bild unten links auf „An meine App“: Die Bildadressen gehen als Sammlung in dein Konto. In der App (Werkzeuge → Bilder groß oder !bilder im Suchfeld) startest du sie randlos und als Diashow. Den Knopf gibt es nur, wenn du das Lesezeichen angemeldet eingerichtet hast.' => 'Safari on iPhone does not allow web pages real fullscreen, the bars stay. So tap "To my app" at the bottom left of the large view: the image addresses go to your account as a collection. In the app (Tools → Large images, or !bilder in the search box) you start them edge to edge and as a slideshow. The button only exists if you set the bookmark up while signed in.',
     'Im Reiter „Bilder“ gibt es unter „Quelle“ neben Brave auch Wikimedia Commons und Openverse: freie Bilder, kostenlos und ohne dass eine Suche bei Brave gezählt wird.' => 'In the "Images" tab, "Source" offers Wikimedia Commons and Openverse besides Brave: free images, at no cost and without counting a Brave search.',
+    // Werkzeuge als Module (4.0): Zugang, Tempo
+    'Dieses Werkzeug ist nur nach dem Anmelden verfügbar.' => 'This tool is only available after signing in.',
+    'Das waren zu viele Anfragen in kurzer Zeit. Bitte einen Moment warten.' => 'That was too many requests in a short time. Please wait a moment.',
 ];

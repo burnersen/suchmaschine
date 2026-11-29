@@ -1,106 +1,93 @@
 <?php
-/* Suchmaschine – Seite Werkzeuge: Übersicht, einzelne Werkzeuge, Schnittstelle der Werkzeug-Apps */
+/* Suchmaschine – Seite Werkzeuge: Übersicht und einzelne Werkzeuge. Die Werkzeuge selbst liegen in app/modules/ */
 defined('SM_VERSION') || exit;
 
-/** Grundbausteine aus CodeForge, die QR-Studio, Scanner, Druck und Nummern-Detektiv brauchen */
-const SM_CF_CORE = ['cf/qr', 'cf/render', 'cf/bars', 'cf/numbers', 'cf/gs1', 'cf/ticket', 'cf/parse', 'cf/store', 'cf/engine', 'cf/print'];
-
 /**
- * Alle Werkzeuge nach Gruppen: id => [Symbol, Name, kurze Beschreibung, Optionen].
- * Optionen: 'app' => JavaScript-Bausteine (ohne .js), 'login' => nur angemeldet (ruft fremde Server ab),
- *           'wasm' => Scan-Engine (WebAssembly), 'cam' => Kamera, 'kw' => Suchwörter für die Übersicht, 'new' => neu in 2.0
- * Die id steht in der Adresse (?a=tools&tool=rechner). Werkzeuge ohne 'app' haben ein Formular in app/views/tools.php.
+ * Werkzeuge: Übersicht, ein einzelnes Werkzeug oder die Schnittstelle der Apps (?api=…).
+ * Was ein Werkzeug ist und kann, steht in seinem Ordner app/modules/<id>/ (siehe app/lib/modules.php).
  */
-function smToolGroups(): array
-{
-    $cf = SM_CF_CORE;
-    return [
-        t('QR-Codes und Scanner') => [
-            'qr'        => ['🔳', t('QR-Studio'), t('WLAN, Kontakt, GiroCode, Termin und mehr, mit Farben, Logo und Lesetest'), ['app' => array_merge($cf, ['cf/create']), 'wasm' => true, 'new' => true, 'kw' => 'qr code generator barcode wlan wifi vcard girocode design logo']],
-            'scanner'   => ['📷', t('Scanner'), t('QR- und Barcodes mit Kamera oder aus Bildern lesen, mit Link-Röntgen'), ['app' => array_merge($cf, ['cf/scan']), 'wasm' => true, 'cam' => true, 'new' => true, 'kw' => 'scan kamera webcam barcode ean isbn lesen quishing']],
-            'qrdruck'   => ['🖨️', t('QR drucken'), t('WLAN-Schild, Tischkarte, Visitenkarte, Etiketten mit Seriennummern'), ['app' => array_merge($cf, ['cf/create']), 'wasm' => true, 'new' => true, 'kw' => 'drucken etiketten aufsteller visitenkarte avery herma label print']],
-            'nummern'   => ['🔢', t('Nummern-Detektiv'), t('IBAN, EAN, ISBN, IMEI prüfen, mit Prüfziffer und Zahlendreher-Suche'), ['app' => array_merge($cf, ['cf/convert']), 'wasm' => true, 'new' => true, 'kw' => 'iban ean isbn imei prüfziffer gtin upc pzn kreditkarte']],
-        ],
-        t('Sicherheit und Teilen') => [
-            'passwort'  => ['🔑', t('Passwort-Generator'), t('Passwörter, Passphrasen, PINs und Tokens, mit Stärke-Check'), ['app' => ['tools/words', 'tools/pw'], 'kw' => 'passwort password passphrase pin sicher generator stärke entropie']],
-            'kurzlinks' => ['🔗', t('Kurzlinks'), t('Lange Adressen kurz machen, mit Wunschname, Ablauf und Statistik'), ['app' => ['cf/qr', 'cf/render', 'tools/share'], 'kw' => 'kurzlink shortener url kürzen link qr dynamisch']],
-            'schnipsel' => ['📝', t('Text-Schnipsel'), t('Verschlüsselte Notiz per Link, auf Wunsch nach dem Lesen weg'), ['app' => ['cf/qr', 'cf/render', 'tools/share'], 'new' => true, 'kw' => 'notiz einmal geheim verschlüsselt teilen burn after reading pastebin']],
-        ],
-        t('Rechnen und Umrechnen') => [
-            'rechner'   => ['🧮', t('Rechner'), t('Rechnet beim Tippen, mit Verlauf und wissenschaftlichen Funktionen'), ['app' => ['tools/calc'], 'kw' => 'rechner taschenrechner rechnen sinus wurzel']],
-            'prozent'   => ['💯', t('Prozent und MwSt'), t('Brutto/Netto, Rabatt, Prozent-Veränderung, Dreisatz'), ['app' => ['tools/calc'], 'new' => true, 'kw' => 'prozent mwst mehrwertsteuer brutto netto rabatt dreisatz']],
-            'einheiten' => ['📏', t('Einheiten'), t('Länge, Gewicht, Temperatur, Verbrauch und mehr, live'), ['app' => ['tools/calc'], 'kw' => 'einheiten umrechnen meter meilen kilo pfund grad']],
-            'waehrung'  => ['💶', t('Währungen'), t('Tageskurse der EZB, mehrere Währungen, Kursverlauf'), ['app' => ['tools/calc'], 'kw' => 'währung euro dollar kurs wechselkurs ezb']],
-            'finanzen'  => ['📈', t('Zinsen, Sparplan, Kredit'), t('Zinseszins, monatlich sparen, Kreditrate und Tilgungsplan'), ['app' => ['tools/calc'], 'new' => true, 'kw' => 'zinsen zinseszins sparplan kredit rate tilgung darlehen']],
-            'kosten'    => ['⛽', t('Sprit und Rechnung teilen'), t('Fahrtkosten, Kosten pro Person, Trinkgeld'), ['app' => ['tools/calc'], 'new' => true, 'kw' => 'sprit benzin fahrtkosten verbrauch rechnung teilen trinkgeld']],
-        ],
-        t('Zeit und Datum') => [
-            'timer'     => ['⏱️', t('Timer und Stoppuhr'), t('Mehrere Timer, Pomodoro, Intervalle, Runden, Wecker'), ['app' => ['tools/time'], 'kw' => 'timer stoppuhr wecker pomodoro intervall countdown']],
-            'countdown' => ['⏳', t('Countdown'), t('Bis zu deinem Termin, mit Titel, Vollbild und Link'), ['app' => ['tools/time'], 'kw' => 'countdown weihnachten silvester tage bis']],
-            'datum'     => ['📅', t('Datumsrechner und Alter'), t('Tage, Arbeitstage, plus und minus, Wochentag'), ['kw' => 'datum tage zwischen arbeitstage alter wochentag']],
-            'feiertage' => ['🎉', t('Feiertage und Brückentage'), t('Nach Bundesland, als Kalenderdatei, mit Brückentage-Planer'), ['kw' => 'feiertage brückentage urlaub bundesland ics kalender']],
-            'kalender'  => ['🗓️', t('Kalenderwoche und Jahreskalender'), t('KW heute, KW suchen, Jahreskalender zum Drucken'), ['kw' => 'kalenderwoche kw jahreskalender drucken']],
-            'weltzeit'  => ['🌍', t('Weltzeituhr'), t('Uhrzeit in anderen Städten, Termin-Planer über Zeitzonen'), ['app' => ['tools/time'], 'new' => true, 'kw' => 'weltzeit zeitzone uhrzeit new york tokio meeting']],
-        ],
-        t('Netz und Web') => [
-            'ip'        => ['🌐', t('Meine IP und was Seiten sehen'), t('IP-Adresse, Browser, Sprache, Bildschirm, WebRTC'), ['app' => ['tools/net'], 'kw' => 'ip adresse browser fingerprint user agent webrtc']],
-            'down'      => ['🚦', t('Ist die Seite down?'), t('Erreichbar oder nur bei dir gestört?'), ['app' => ['tools/net'], 'login' => true, 'new' => true, 'kw' => 'down erreichbar online offline störung status']],
-            'header'    => ['📨', t('Header und Weiterleitungen'), t('HTTP-Kopfzeilen, Weiterleitungskette, Sicherheits-Check'), ['app' => ['tools/net'], 'login' => true, 'new' => true, 'kw' => 'http header weiterleitung redirect sicherheit hsts csp']],
-            'ssl'       => ['🔒', t('SSL-Zertifikat'), t('Gültig bis wann, von wem, für welche Namen'), ['app' => ['tools/net'], 'login' => true, 'new' => true, 'kw' => 'ssl tls zertifikat https ablauf lets encrypt']],
-            'dns'       => ['🧭', t('DNS-Abfrage'), t('A, AAAA, MX, TXT, NS, CAA, dazu SPF und DMARC'), ['app' => ['tools/net'], 'login' => true, 'new' => true, 'kw' => 'dns mx txt spf dmarc nameserver']],
-            'whois'     => ['🪪', t('WHOIS'), t('Wem gehört eine Domain oder IP? Über RDAP'), ['app' => ['tools/net'], 'login' => true, 'new' => true, 'kw' => 'whois rdap domain registrar ablauf inhaber ip netz']],
-            'linkcheck' => ['🩺', t('Link-Checker'), t('Viele Links auf einmal prüfen: tot, umgeleitet, ok'), ['app' => ['tools/net'], 'login' => true, 'new' => true, 'kw' => 'link check tote links 404 weiterleitung']],
-            'vorschau'  => ['🖼️', t('Link-Vorschau'), t('So sieht dein Link in Messengern und sozialen Netzen aus'), ['app' => ['tools/net'], 'login' => true, 'new' => true, 'kw' => 'link vorschau open graph og image whatsapp twitter meta']],
-            'lesezeichen' => ['🔖', t('Lesezeichen aufräumen'), t('Browser-Export hochladen, Doppelte und tote Links finden'), ['app' => ['tools/net'], 'new' => true, 'kw' => 'lesezeichen bookmarks favoriten doppelt tot aufräumen export']],
-        ],
-        t('Für Entwickler') => [
-            'json'      => ['🧾', t('JSON'), t('Formatieren, prüfen, verkleinern, nach CSV'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'json formatieren validieren minify csv']],
-            'kodieren'  => ['🔁', t('Kodieren und Dekodieren'), t('Base64, URL, HTML, Hex, Binär, Unicode'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'base64 url encode decode html entities hex']],
-            'hash'      => ['#️⃣', t('Hash'), t('SHA-256, SHA-512, SHA-1, MD5, HMAC, auch von Dateien'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'hash sha256 md5 prüfsumme checksumme hmac datei']],
-            'jwt'       => ['🎫', t('JWT-Decoder'), t('Token aufschlüsseln, Ablauf und Inhalt anzeigen'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'jwt token json web token decode']],
-            'uuid'      => ['🆔', t('UUID und IDs'), t('UUID v4 und v7, ULID, Nano-ID, viele auf einmal'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'uuid guid ulid nanoid id generator']],
-            'regex'     => ['🔍', t('Regex-Tester'), t('Muster testen, Treffer und Gruppen markiert, Ersetzen'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'regex regulärer ausdruck pattern test ersetzen']],
-            'cron'      => ['⏰', t('Cron-Erklärer'), t('Cron-Ausdruck in Klartext, die nächsten Läufe'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'cron crontab zeitplan erklären']],
-            'diff'      => ['🆚', t('Text vergleichen'), t('Unterschiede zwischen zwei Texten, zeilen- und wortweise'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'diff vergleichen unterschiede text']],
-            'farben'    => ['🎨', t('Farben'), t('HEX, RGB, HSL umrechnen, Kontrast nach WCAG, Paletten'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'farbe hex rgb hsl kontrast wcag palette']],
-            'zahlen'    => ['🔣', t('Zahlensysteme'), t('Binär, Oktal, Dezimal, Hex, beliebige Basis'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'binär hex oktal dezimal basis zahlensystem']],
-            'subnetz'   => ['🕸️', t('Subnetz-Rechner'), t('IPv4 und IPv6, CIDR, Netz, Broadcast, Bereich'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'subnetz cidr netzmaske ipv4 ipv6 broadcast']],
-            'chmod'     => ['🛡️', t('chmod-Rechner'), t('Dateirechte als Zahl und als rwx'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'chmod rechte rwx 755 644 linux']],
-            'htpasswd'  => ['🧱', t('.htpasswd-Generator'), t('Zugangsschutz für Ordner auf dem Webspace'), ['app' => ['tools/dev'], 'login' => true, 'new' => true, 'kw' => 'htpasswd htaccess passwortschutz apache bcrypt']],
-            'textwerk'  => ['✂️', t('Text-Werkzeuge'), t('Zählen, Groß/klein, Slug, sortieren, Duplikate, Lorem ipsum'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'text zeichen zählen wörter slug sortieren duplikate lorem ipsum']],
-            'zeitstempel' => ['🕰️', t('Unix-Zeitstempel'), t('Zeitstempel und Datum hin und her, ISO 8601'), ['app' => ['tools/dev'], 'new' => true, 'kw' => 'unix timestamp zeitstempel epoch iso 8601']],
-        ],
-        t('Alltag und Zufall') => [
-            'bilder'    => ['🖼️', t('Bilder groß'), t('Bilder jeder Seite randlos und als Diashow, Sammlungen fürs Vorführen'), ['login' => true, 'new' => true, 'kw' => 'bilder groß vollbild diashow slideshow sammlung galerie fotos präsentation']],
-            'zufall'    => ['🎲', t('Würfel, Münze, Lotto'), t('Echter Zufall vom Server, Lottozahlen, Karte ziehen, Ja/Nein'), ['kw' => 'würfel münze zufall zufallszahl lotto eurojackpot karte']],
-            'wetter'    => ['🌦️', t('Wetter'), t('Vorhersage, Stunden, 7 Tage und Unwetterwarnungen'), ['kw' => 'wetter vorhersage regen warnung dwd']],
-            'roemisch'  => ['🏛️', t('Römische Zahlen'), t('Hin und her, von I bis MMMCMXCIX'), ['app' => ['tools/calc'], 'new' => true, 'kw' => 'römische zahlen roman numerals']],
-            'morse'     => ['📡', t('Morsecode'), t('Text in Morse und zurück, mit Ton und Licht'), ['app' => ['tools/calc'], 'new' => true, 'kw' => 'morse morsecode sos']],
-        ],
-    ];
-}
-
-/** Ein Werkzeug: [Gruppe, Symbol, Name, Beschreibung, Optionen] oder null */
-function smToolInfo(string $id): ?array
-{
-    foreach (smToolGroups() as $g => $items) if (isset($items[$id])) return array_merge([$g], $items[$id]);
-    return null;
-}
-
-/** Adresse eines Werkzeugs */
-function smToolUrl(string $id, array $more = []): string
-{
-    return smUrl(['a' => 'tools', 'tool' => $id !== '' ? $id : null] + $more);
-}
-
-/** Werkzeuge: Übersicht, ein einzelnes Werkzeug oder die Schnittstelle der Apps (?api=…) */
 function smPageTools(?array $me, bool $post): void
 {
     if (isset($_GET['api']) && is_string($_GET['api'])) {
         if (!$post) { http_response_code(405); exit; }
         smToolsApi($me, $_GET['api']);
     }
-    if ($post && $me) {
+    $tool = isset($_GET['tool']) && is_string($_GET['tool']) && smToolInfo($_GET['tool']) !== null ? $_GET['tool'] : '';
+    // Ältere Adressen (?a=tools&qr=…, ?a=tools&new=…, ?a=tools&tool=losen) öffnen das passende Werkzeug
+    if ($tool === '' && isset($_GET['qr']) && is_string($_GET['qr']) && smToolInfo('qr')) $tool = 'qr';
+    if ($tool === '' && isset($_GET['new']) && smToolInfo('kurzlinks')) $tool = 'kurzlinks';
+    if ($tool === '' && $post && in_array($_POST['do'] ?? '', ['short_add', 'short_del'], true) && smToolInfo('kurzlinks')) $tool = 'kurzlinks';
+    if (isset($_GET['tool']) && $tool === '' && $_GET['tool'] === 'losen') smRedirect(smUrl(['a' => 'tools']));
+    $info = $tool !== '' ? smToolInfo($tool) : null;
+    $allowed = $info !== null && smToolAllowed($tool, $me);
+    $legacy = $info !== null && $info['legacy'] !== null;
+    // Haken des Moduls (tool.php): post = Formular ohne JavaScript, open = eigene Ausgabe vor der Seite, query = Felder → Anfrage,
+    // error = Fehlertext statt Karte, boot = Daten für die App
+    $hooks = $allowed ? smModuleLoad($tool, 'tool') : null;
+    if (!is_array($hooks)) $hooks = [];
+    if ($legacy && $allowed) $hooks += smLegacyHooks($tool);
+    if ($post) {
+        if ($allowed && $me && isset($hooks['post'])) $hooks['post']($me);
+        smRedirect(smToolUrl($tool));
+    }
+    if (isset($hooks['open'])) $hooks['open']($me);
+    $card = null;
+    $err = '';
+    if (isset($hooks['query'])) {
+        // Werkzeuge mit Formular: aus den Feldern die Anfrage bauen und mit derselben Rechnung wie im Suchfeld beantworten
+        $ia = isset($_GET['ia']) && is_string($_GET['ia']) ? mb_substr(trim($_GET['ia']), 0, 3000) : (string)$hooks['query'](smToolFields());
+        $_GET['ia'] = $ia;
+        if ($ia !== '') {
+            $card = smInstant($ia, $me);
+            if ($card === null) $err = t('Das hat nicht geklappt. Bitte die Eingaben prüfen.');
+            elseif (isset($hooks['error'])) $err = (string)$hooks['error']($card);   // Karte lieber als Fehlermeldung zeigen?
+        }
+    }
+    $scripts = [];
+    $styles = ['tools.css'];
+    if ($info && $allowed) {
+        if ($legacy) {
+            if (!empty($info['legacy']['app'])) {
+                $scripts[] = 'cf/ui.js';
+                foreach ($info['legacy']['app'] as $m) $scripts[] = $m . '.js';
+                $scripts[] = 'cf/boot.js';
+                if (smLang() === 'en') array_unshift($scripts, 'cf/en.js', 'kit/en.js', 'tools/en.js');
+                $scripts = array_values(array_unique($scripts));
+            }
+            if (!empty($info['legacy']['wasm'])) $GLOBALS['sm_csp_wasm'] = true;
+            if (!empty($info['legacy']['cam'])) $GLOBALS['sm_camera'] = true;
+        } else {
+            [$scripts, $styles] = smToolAssets($info);
+            if ($info['wasm']) $GLOBALS['sm_csp_wasm'] = true;   // Scan-Engine (WebAssembly)
+            if ($info['camera']) $GLOBALS['sm_camera'] = true;   // Kamera nur, wo ein Werkzeug sie braucht
+        }
+        [$cs, $cc] = smCardAssets($card);
+        $scripts = array_values(array_unique(array_merge($scripts, $cs)));
+        $styles = array_values(array_unique(array_merge($styles, $cc)));
+    }
+    $isApp = $info && ($legacy ? !empty($info['legacy']['app']) : $info['app']);
+    $boot = null;
+    if ($isApp && $allowed) {
+        $boot = [
+            'v' => SM_VERSION, 'lang' => smLang(), 'base' => smBase(), 'origin' => smOrigin(), 'tool' => $tool, 'tools' => array_keys(smTools()),
+            'csrf' => $me['csrf'] ?? '', 'user' => $me ? ['name' => $me['name'], 'admin' => (bool)$me['is_admin']] : null,
+            'login' => smUrl(['a' => 'login', 'next' => smSelf()]), 'search' => smBase() . '?q=',
+            'settings' => ['resolve' => (bool)$me, 'shortener' => smSetting('shortener') === '1'],
+        ];
+        if (isset($hooks['boot'])) $boot['data'] = $hooks['boot']($me);
+    }
+    smRender('tools', ['me' => $me, 'prefs' => smPrefs($me), 'title' => ($info ? t($info['name']) . ' – ' : '') . t('Werkzeuge') . ' – ' . smSiteName(),
+        'tool' => $tool, 'info' => $info, 'allowed' => $allowed, 'isApp' => $isApp, 'card' => $card, 'toolErr' => $err, 'scripts' => $scripts, 'styles' => $styles, 'cfBoot' => $boot,
+        // nur für noch nicht umgezogene Werkzeuge
+        'new' => isset($_GET['new']) && is_string($_GET['new']) && preg_match('/^[A-Za-z0-9_-]{3,40}$/', $_GET['new']) ? $_GET['new'] : '',
+        'qr' => isset($_GET['qr']) && is_string($_GET['qr']) ? mb_substr($_GET['qr'], 0, SM_QR_MAX) : '']);
+}
+
+/** Haken der noch nicht umgezogenen Werkzeuge (nur während des Umbaus) */
+function smLegacyHooks(string $tool): array
+{
+    $h = [];
+    if ($tool === 'kurzlinks') $h['post'] = function (array $me): void {
         // Ohne JavaScript: Kurzlink anlegen oder löschen
         $do = (string)($_POST['do'] ?? '');
         if ($do === 'short_add') {
@@ -115,59 +102,23 @@ function smPageTools(?array $me, bool $post): void
             smShortDelete($me['id'], (string)($_POST['code'] ?? ''));
             smFlash('ok', t('Kurzlink gelöscht.'));
         }
-        smRedirect(smToolUrl('kurzlinks'));
-    }
-    $tool = isset($_GET['tool']) && is_string($_GET['tool']) && smToolInfo($_GET['tool']) !== null ? $_GET['tool'] : '';
-    // Ältere Adressen (?a=tools&qr=…, ?a=tools&new=…, ?a=tools&tool=losen) öffnen das passende Werkzeug
+    };
     // „Bilder groß“ ist eine eigene Seite (?a=pics), als Werkzeug nur der Einstieg: !bilder https://… im Suchfeld landet hier
-    if ($tool === 'bilder') {
-        if (!$me) smRedirect(smUrl(['a' => 'login', 'next' => smUrl(['a' => 'pics'])]));
-        smPagePics($me, false);
-        return;
-    }
-    if ($tool === '' && isset($_GET['qr']) && is_string($_GET['qr'])) $tool = 'qr';
-    if ($tool === '' && isset($_GET['new'])) $tool = 'kurzlinks';
-    if (isset($_GET['tool']) && $tool === '' && $_GET['tool'] === 'losen') smRedirect(smUrl(['a' => 'tools']));
+    if ($tool === 'bilder') $h['open'] = function (?array $me): void { smPagePics($me, false); exit; };
     // Feiertage als Kalenderdatei
-    if ($tool === 'feiertage' && ($_GET['ics'] ?? '') === '1') smServeHolidayIcs((int)($_GET['y'] ?? date('Y')), (string)($_GET['st'] ?? ''));
-    $card = null;
-    $err = '';
-    if ($tool === 'waehrung' && ($_GET['fx_refresh'] ?? '') === '1') smFxRates(true);
-    $info = $tool !== '' ? smToolInfo($tool) : null;
-    if ($tool !== '' && empty($info[4]['app']) || in_array($tool, ['rechner', 'einheiten', 'waehrung', 'timer', 'countdown', 'ip'], true)) {
-        // Werkzeuge mit Formular: aus den Feldern die Anfrage bauen und mit derselben Rechnung wie im Suchfeld beantworten
-        if ($tool === 'wetter') $GLOBALS['sm_weather_more'] = true;
-        $ia = isset($_GET['ia']) && is_string($_GET['ia']) ? mb_substr(trim($_GET['ia']), 0, 3000) : smToolQuery($tool);
-        $_GET['ia'] = $ia;
-        if ($ia !== '') {
-            $card = smInstant($ia, $me);
-            if ($card === null) $err = t('Das hat nicht geklappt. Bitte die Eingaben prüfen.');
-            elseif (($card['type'] ?? '') === 'weather' && ($card['error'] ?? '') !== '' && $card['error'] !== 'noplace') $err = (string)$card['error'];
-        }
+    if ($tool === 'feiertage') $h['open'] = function (?array $me): void { if (($_GET['ics'] ?? '') === '1') smServeHolidayIcs((int)($_GET['y'] ?? date('Y')), (string)($_GET['st'] ?? '')); };
+    if ($tool === 'waehrung') $h['open'] = function (?array $me): void { if (($_GET['fx_refresh'] ?? '') === '1') smFxRates(true); };
+    $info = smToolInfo($tool);
+    if (empty($info['legacy']['app']) && $tool !== 'bilder' || in_array($tool, ['rechner', 'einheiten', 'waehrung', 'timer', 'countdown', 'ip'], true)) {
+        $h['query'] = function (callable $g) use ($tool): string {
+            if ($tool === 'wetter') $GLOBALS['sm_weather_more'] = true;
+            return smLegacyToolQuery($tool);
+        };
     }
-    // Apps: Bausteine, Scan-Engine (WebAssembly), Kamera
-    $scripts = [];
-    if ($info && !empty($info[4]['app'])) {
-        $scripts[] = 'cf/ui.js';
-        foreach ($info[4]['app'] as $m) $scripts[] = $m . '.js';
-        $scripts[] = 'cf/boot.js';
-        if (smLang() === 'en') array_unshift($scripts, 'cf/en.js', 'tools/en.js');
-        $scripts = array_values(array_unique($scripts));
-        if (!empty($info[4]['wasm'])) $GLOBALS['sm_csp_wasm'] = true;
-    }
-    if ($info && !empty($info[4]['cam'])) $GLOBALS['sm_camera'] = true;   // Kamera nur für den Scanner
-    $boot = [
-        'v' => SM_VERSION, 'lang' => smLang(), 'base' => smBase(), 'origin' => smOrigin(), 'tool' => $tool,
-        'csrf' => $me['csrf'] ?? '', 'user' => $me ? ['name' => $me['name'], 'admin' => (bool)$me['is_admin']] : null,
-        'login' => smUrl(['a' => 'login', 'next' => smSelf()]), 'search' => smBase() . '?q=',
-        'settings' => ['resolve' => (bool)$me, 'shortener' => smSetting('shortener') === '1'],
-    ];
-    if ($tool === 'waehrung') $boot['data'] = smToolData($tool);
-    if ($tool === 'ip') $boot['data'] = smToolIpData();
-    smRender('tools', ['me' => $me, 'prefs' => smPrefs($me), 'title' => ($info ? $info[2] . ' – ' : '') . t('Werkzeuge') . ' – ' . smSiteName(),
-        'new' => isset($_GET['new']) && is_string($_GET['new']) && preg_match('/^[A-Za-z0-9_-]{3,40}$/', $_GET['new']) ? $_GET['new'] : '',
-        'tool' => $tool, 'info' => $info, 'card' => $card, 'toolErr' => $err, 'scripts' => $scripts, 'styles' => $info || $tool === '' ? ['tools.css'] : [], 'cfBoot' => $boot,
-        'qr' => isset($_GET['qr']) && is_string($_GET['qr']) ? mb_substr($_GET['qr'], 0, SM_QR_MAX) : '']);
+    if ($tool === 'wetter') $h['error'] = function (array $card): string { return ($card['type'] ?? '') === 'weather' && ($card['error'] ?? '') !== '' && $card['error'] !== 'noplace' ? (string)$card['error'] : ''; };
+    if ($tool === 'waehrung') $h['boot'] = function (?array $me): array { return smToolData('waehrung'); };
+    if ($tool === 'ip') $h['boot'] = function (?array $me): array { return smToolIpData(); };
+    return $h;
 }
 
 /** Daten für die Live-Werkzeuge im Browser (rechnen ohne Server) */
@@ -201,7 +152,7 @@ function smToolIpData(): array
 }
 
 /** Anfrage im Format der Sofort-Antworten aus den Feldern eines Werkzeugs ('' = nichts zu tun) */
-function smToolQuery(string $tool): string
+function smLegacyToolQuery(string $tool): string
 {
     $g = function (string $k, string $def = ''): string { return isset($_GET[$k]) && is_string($_GET[$k]) ? trim(mb_substr($_GET[$k], 0, 3000)) : $def; };
     $num = function (string $k, string $def = '') use ($g): string { return preg_replace('/[^\d.,\-]/', '', $g($k, $def)); };

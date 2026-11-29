@@ -1,0 +1,14 @@
+<?php defined('SM_VERSION') || exit;
+/** Werkzeug „Passwort-Generator“. Was die Angaben bedeuten, steht in app/modules/README.md. */
+return [
+    'name'   => 'Passwort-Generator',
+    'desc'   => 'Passwörter, Passphrasen, PINs und Tokens, mit Stärke-Check',
+    'icon'   => '🔑',
+    'group'  => 'Sicherheit und Teilen',
+    'order'  => 10,
+    'kw'     => 'passwort password passphrase pin sicher generator stärke entropie',
+    'bangs'  => ['pw' => '', 'password' => ''],
+    'access' => 'public',
+    'advice' => 'Läuft ganz im Browser, kein Passwort verlässt das Gerät. Kann öffentlich bleiben.',
+    'legacy' => ['app' => ['tools/words', 'tools/pw']],
+];

@@ -1,0 +1,15 @@
+<?php defined('SM_VERSION') || exit;
+/** Werkzeug „DNS-Abfrage“. Was die Angaben bedeuten, steht in app/modules/README.md. */
+return [
+    'name'   => 'DNS-Abfrage',
+    'desc'   => 'A, AAAA, MX, TXT, NS, CAA, dazu SPF und DMARC',
+    'icon'   => '🧭',
+    'group'  => 'Netz und Web',
+    'order'  => 50,
+    'kw'     => 'dns mx txt spf dmarc nameserver',
+    'new'    => true,
+    'bangs'  => ['dns' => 'q'],
+    'access' => 'login',
+    'advice' => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',
+    'legacy' => ['app' => ['tools/net']],
+];

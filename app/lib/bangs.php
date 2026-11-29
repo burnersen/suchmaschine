@@ -931,24 +931,6 @@ function smApiQuery(string $q, string $ft, ?array $lens): string
     return trim(mb_substr($q, 0, max(20, $room))) . ' ' . $extra;
 }
 
-/** Abkürzung für ein Werkzeug: [Werkzeug, Name des Feldes für den Rest der Suche] oder null */
-function smToolBang(string $t): ?array
-{
-    $alias = ['qr' => ['qr', 'text'], 'scan' => ['scanner', ''], 'scanner' => ['scanner', ''], 'pw' => ['passwort', ''], 'passwort' => ['passwort', ''], 'password' => ['passwort', ''],
-        'kurz' => ['kurzlinks', 'url'], 'short' => ['kurzlinks', 'url'], 'notiz' => ['schnipsel', 'text'], 'note' => ['schnipsel', 'text'], 'tools' => ['', ''], 'werkzeuge' => ['', ''],
-        'calc' => ['rechner', 'x'], 'rechner' => ['rechner', 'x'], 'mwst' => ['prozent', ''], 'vat' => ['prozent', ''], 'timer' => ['timer', 'min'], 'stoppuhr' => ['timer', ''],
-        'wetter' => ['wetter', 'ort'], 'weather' => ['wetter', 'ort'], 'ip' => ['ip', ''], 'iban' => ['nummern', 'q'], 'ean' => ['nummern', 'q'], 'isbn' => ['nummern', 'q'],
-        'farbe' => ['farben', ''], 'color' => ['farben', ''], 'ts' => ['zeitstempel', ''], 'unix' => ['zeitstempel', ''], 'b64' => ['kodieren', ''], 'base64' => ['kodieren', ''],
-        'tz' => ['weltzeit', ''], 'zeitzone' => ['weltzeit', ''],
-        // Bilder groß: !bilder https://seite … holt die Bilder der Seite, ohne Adresse die Sammlungen
-        'bilder' => ['bilder', 'u'], 'bild' => ['bilder', 'u'], 'pics' => ['bilder', 'u'], 'diashow' => ['bilder', 'u'], 'slideshow' => ['bilder', 'u']];
-    if (isset($alias[$t])) return $alias[$t][0] === '' ? ['', ''] : $alias[$t];
-    $info = smToolInfo($t);
-    if ($info === null) return null;
-    $field = in_array($t, ['json', 'jwt', 'cron', 'linkcheck'], true) ? 'text' : (in_array($t, ['down', 'header', 'ssl', 'dns', 'whois', 'vorschau'], true) ? 'q' : '');
-    return [$t, $field];
-}
-
 
 /* ---------- Vorschläge im Suchfeld ---------- */
 
@@ -971,7 +953,7 @@ function smServeBangSuggest(?array $me): void
             $b = smBangFind($t, $me);
             if ((!$b || $b['layer'] === 'sys') && ($tb = smToolBang($t)) !== null) {
                 $info = $tb[0] !== '' ? smToolInfo($tb[0]) : null;
-                $exact = ['t' => $t, 'n' => $info ? (string)$info[2] : t('Werkzeuge'), 'd' => t('Werkzeug hier'), 'dead' => false];
+                $exact = ['t' => $t, 'n' => $info ? t($info['name']) : t('Werkzeuge'), 'd' => t('Werkzeug hier'), 'dead' => false];
             } elseif ($b) {
                 $dead = $b['d'] !== '' && (int)smQ('SELECT fails FROM bang_check WHERE d = ?', [$b['d']])->fetchColumn() >= SM_BANG_DEAD;
                 $exact = $item($b + ['dead' => $dead]);

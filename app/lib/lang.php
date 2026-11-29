@@ -1,6 +1,7 @@
 <?php
 /* Suchmaschine – Sprache: Deutsch oder Englisch, je nach Browser oder Auswahl.
-   Die Texte stehen im Code auf Deutsch, die englische Fassung steht in app/lang/en.php. */
+   Die Texte stehen im Code auf Deutsch, die englische Fassung steht in app/lang/en.php,
+   die Texte der Werkzeuge in app/modules/<id>/en.php. */
 defined('SM_VERSION') || exit;
 
 function smLang(): string
@@ -24,7 +25,7 @@ function t(string $de, ...$args): string
     static $en = null;
     $s = $de;
     if (smLang() === 'en') {
-        if ($en === null) $en = (array)(require SM_APP . '/lang/en.php');
+        if ($en === null) $en = (array)(require SM_APP . '/lang/en.php') + smModulesEn();
         $s = $en[$de] ?? $de;
     }
     return $args ? vsprintf($s, $args) : $s;

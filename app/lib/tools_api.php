@@ -1,14 +1,42 @@
 <?php
-/* Suchmaschine – Schnittstelle der Werkzeug-Apps: POST …/?a=tools&api=<aktion> mit csrf und data (JSON).
-   Antwort immer JSON: {ok: true, …} oder {ok: false, message}. Nur für angemeldete Konten (die Netz-Werkzeuge rufen fremde Server ab).
-   Nichts davon fragt einen Suchdienst, nichts kostet Guthaben, nichts wird gespeichert (außer Kurzlinks und Schnipsel). */
+/* Suchmaschine – gemeinsame Aktionen der Werkzeug-Apps (POST …/?a=tools&api=<aktion>). Den Ablauf und alle Prüfungen
+   (Anmeldung, Tempo, Antwortformat) macht smToolsApi() in app/lib/modules.php. */
 defined('SM_VERSION') || exit;
 
-function smToolsApi(?array $me, string $action): void
+/**
+ * Aktionen, die mehrere Werkzeuge brauchen (alle nur mit Konto): Aktion => ['run' => function (array $d, array $me): array, 'rate' => [Anzahl, Sekunden]].
+ * Aktionen eines einzelnen Werkzeugs stehen in dessen Ordner: app/modules/<id>/api.php
+ */
+function smCoreApi(): array
 {
-    smHeaders();
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
+    return [
+        // Weiterleitungskette einer Adresse (Link-Röntgen im Scanner, Kurzlinks)
+        'resolve' => ['rate' => [60, 300], 'run' => function (array $d, ?array $me): array {
+            $c = smNetChain(smApiUrl($d), ['method' => 'HEAD', 'limit' => 65536, 'timeout' => 6, 'max' => 10, 'meta' => true]);
+            $hops = array_map(function ($h) { return ['url' => $h['url'], 'status' => $h['status'], 'note' => $h['note'] ?? '', 'next' => $h['next'] ?? '']; }, $c['hops']);
+            return ['hops' => $hops, 'final' => $c['final']];
+        }],
+        // Viele Adressen auf einmal prüfen (Link-Checker, Lesezeichen aufräumen)
+        'check' => ['rate' => [40, 300], 'run' => function (array $d, ?array $me): array {
+            $list = [];
+            foreach ((array)($d['urls'] ?? []) as $u) {
+                if (!is_string($u)) continue;
+                $n = smNetUrl($u);
+                if ($n !== '') $list[] = $n;
+                if (count($list) >= 50) break;
+            }
+            if (!$list) throw new SmFail(t('Keine gültigen Adressen gefunden.'));
+            $res = smNetCheckMany($list, 8);
+            foreach ($res as &$r) $r['errText'] = $r['error'] !== '' ? smNetErrText($r['error']) : '';
+            unset($r);
+            return ['results' => $res];
+        }],
+    ];
+}
+
+/** Aktionen der noch nicht umgezogenen Werkzeuge (nur während des Umbaus) */
+function smLegacyApi(?array $me, string $action): void
+{
     $send = function (array $d): void { echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE); exit; };
     $fail = function (string $m) use ($send): void { $send(['ok' => false, 'message' => $m]); };
     if (!$me) $fail(t('Bitte zuerst anmelden.'));
@@ -18,13 +46,6 @@ function smToolsApi(?array $me, string $action): void
     @set_time_limit(60);
     try {
         switch ($action) {
-            /* ---------- Netz ---------- */
-            case 'resolve':
-                $u = smNetUrl($s('url'));
-                if ($u === '') $fail(t('Bitte eine vollständige Adresse eingeben, z. B. https://example.org/seite.'));
-                $c = smNetChain($u, ['method' => 'HEAD', 'limit' => 65536, 'timeout' => 6, 'max' => 10, 'meta' => true]);
-                $hops = array_map(function ($h) { return ['url' => $h['url'], 'status' => $h['status'], 'note' => $h['note'] ?? '', 'next' => $h['next'] ?? '']; }, $c['hops']);
-                $send(['ok' => true, 'hops' => $hops, 'final' => $c['final']]);
             case 'headers':
                 $u = smNetUrl($s('url'));
                 if ($u === '') $fail(t('Bitte eine vollständige Adresse eingeben, z. B. https://example.org/seite.'));
@@ -43,19 +64,6 @@ function smToolsApi(?array $me, string $action): void
                 $verdict = $st >= 200 && $st < 400 ? 'up' : ($st >= 400 && $st < 500 && !in_array($st, [404, 410], true) ? 'blocked' : ($st >= 500 ? 'error' : ($st === 404 || $st === 410 ? 'missing' : 'down')));
                 $send(['ok' => true, 'verdict' => $verdict, 'status' => $st, 'final' => $c['final'], 'ms' => array_sum(array_column($c['hops'], 'ms')), 'hops' => count($c['hops']),
                        'ip' => $end['ip'] ?? '', 'ips' => $dns['ips'], 'dns' => $dns['state'], 'http' => $end['http'] ?? '', 'error' => isset($end['note']) ? smNetErrText((string)$end['note']) : '', 'checked' => time()]);
-            case 'check':
-                $list = [];
-                foreach ((array)($d['urls'] ?? []) as $u) {
-                    if (!is_string($u)) continue;
-                    $n = smNetUrl($u);
-                    if ($n !== '') $list[] = $n;
-                    if (count($list) >= 50) break;
-                }
-                if (!$list) $fail(t('Keine gültigen Adressen gefunden.'));
-                $res = smNetCheckMany($list, 8);
-                foreach ($res as &$r) $r['errText'] = $r['error'] !== '' ? smNetErrText($r['error']) : '';
-                unset($r);
-                $send(['ok' => true, 'results' => $res]);
             case 'preview':
                 $u = smNetUrl($s('url'));
                 if ($u === '') $fail(t('Bitte eine vollständige Adresse eingeben, z. B. https://example.org/seite.'));
@@ -124,8 +132,6 @@ function smToolsApi(?array $me, string $action): void
     } catch (Throwable $e) {
         $fail(t('Das hat nicht geklappt: %s', $e->getMessage()));
     }
-    http_response_code(404);
-    $fail(t('Unbekannte Aktion.'));
 }
 
 /** Stationen für die Oberfläche: Kopfzeilen als Liste, Fehler als Text */
