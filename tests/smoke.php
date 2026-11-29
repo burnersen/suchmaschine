@@ -217,7 +217,9 @@ check('Kurzlink anlegen', $st === 303 && strpos($loc, 'tool=kurzlinks') !== fals
 
 // Schnittstelle der Werkzeug-Apps (ohne Netz): Kurzlinks, Schnipsel, .htpasswd, unbekannte Aktion
 $api = function (string $action, array $data) use ($base, $html): array {
-    [$st, $body] = req($base . '?a=tools&api=' . $action, ['csrf' => csrf($html), 'data' => json_encode($data)]);
+    // Jede Aktion gehört zu einem Werkzeug (app/modules/<id>/api.php): short_… zu kurzlinks, note_… zu schnipsel
+    $tool = strncmp($action, 'short_', 6) === 0 ? 'kurzlinks' : (strncmp($action, 'note_', 5) === 0 ? 'schnipsel' : $action);
+    [$st, $body] = req($base . '?a=tools&tool=' . $tool . '&api=' . $action, ['csrf' => csrf($html), 'data' => json_encode($data)]);
     $j = json_decode($body, true);
     return [$st, is_array($j) ? $j : []];
 };
@@ -246,7 +248,7 @@ check('Schnipsel: einmal abholen, danach weg', ($g1['ok'] ?? false) && !($g2['ok
 check('API: .htpasswd mit bcrypt', strpos((string)($j['line'] ?? ''), 'anna:$2y$') === 0, json_encode($j));
 [$st, $j] = $api('gibtsnicht', []);
 check('API: unbekannte Aktion', $st === 404 && ($j['ok'] ?? true) === false);
-[$st] = req($base . '?a=tools&api=short_list', ['data' => '{}']);
+[$st] = req($base . '?a=tools&tool=kurzlinks&api=short_list', ['data' => '{}']);
 check('API: ohne CSRF-Token abgelehnt', $st === 303, 'HTTP ' . $st);
 [$st, $html] = req($base . '?a=tools&tool=kurzlinks');
 check('Kurzlink in der Liste', strpos($html, 'example.org/ein/langer/pfad') !== false);

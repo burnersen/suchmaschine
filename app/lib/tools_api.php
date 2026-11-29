@@ -46,13 +46,6 @@ function smLegacyApi(?array $me, string $action): void
     @set_time_limit(60);
     try {
         switch ($action) {
-            case 'htpasswd':
-                $user = $s('user', 100);
-                $pass = isset($d['pass']) && is_string($d['pass']) ? $d['pass'] : '';
-                if ($user === '' || strpos($user, ':') !== false || preg_match('/\s/', $user)) $fail(t('Der Benutzername darf keine Leerzeichen und keinen Doppelpunkt enthalten.'));
-                if ($pass === '' || strlen($pass) > 72) $fail(t('Bitte ein Passwort mit 1 bis 72 Zeichen eingeben.'));
-                $line = $s('algo') === 'sha' ? $user . ':{SHA}' . base64_encode(sha1($pass, true)) : $user . ':' . password_hash($pass, PASSWORD_BCRYPT, ['cost' => 10]);
-                $send(['ok' => true, 'line' => $line]);
             /* ---------- Kurzlinks ---------- */
             case 'short_list':
                 $send(['ok' => true, 'links' => smShortList($me['id']), 'on' => smSetting('shortener') === '1']);
