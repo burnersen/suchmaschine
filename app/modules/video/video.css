@@ -58,6 +58,8 @@
 .vd-stage { background: #000; border-radius: .8rem; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 180px; }
 .vd-video { width: 100%; max-height: min(62vh, 760px); background: #000; }
 .vd-video:fullscreen { max-height: none; }
+.vd-fbcanvas { object-fit: contain; height: auto; }
+.vd-fbcanvas:fullscreen { width: 100%; height: 100%; }
 .vd-noprev { color: #ddd; text-align: center; padding: 2.5rem 1rem; }
 .vd-noprev p { margin: .3rem 0 0; color: #aaa; }
 

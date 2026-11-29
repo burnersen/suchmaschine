@@ -124,6 +124,7 @@ CF.EN = Object.assign(CF.EN || {}, {
     'ohne Ton': 'no sound',
     'Anderes Video': 'Another video',
     'Keine Vorschau': 'No preview',
+    'Ersatz-Vorschau ohne Ton: Der Browser spielt diese Datei nicht selbst ab, darum zeichnet die Seite das Bild selbst. Schneiden und Komprimieren klappen wie gewohnt, der Ton bleibt im Ergebnis erhalten.': 'Fallback preview without sound: the browser does not play this file itself, so the page draws the picture itself. Cutting and compressing work as usual, the sound stays in the result.',
     'Dieser Browser kann das Format nicht abspielen. Schneiden nach Zeit klappt trotzdem.': 'This browser cannot play the format. Cutting by time still works.',
     'Dieser Browser kann die Datei nicht abspielen.': 'This browser cannot play the file.',
     '%s-Grafikkarte': '%s graphics card',
