@@ -285,6 +285,8 @@ function smSetup(string $name, string $pass, string $pass2, string $key): string
         smQ('INSERT OR IGNORE INTO settings (k, v) VALUES (?, ?)', [$k, $v]);
     }
     smQ('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', ['api_key', trim($key)]);
+    // Frische Installation: nichts Altes aufzuräumen (siehe smAfterUpdate)
+    smQ('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', ['code_version', SM_VERSION]);
     $db->exec('COMMIT');
     unset($GLOBALS['sm_settings']);
     smStartSession($uid);

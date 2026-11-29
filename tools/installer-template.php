@@ -74,6 +74,10 @@ function smiInstalledVersion($index)
 /** Schreibt alles erst unter einem Zwischennamen und tauscht dann um. Liefert Fehlertext oder ''. */
 function smiInstall($dir, array $files)
 {
+    // Was das bisherige Release mitgebracht hat (app/release.json, seit 4.0). Vor dem Schreiben lesen, die Liste wird gleich ersetzt.
+    $old = null;
+    $rel = json_decode((string)@file_get_contents($dir . '/app/release.json'), true);
+    if (is_array($rel) && isset($rel['files']) && is_array($rel['files'])) $old = $rel['files'];
     $tmp = array();
     $fail = '';
     foreach ($files as $path => $bin) {
@@ -100,10 +104,26 @@ function smiInstall($dir, array $files)
         return $fail;
     }
     // Programmteile, die es in dieser Version nicht mehr gibt, wegräumen (nur in app/, sonst nichts)
-    foreach (array('lib', 'views', 'assets', 'lang') as $sub) {
-        foreach ((array)@glob($dir . '/app/' . $sub . '/*') as $old) {
-            if (is_file($old) && !isset($files['app/' . $sub . '/' . basename($old)])) @unlink($old);
+    if ($old === null) {
+        // Vorher lief eine Version vor 4.0 (oder nichts): nur die oberste Ebene der festen Ordner, den Rest erledigt die Suchmaschine beim ersten Aufruf
+        foreach (array('lib', 'views', 'assets', 'lang') as $sub) {
+            foreach ((array)@glob($dir . '/app/' . $sub . '/*') as $f) {
+                if (is_file($f) && !isset($files['app/' . $sub . '/' . basename($f)])) @unlink($f);
+            }
         }
+        return '';
+    }
+    // Sonst genau das, was das alte Release mitgebracht hat und das neue nicht mehr. Eigene Dateien (z. B. ein selbst gebautes Werkzeug
+    // unter app/modules/) stehen in keiner Liste und bleiben darum immer liegen.
+    $dirs = array();
+    foreach ($old as $p) {
+        if (!is_string($p) || strpos($p, 'app/') !== 0 || strpos($p, '..') !== false || !preg_match('~^[A-Za-z0-9._\-]+(/[A-Za-z0-9._\-]+)*$~', $p)) continue;
+        if (isset($files[$p]) || !is_file($dir . '/' . $p)) continue;
+        @unlink($dir . '/' . $p);
+        $dirs[dirname($p)] = true;
+    }
+    foreach (array_keys($dirs) as $d) {
+        while (strpos($d, 'app/') === 0 && @rmdir($dir . '/' . $d)) $d = dirname($d);
     }
     return '';
 }

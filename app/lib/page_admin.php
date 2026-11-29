@@ -1,10 +1,10 @@
 <?php
-/* Suchmaschine – Seite Verwaltung (nur Administratoren): Konten, Suchdienste, Verbrauch, Einstellungen, Sicherung, Update */
+/* Suchmaschine – Seite Verwaltung (nur Administratoren): Konten, Suchdienste, Verbrauch, Werkzeuge, Einstellungen, Sicherung, Update */
 defined('SM_VERSION') || exit;
 
 function smAdminTabs(): array
 {
-    return ['users' => t('Konten'), 'providers' => t('Suchdienste'), 'usage' => t('Verbrauch'), 'config' => t('Einstellungen'),
+    return ['users' => t('Konten'), 'providers' => t('Suchdienste'), 'usage' => t('Verbrauch'), 'tools' => t('Werkzeuge'), 'config' => t('Einstellungen'),
             'backup' => t('Sicherung'), 'update' => t('Update')];
 }
 
@@ -41,6 +41,15 @@ function smPageAdmin(array $me, bool $post): void
                 break;
             case 'providers':
                 $err = smSaveProviders();
+                break;
+            case 'tools':
+                // Verwaltung → Werkzeuge: öffentlich, nur mit Konto oder aus
+                smToolAccessSave((array)($_POST['access'] ?? []));
+                $ok = t('Zugang zu den Werkzeugen gespeichert.');
+                break;
+            case 'tools_reset':
+                smToolAccessSave([]);
+                $ok = t('Alle Werkzeuge stehen wieder auf der Empfehlung.');
                 break;
             case 'plans':
                 // Verwaltung → Verbrauch: Requests laut Dashboard für alle Pläne

@@ -14,7 +14,7 @@
  *
  * Die Schritte im Einzelnen (ausführlich in BUILD.md):
  *   1. Version aus index.php lesen (define('SM_VERSION', …)).
- *   2. Dateiliste: index.php, LICENSE und alles unter app/, nach Namen sortiert.
+ *   2. Dateiliste: index.php, LICENSE und alles unter app/, nach Namen sortiert. Dazu app/release.json (die Liste selbst, für spätere Updates).
  *   3. Jede PHP-Datei mit „php -l“ auf Syntaxfehler prüfen.
  *   4. Tests: tests/run.php (Funktionen) und tests/smoke.php (Suchmaschine wirklich starten und alle Seiten aufrufen).
  *   5. Installer = tools/installer-template.php + nach __halt_compiler(); eine Zeile pro Datei: „Pfad TAB SHA-256 TAB Base64“.
@@ -57,7 +57,13 @@ $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/app
 foreach ($it as $f) {
     if ($f->isFile()) $files[] = str_replace('\\', '/', substr($f->getPathname(), strlen($root) + 1));
 }
+// Liste der Dateien dieses Releases: kommt als app/release.json mit in den Installer (steht nicht im Quellcode). Daran erkennt das
+// nächste Update, was es wegräumen darf: nur was ein Release mitgebracht hat, nie eigene Dateien wie ein selbst gebautes Werkzeug.
+if (in_array('app/release.json', $files, true)) fail('app/release.json entsteht beim Bauen und darf nicht im Quellcode liegen.');
+$files[] = 'app/release.json';
 sort($files, SORT_STRING);
+$generated = ['app/release.json' => json_encode(['version' => $version, 'files' => array_values(array_filter($files, function ($p) { return strncmp($p, 'app/', 4) === 0; }))],
+    JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n"];
 foreach ($files as $path) {
     if (!preg_match('~^[A-Za-z0-9._\-]+(/[A-Za-z0-9._\-]+)*$~', $path)) fail("Ungültiger Dateiname (nur Buchstaben, Ziffern, . _ -): $path");
 }
@@ -92,7 +98,7 @@ if (substr_count($tpl, '__halt_compiler();') !== 1) fail('Die Installer-Vorlage 
 $out = str_replace('@@VERSION@@', $version, rtrim($tpl)) . "\n";
 $sums = [];
 foreach ($files as $path) {
-    $bin = (string)file_get_contents($root . '/' . $path);
+    $bin = $generated[$path] ?? (string)file_get_contents($root . '/' . $path);
     $sums[$path] = hash('sha256', $bin);
     $out .= $path . "\t" . $sums[$path] . "\t" . base64_encode($bin) . "\n";
 }
@@ -147,7 +153,8 @@ if (class_exists('ZipArchive')) {
     $zip = new ZipArchive();
     if ($zip->open($dist . '/' . $zipName, ZipArchive::CREATE) !== true) fail('ZIP konnte nicht angelegt werden.');
     foreach (array_merge($files, ['README.md', 'README.en.md']) as $path) {
-        if (is_file($root . '/' . $path)) $zip->addFile($root . '/' . $path, 'suchmaschine/' . $path);
+        if (isset($generated[$path])) $zip->addFromString('suchmaschine/' . $path, $generated[$path]);
+        elseif (is_file($root . '/' . $path)) $zip->addFile($root . '/' . $path, 'suchmaschine/' . $path);
     }
     $zip->close();
     printf("  dist/%s  (%d KB)\n", $zipName, (int)round(filesize($dist . '/' . $zipName) / 1024));

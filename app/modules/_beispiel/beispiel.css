@@ -1,0 +1,2 @@
+/* Suchmaschine – Werkzeug „Beispiel“: eigene Stile. Farben und Abstände kommen aus den Variablen der Seite (app/assets/app.css). */
+.beispiel-out { min-height: 2.2em; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 10px; font-size: 20px; word-break: break-word; }

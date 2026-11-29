@@ -20,7 +20,9 @@ $full = $direct ? $r['url'] : substr(smOrigin(), 0, -strlen(smBase())) . $r['url
 <?php if ($direct && smImgProxyOn()): ?>
                     <a href="<?= h(smUrl(['a' => 'pics', 'u' => $r['url']])) ?>"><?= h(t('Bilder dieser Seite groß')) ?></a>
 <?php endif; ?>
+<?php if (smToolInfo('down')): ?>
                     <a href="<?= h(smToolUrl('down', ['url' => $full])) ?>"><?= h(t('Erreichbar? Seite prüfen')) ?></a>
+<?php endif; ?>
 <?php endif; ?>
 <?php if ($direct): ?>
                     <a href="https://web.archive.org/web/2/<?= h($r['url']) ?>" rel="noopener noreferrer" target="_blank"><?= h(t('Archiv: web.archive.org')) ?></a>

@@ -233,6 +233,7 @@ function smDefaults(): array
         'warn_pct'      => '80',    // Warnhinweis für Administratoren ab diesem Verbrauch
         'weather_src'   => 'brightsky',
         'shortener'     => '1',
+        'tool_access'   => '',      // Verwaltung → Werkzeuge: Abweichungen von der Empfehlung der Module als JSON (id => public | login | off)
         'ipv4_host'     => '',      // eigene Subdomain nur mit IPv4 (A-Eintrag), um die IPv4 auch bei IPv6-Verbindung zu zeigen
         'bang_auto'     => '1',     // Bang-Liste einmal pro Woche frisch von GitHub (Kagi) holen
         'bang_check'    => '1',     // Zielseiten der Bangs nach und nach auf Erreichbarkeit prüfen

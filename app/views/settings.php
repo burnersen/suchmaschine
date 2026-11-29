@@ -66,6 +66,7 @@ $lists = smDomainLists($me);
 <?php endif; ?>
             <h3 class="form__sub" id="fallback"><?= h(t('Wenn Brave nicht kann')) ?></h3>
 <?php $fbCur = $prefs['fallback']; $fbDefault = true; require __DIR__ . '/_fallback.php'; ?>
+<?php if (smToolInfo('wetter')): ?>
             <h3 class="form__sub"><?= h(t('Wetter')) ?></h3>
             <div class="form__row">
                 <label class="field"><span><?= h(t('Dein Ort fürs Wetter')) ?></span><input type="text" name="city" maxlength="60" value="<?= h($me['prefs']['city'] ?? '') ?>" placeholder="<?= h(t('z. B. Berlin')) ?>">
@@ -73,6 +74,7 @@ $lists = smDomainLists($me);
                 <label class="field"><span><?= h(t('Wetterquelle')) ?></span>
                     <select name="weather_src"><option value=""><?= h(t('Standard der Installation')) ?></option><?php foreach (smWeatherSources() as $k => $v): ?><option value="<?= h($k) ?>"<?= $k === ($me['prefs']['weather_src'] ?? '') ? ' selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
             </div>
+<?php endif; ?>
             <h3 class="form__sub"><?= h(t('Links und Verlauf')) ?></h3>
             <label class="switch"><input type="checkbox" name="newtab" value="1"<?= $prefs['newtab'] ? ' checked' : '' ?>><span class="switch__ui"></span><span><?= h(t('Links in neuem Tab öffnen')) ?><br><small class="muted"><?= h(t('Gilt für alle Links nach draußen: Treffer, News, Bilder, Wetter, Kurzinfo, Hilfe.')) ?></small></span></label>
             <label class="switch"><input type="checkbox" name="history" value="1"<?= $prefs['history'] ? ' checked' : '' ?>><span class="switch__ui"></span>

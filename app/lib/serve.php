@@ -97,8 +97,8 @@ function smServeManifest(): void
         'id' => './', 'name' => $name, 'short_name' => $n !== '' ? mb_substr($n, 0, 12) : t('Suchmaschine'),
         'start_url' => './', 'scope' => './', 'display' => 'standalone',
         // Langer Druck auf das App-Symbol: direkt zu Bildern, News, Werkzeugen und zum Scanner
-        'shortcuts' => [$sc(t('Bilder suchen'), ['t' => 'images']), $sc(t('News suchen'), ['t' => 'news']),
-                        $sc(t('Werkzeuge'), ['a' => 'tools']), $sc(t('QR-Code scannen'), ['a' => 'tools', 'tool' => 'scanner'])],
+        'shortcuts' => array_merge([$sc(t('Bilder suchen'), ['t' => 'images']), $sc(t('News suchen'), ['t' => 'news']), $sc(t('Werkzeuge'), ['a' => 'tools'])],
+                        smToolInfo('scanner') ? [$sc(t('QR-Code scannen'), ['a' => 'tools', 'tool' => 'scanner'])] : []),
         // Am Handy im Teilen-Menü: geteilte Adressen landen bei den Kurzlinks
         'share_target' => ['action' => './', 'method' => 'GET', 'params' => ['title' => 'share_title', 'text' => 'share_text', 'url' => 'share_url']],
         'lang' => smLang(), 'background_color' => $bg, 'theme_color' => $bg,

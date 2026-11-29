@@ -6,7 +6,7 @@
  *
  * Lädt das Programm wie index.php, aber ohne eine Seite auszugeben, und prüft Funktionen, die ohne Netz und
  * ohne Suchdienst auskommen: Rechner, Einheiten, Datum, Feiertage, Zufall, Sicherheitsprüfungen, Übersetzungen,
- * das Format der Installationsdatei. Die Datenbank liegt dabei in einem Wegwerf-Ordner.
+ * das Format der Installationsdatei, dazu die Module (Werkzeuge in app/modules/): Aufbau, Ein- und Aushängen, Zugang. Die Datenbank liegt dabei in einem Wegwerf-Ordner.
  * Endet mit Code 0, wenn alles stimmt, sonst mit 1 und einer Liste der Fehler.
  */
 
@@ -386,6 +386,23 @@ same('Installer-Format: drei Dateien gelesen', 3, is_array($parsed) ? count($par
 same('Installer-Format: falsche Prüfsumme wird abgelehnt', null, smPayloadParse(str_replace(hash('sha256', "<?php\n"), str_repeat('0', 64), $payload)));
 same('Installer-Format: Pfad außerhalb von app/ wird abgelehnt', null, smPayloadParse($payload . "../x.php\t" . hash('sha256', 'x') . "\t" . base64_encode('x') . "\n"));
 
+// Aufräumen beim Update: nur was das alte Release mitgebracht hat und das neue nicht mehr. Eigene Werkzeuge bleiben liegen.
+$up = $tmp . '/update-test';
+foreach (['app/lib/alt.php', 'app/lib/bleibt.php', 'app/modules/weg/manifest.php', 'app/modules/weg/weg.js', 'app/modules/eigenes/manifest.php', 'app/assets/alt/tief/x.js'] as $p) {
+    @mkdir(dirname($up . '/' . $p), 0755, true);
+    file_put_contents($up . '/' . $p, 'x');
+}
+same('Update: ohne Dateiliste (vor 4.0) ist nichts bekannt', null, smReleaseFiles($up));
+file_put_contents($up . '/app/release.json', json_encode(['version' => '4.0.0', 'files' => ['app/lib/alt.php', 'app/lib/bleibt.php', 'app/modules/weg/manifest.php', 'app/modules/weg/weg.js',
+    'app/assets/alt/tief/x.js', 'app/release.json', '../ausbruch.php', 'index.php']]));
+same('Update: Dateiliste nimmt nur Pfade unter app/', 6, count((array)smReleaseFiles($up)));
+same('Update: räumt genau die entfallenen Dateien weg', 4, smPayloadSweep($up, smReleaseFiles($up), ['app/lib/bleibt.php' => 'x', 'app/release.json' => 'x', 'index.php' => 'x']));
+check('Update: entfallenes Werkzeug samt Ordner ist weg', !is_dir($up . '/app/modules/weg') && !is_dir($up . '/app/assets/alt') && !is_file($up . '/app/lib/alt.php'));
+check('Update: eigenes Werkzeug und Bleibendes sind noch da', is_file($up . '/app/modules/eigenes/manifest.php') && is_file($up . '/app/lib/bleibt.php'));
+file_put_contents($up . '/app/lib/alt.php', 'x');
+same('Update von vor 4.0: nur die oberste Ebene der festen Ordner', 1, smPayloadSweep($up, null, ['app/lib/bleibt.php' => 'x']));
+check('Update von vor 4.0: Module bleiben unangetastet', is_file($up . '/app/modules/eigenes/manifest.php'));
+
 /* ---------- Zähler auf den Stand laut Dashboard setzen ---------- */
 $from = smProvCycle('brave')['from'];
 smQ("DELETE FROM usage_log WHERE provider = 'brave'");
@@ -454,6 +471,170 @@ same('Sammlung: fremdes Konto sieht sie nicht, leere Liste legt nichts an', [nul
 same('Bilder einer Seite: größte Fassung, nachgeladene, verlinktes Original, Wikimedia-Original, keine Symbole',
     ['https://example.org/og.jpg', 'https://example.org/faul.jpg', 'https://example.org/p-1600.webp', 'https://example.org/voll.jpg', 'https://upload.wikimedia.org/wikipedia/commons/0/0a/Foto.jpg'], array_column($pe, 'src'));
 same('Bang: !bilder mit Adresse öffnet „Bilder groß“', true, strpos((string)(smBangTarget('!bilder https://example.org/galerie', null)['to'] ?? ''), 'tool=bilder&u=https') !== false);
+
+/* ---------- Module (Werkzeuge in app/modules/): Aufbau, Sicherheit, Übersetzungen ---------- */
+$mods = smModules(true);
+check('Module: Werkzeuge gefunden', count($mods) >= 40, (string)count($mods));
+check('Module: das ausgeschaltete Beispiel (_beispiel) zählt nicht', !isset($mods['beispiel']) && is_file(SM_APP . '/modules/_beispiel/manifest.php'));
+$bangOwner = [];
+$enCore = require SM_APP . '/lang/en.php';
+foreach ((array)glob(SM_APP . '/modules/*', GLOB_ONLYDIR) as $dir) {
+    $id = ltrim(basename($dir), '_');
+    $m = require $dir . '/manifest.php';
+    $where = 'Modul „' . basename($dir) . '“: ';
+    check($where . 'Ordnername nur aus Kleinbuchstaben', (bool)preg_match(SM_MOD_ID, $id));
+    foreach (['name', 'desc', 'icon', 'group', 'advice'] as $k) check($where . 'Angabe ' . $k, is_string($m[$k] ?? null) && trim($m[$k]) !== '');
+    check($where . 'Zugang ist public oder login', in_array($m['access'] ?? 'public', ['public', 'login'], true));
+    foreach (array_merge((array)($m['scripts'] ?? []), (array)($m['styles'] ?? []), (array)($m['card']['scripts'] ?? []), (array)($m['card']['styles'] ?? [])) as $f) {
+        check($where . 'Datei ' . $f . ' ist da', (bool)preg_match(SM_MOD_FILE, $f) && is_file($dir . '/' . $f));
+    }
+    foreach ((array)($m['uses'] ?? []) as $u) check($where . 'Baustein ' . $u . ' ist da', (bool)preg_match(SM_MOD_USES, $u) && is_file(SM_APP . '/assets/' . $u . '.js'));
+    if (!empty($m['scripts']) && !empty($m['app'])) check($where . 'App meldet sich als CF.views.' . $id . ' an', strpos(implode('', array_map(function ($f) use ($dir) { return (string)file_get_contents($dir . '/' . $f); }, $m['scripts'])), 'CF.views.' . $id . ' = ') !== false);
+    if (isset($m['api'])) check($where . 'api.php ist da', is_file($dir . '/api.php'));
+    if (isset($m['instant'])) check($where . 'instant.php und card.php sind da', is_file($dir . '/instant.php') && is_file($dir . '/card.php'));
+    foreach ((array)($m['bangs'] ?? []) as $t => $field) {
+        if (is_int($t)) $t = $field;
+        check($where . 'Kürzel !' . $t . ' gibt es nur einmal', !isset($bangOwner[$t]), 'auch in ' . ($bangOwner[$t] ?? ''));
+        $bangOwner[$t] = $id;
+    }
+    // Sicherheit: jede PHP-Datei nur über den Kern, kein eigener Griff ins Netz (dafür gibt es smNet…() und smFetchJson())
+    $php = '';
+    foreach ((array)glob($dir . '/*.php') as $f) {
+        $src = (string)file_get_contents($f);
+        check($where . basename($f) . ' lässt sich nicht direkt aufrufen', strncmp($src, "<?php defined('SM_VERSION') || exit;", 36) === 0);
+        check($where . basename($f) . ' greift nicht selbst ins Netz', !preg_match('/\b(curl_\w+|fsockopen|pfsockopen|stream_socket_client|socket_create|ftp_connect)\s*\(|\b(file_get_contents|fopen|readfile|copy)\s*\(\s*[\'"](https?|ftp):/i', $src));
+        if (basename($f) !== 'en.php') $php .= $src;
+    }
+    // Übersetzungen: Texte des Moduls stehen in dessen en.php oder im Kern
+    $enMod = is_file($dir . '/en.php') ? (array)(require $dir . '/en.php') : [];
+    foreach ($enMod as $de => $tr) {
+        foreach (['%s', '%d'] as $ph) if (substr_count($de, $ph) !== substr_count($tr, $ph)) check($where . 'Übersetzung: Platzhalter ' . $ph . ' passen', false, $de);
+    }
+    preg_match_all("~\\bt\\('((?:[^'\\\\]|\\\\.)*)'~", $php, $tm);
+    $texts = array_map('stripslashes', $tm[1]);
+    foreach (['name', 'desc', 'group', 'advice'] as $k) $texts[] = (string)($m[$k] ?? '');
+    foreach ((array)($m['help'] ?? []) as $row) $texts[] = (string)($row[0] ?? '');
+    $miss = [];
+    foreach (array_unique($texts) as $s) if ($s !== '' && !isset($enMod[$s]) && !isset($enCore[$s]) && preg_match('/[a-zäöüß]/i', $s)) $miss[] = $s;
+    check($where . 'alle Texte haben eine englische Fassung', !$miss, count($miss) . ' fehlen, z. B. „' . implode('“, „', array_slice($miss, 0, 3)) . '“');
+}
+foreach ($mods as $id => $m) {
+    if ($m['api']) {
+        $list = smModuleLoad($id, 'api');
+        foreach (array_keys($m['api']) as $a) check('Modul „' . $id . '“: Aktion ' . $a . ' steht in api.php', is_array($list) && isset($list[$a]) && is_callable($list[$a]));
+        check('Modul „' . $id . '“: api.php hat keine Aktion, die im Manifest fehlt', is_array($list) && !array_diff(array_keys($list), array_keys($m['api'])));
+    }
+    if ($m['instant'] !== null) check('Modul „' . $id . '“: instant.php liefert eine Funktion', is_callable(smModuleLoad($id, 'instant')));
+    if ($m['has']['tool']) check('Modul „' . $id . '“: tool.php liefert Haken', is_array(smModuleLoad($id, 'tool')));
+}
+check('Module: Gruppen sind bekannt', !array_diff(array_unique(array_column($mods, 'group')), SM_TOOL_GROUPS), implode(', ', array_diff(array_unique(array_column($mods, 'group')), SM_TOOL_GROUPS)));
+
+/* ---------- Module: einhängen, ausschalten, löschen ---------- */
+$copy = function (string $from, string $to) use (&$copy): void {
+    mkdir($to, 0755, true);
+    foreach ((array)scandir($from) as $f) {
+        if ($f === '.' || $f === '..') continue;
+        is_dir($from . '/' . $f) ? $copy($from . '/' . $f, $to . '/' . $f) : copy($from . '/' . $f, $to . '/' . $f);
+    }
+};
+$rm = function (string $dir) use (&$rm): void {
+    if (is_link($dir)) { unlink($dir); return; }   // Verknüpfung: nur sie selbst entfernen, nie das Ziel
+    foreach ((array)scandir($dir) as $f) {
+        if ($f === '.' || $f === '..') continue;
+        is_dir($dir . '/' . $f) ? $rm($dir . '/' . $f) : unlink($dir . '/' . $f);
+    }
+    rmdir($dir);
+};
+// Eigener Modul-Ordner für den Test: die echten Werkzeuge als Verknüpfung, das Beispiel als Kopie zum Umbenennen und Löschen
+$sandbox = $tmp . '/modules-test';
+mkdir($sandbox, 0755, true);
+foreach ((array)glob(SM_APP . '/modules/*', GLOB_ONLYDIR) as $dir) {
+    basename($dir) === '_beispiel' ? $copy($dir, $sandbox . '/_beispiel') : symlink($dir, $sandbox . '/' . basename($dir));
+}
+$GLOBALS['sm_modules_dir'] = $sandbox;
+$before = array_keys(smModules(true));
+// 1. Neuer Ordner: taucht überall auf
+rename($sandbox . '/_beispiel', $sandbox . '/beispiel');
+touch($sandbox);
+$mods = smModules(true);
+check('Neues Modul: steht in der Liste', isset($mods['beispiel']) && count($mods) === count($before) + 1);
+check('Neues Modul: steht in der Übersicht in seiner Gruppe', isset(smToolGroups()['Alltag und Zufall']['beispiel']));
+same('Neues Modul: Kürzel !beispiel', ['beispiel', ''], smToolBang('beispiel'));
+same('Neues Modul: Kürzel aus dem Manifest (!umdrehen)', ['beispiel', 'text'], smToolBang('umdrehen'));
+check('Neues Modul: Bang führt zum Werkzeug', strpos((string)(smBangTarget('!umdrehen hallo', null)['to'] ?? ''), 'tool=beispiel&text=hallo') !== false);
+same('Neues Modul: Sofort-Antwort', ['beispiel', 'tlew ollah'], [card('umdrehen hallo welt')['module'] ?? null, card('umdrehen hallo welt')['reversed'] ?? null]);
+check('Neues Modul: eigene Dateien werden ausgeliefert', smModuleAsset('m/beispiel/beispiel.js') !== '' && smModuleAsset('m/beispiel/beispiel.css') !== '');
+same('Neues Modul: PHP-Dateien werden nie ausgeliefert', '', smModuleAsset('m/beispiel/api.php'));
+same('Neues Modul: kein Ausbruch aus dem Ordner', '', smModuleAsset('m/beispiel/../dns/dns.js'));
+$api = smModuleLoad('beispiel', 'api');
+same('Neues Modul: Aktion der Schnittstelle', ['chars' => 11, 'words' => 2], $api['count'](['text' => 'hallo welt!'], null));
+$_GET = ['text' => 'abc'];
+same('Neues Modul: Formular → Anfrage', 'umdrehen abc', smToolQuery('beispiel'));
+$_GET = [];
+[$js, $css] = smToolAssets($mods['beispiel']);
+same('Neues Modul: Skripte in der richtigen Reihenfolge', ['cf/ui.js', 'm/beispiel/beispiel.js', 'cf/boot.js'], $js);
+same('Neues Modul: Stile', ['tools.css', 'm/beispiel/beispiel.css'], $css);
+check('Neues Modul: englische Texte kommen aus seinem Ordner', (smModulesEn()['Text umgedreht'] ?? '') === 'Text reversed');
+// 2. Unterstrich am Ordner: verschwindet überall, nichts geht kaputt
+$gone = function (string $how) {
+    $mods = smModules(true);
+    check($how . ': nicht mehr in der Liste', !isset($mods['beispiel']));
+    same($how . ': Werkzeug unbekannt', null, smToolInfo('beispiel'));
+    same($how . ': Kürzel weg', [null, null], [smToolBang('beispiel'), smToolBang('umdrehen')]);
+    same($how . ': keine Sofort-Antwort mehr', null, smInstant('umdrehen hallo welt', null));
+    same($how . ': Dateien werden nicht mehr ausgeliefert', '', smModuleAsset('m/beispiel/beispiel.js'));
+    same($how . ': keine Anfrage aus dem Formular', '', smToolQuery('beispiel'));
+    check($how . ': englische Texte sind weg', !isset(smModulesEn()['Text umgedreht']));
+    check($how . ': die anderen Werkzeuge laufen weiter', (card('2+3*4')['result'] ?? '') === '14' && smToolBang('qr') === ['qr', 'text']);
+};
+rename($sandbox . '/beispiel', $sandbox . '/_beispiel');
+touch($sandbox);
+$gone('Ausgeschaltet mit Unterstrich');
+// 3. Schalter im Manifest
+rename($sandbox . '/_beispiel', $sandbox . '/beispiel');
+file_put_contents($sandbox . '/beispiel/manifest.php', str_replace("'enabled' => true,", "'enabled' => false,", (string)file_get_contents($sandbox . '/beispiel/manifest.php')));
+touch($sandbox . '/beispiel/manifest.php', time() + 5);
+$gone('Ausgeschaltet im Manifest');
+// 4. Ordner gelöscht, dazu ein echtes Werkzeug mit Sofort-Antwort
+$rm($sandbox . '/beispiel');
+$rm($sandbox . '/wetter');
+touch($sandbox);
+$gone('Ordner gelöscht');
+check('Gelöschtes Werkzeug (Wetter): weg aus Übersicht, Kürzeln und Suche', smToolInfo('wetter') === null && smToolBang('wetter') === null && smInstant('wetter berlin', null) === null);
+// 5. Kaputtes Manifest stört die anderen nicht
+mkdir($sandbox . '/kaputt');
+file_put_contents($sandbox . '/kaputt/manifest.php', "<?php return 'kein Feld';");
+mkdir($sandbox . '/GROSS');
+file_put_contents($sandbox . '/GROSS/manifest.php', "<?php return ['name' => 'x'];");
+touch($sandbox);
+$mods = smModules(true);
+check('Kaputtes Manifest und ungültiger Ordnername werden übergangen', !isset($mods['kaputt']) && !isset($mods['GROSS']) && isset($mods['rechner']));
+// Zwischenspeicher: liegt in data/, wird bei Änderungen neu geschrieben
+check('Module: Zwischenspeicher in data/ geschrieben', is_file(SM_DATA_DIR . '/modules.cache.php'));
+unset($GLOBALS['sm_modules_dir']);
+smModules(true);
+$rm($sandbox . '/kaputt');
+$rm($sandbox . '/GROSS');
+foreach ((array)glob($sandbox . '/*') as $l) if (is_link($l)) unlink($l);
+@rmdir($sandbox);
+
+/* ---------- Zugang der Werkzeuge: öffentlich, nur mit Konto, aus (Verwaltung → Werkzeuge) ---------- */
+smSetup('Tester', 'geheim-12345', 'geheim-12345', '');
+$acct = ['id' => 1];
+same('Zugang: Vorgabe aus dem Manifest (Rechner öffentlich, DNS nur mit Konto)', ['public', 'login'], [smToolAccess('rechner'), smToolAccess('dns')]);
+check('Zugang: Gast darf den Rechner, aber nicht DNS', smToolAllowed('rechner', null) && !smToolAllowed('dns', null) && smToolAllowed('dns', $acct));
+smToolAccessSave(['rechner' => 'off', 'dns' => 'public', 'wetter' => 'login', 'kurzlinks' => 'public', 'json' => 'public']);
+same('Zugang: gespeichert werden nur Abweichungen von der Empfehlung', ['dns' => 'public', 'rechner' => 'off', 'wetter' => 'login'], (function () { $m = smToolAccessMap(); ksort($m); return $m; })());
+same('Zugang: aus, öffentlich, nur mit Konto', ['off', 'public', 'login'], [smToolAccess('rechner'), smToolAccess('dns'), smToolAccess('wetter')]);
+same('Zugang: was ein Konto braucht, lässt sich nicht öffnen', 'login', smToolAccess('kurzlinks'));
+check('Zugang „aus“: weg aus Übersicht und Kürzeln', smToolInfo('rechner') === null && !isset(smTools()['rechner']) && smToolBang('calc') === null);
+same('Zugang „aus“: keine Sofort-Antwort mehr', null, smInstant('2+3*4', $acct));
+check('Zugang „nur mit Konto“: Sofort-Antwort nur angemeldet', smInstant('wetter', null) === null && (smInstant('wetter', $acct)['type'] ?? '') === 'weather');
+check('Zugang „öffentlich“: Gast darf DNS', smToolAllowed('dns', null));
+smToolAccessSave([]);
+same('Zugang: zurück auf Empfehlung', [[], 'public', 'login'], [smToolAccessMap(), smToolAccess('rechner'), smToolAccess('dns')]);
+check('Tempo-Bremse: nach der erlaubten Zahl ist Schluss', smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, null) && !smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, $acct));
+same('Netz: Verbindungen nur zu erlaubten Ports und öffentlichen Rechnern', ['blocked', 'blocked'], [smNetSocket('example.org', 22)[2], smNetSocket('127.0.0.1', 443)[2]]);
 
 if (is_dir($tmp)) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {

@@ -42,9 +42,11 @@ function smPageSettings(array $me, bool $post): void
                 if ($fberr !== '') $err = $fberr;
                 elseif ($fbu === '') unset($p['fallback']);
                 else $p['fallback'] = $fbu;
-                $p['city'] = trim(mb_substr(smPlain((string)($_POST['city'] ?? '')), 0, 60));
-                $ws = (string)($_POST['weather_src'] ?? '');
-                $p['weather_src'] = isset(smWeatherSources()[$ws]) ? $ws : '';
+                if (isset($_POST['city'])) {   // die Felder gibt es nur, wenn das Werkzeug „Wetter“ eingeschaltet ist
+                    $p['city'] = trim(mb_substr(smPlain((string)$_POST['city']), 0, 60));
+                    $ws = (string)($_POST['weather_src'] ?? '');
+                    $p['weather_src'] = isset(smWeatherSources()[$ws]) ? $ws : '';
+                }
                 break;
             case 'token_gen':
                 $err = smTokenSet($me['id'], smTokenGenerate());

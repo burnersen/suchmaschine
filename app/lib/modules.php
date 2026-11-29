@@ -34,6 +34,7 @@ function smModules(bool $reload = false): array
     $dir = smModulesDir();
     if ($mods !== null && !$reload && $for === $dir) return $mods;
     $for = $dir;
+    if ($reload) clearstatcache();
     [$ids, $fp] = smModulesFingerprint($dir);
     $c = smModulesCache('modules', $fp);
     if ($c !== null) return $mods = $c;
@@ -203,6 +204,23 @@ function smToolAccessClean($j): array
         if (is_string($id) && preg_match(SM_MOD_ID, $id) && in_array($v, ['public', 'login', 'off'], true)) $out[$id] = $v;
     }
     return $out;
+}
+
+/**
+ * Verwaltung → Werkzeuge speichern: $in = id => public | login | off. Gemerkt werden nur Abweichungen vom Vorschlag des Moduls,
+ * so gilt für neue Werkzeuge und geänderte Vorschläge von selbst die Empfehlung. Ein leeres $in stellt alles zurück.
+ */
+function smToolAccessSave(array $in): void
+{
+    $out = [];
+    foreach (smModules() as $id => $m) {
+        $v = $in[$id] ?? '';
+        if (!in_array($v, ['public', 'login', 'off'], true)) continue;
+        if ($m['account'] && $v === 'public') $v = 'login';
+        if ($v !== $m['access']) $out[$id] = $v;
+    }
+    smSetSetting('tool_access', $out ? json_encode($out) : '');
+    $GLOBALS['sm_access_dirty'] = true;
 }
 
 /** Zugang eines Werkzeugs: 'public' (jeder), 'login' (nur mit Konto) oder 'off' (ausgeschaltet oder unbekannt) */
