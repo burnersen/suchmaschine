@@ -12,6 +12,15 @@ function smPageTools(?array $me, bool $post): void
         if (!$post) { http_response_code(405); exit; }
         smToolsApi($me, $_GET['api']);
     }
+    // Favoriten (☆) eines Kontos speichern: gelten dann auf jedem Gerät, nicht nur in diesem Browser
+    if (isset($_GET['fav'])) {
+        if (!$post || !$me || !smCsrfOk($me)) { http_response_code(403); exit; }
+        $p = $me['prefs'];
+        $p['tool_favs'] = smCleanToolFavs(json_decode((string)($_POST['ids'] ?? '[]'), true));
+        smUserSavePrefs($me['id'], $p);
+        http_response_code(204);
+        exit;
+    }
     $tool = isset($_GET['tool']) && is_string($_GET['tool']) && smToolInfo($_GET['tool']) !== null ? $_GET['tool'] : '';
     // Ältere Adressen (?a=tools&qr=…, ?a=tools&new=…, ?a=tools&tool=losen) öffnen das passende Werkzeug
     if ($tool === '' && isset($_GET['qr']) && is_string($_GET['qr']) && smToolInfo('qr')) $tool = 'qr';

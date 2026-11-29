@@ -55,6 +55,8 @@ return [
     'Das Formular war veraltet. Bitte noch einmal versuchen.' => 'The form was out of date. Please try again.',
     'Anmelden' => 'Sign in',
     'Eigene Suchmaschine ohne Werbung' => 'Your own search engine without ads',
+    '„Powered by Brave“ auf der Startseite zeigen' => 'Show “Powered by Brave” on the home page',
+    'Hinweis mit Brave-Logo unter dem Namen der Suchmaschine, in der Form, die Brave für die Namensnennung vorgibt. Nur für angemeldete Konten, Gäste sehen ihn nie.' => 'Note with the Brave logo below the name of the search engine, in the form Brave prescribes for attribution. Only for signed-in accounts, guests never see it.',
     'Alle' => 'All', 'Web' => 'Web', 'Bilder' => 'Images', 'News' => 'News', 'Videos' => 'Videos',
     'Da ist intern etwas schiefgelaufen. Die Einzelheiten stehen im Fehlerprotokoll des Servers.' => 'Something went wrong internally. The details are in the server\'s error log.',
     'Gespeichert.' => 'Saved.',

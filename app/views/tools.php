@@ -36,7 +36,7 @@ $state = $g('st', (string)($me['prefs']['state'] ?? ''));
 $needLogin = $info && !$allowed;
 $count = count(smTools());
 ?>
-<main class="page page--tools">
+<main class="page page--tools"<?php if (!empty($me)): ?> data-tools-favs="<?= h(json_encode(smCleanToolFavs($me['prefs']['tool_favs'] ?? []))) ?>" data-tools-fav-post="<?= h(smUrl(['a' => 'tools', 'fav' => 1])) ?>" data-csrf="<?= h($me['csrf']) ?>"<?php endif; ?>>
 <?php if ($tool === ''): ?>
     <div class="tools__head">
         <h1 class="page__title"><?= h(t('Werkzeuge')) ?></h1>

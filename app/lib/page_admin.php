@@ -175,6 +175,7 @@ function smSaveConfig(): string
     smSetSetting('public', ($_POST['public'] ?? '') === '1' ? '1' : '0');
     smSetSetting('img_proxy', empty($_POST['img_proxy']) ? '0' : '1');
     smSetSetting('shortener', empty($_POST['shortener']) ? '0' : '1');
+    smSetSetting('brave_badge', empty($_POST['brave_badge']) ? '0' : '1');
     $v4 = trim((string)($_POST['ipv4_host'] ?? ''));
     if ($v4 !== '' && smCleanHostname($v4) === '') return t('Die IPv4-Subdomain ist kein gültiger Name (z. B. v4.example.org, ohne https:// und ohne Pfad).');
     smSetSetting('ipv4_host', smCleanHostname($v4));

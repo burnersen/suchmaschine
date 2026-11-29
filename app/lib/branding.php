@@ -88,3 +88,17 @@ function smAppIconFromRaster(string $bin): bool
     $png = (string)ob_get_clean();
     return $png !== '' && smWriteAppIcon($png);
 }
+
+/**
+ * „Powered by Brave“ mit Logo für die Startseite: nur für angemeldete Konten (Gäste suchen nicht bei Brave) und nur,
+ * wenn die Verwaltung es nicht abgeschaltet hat. Form nach den Bedingungen der Brave Search API (Abschnitt 4 d): gut sichtbar,
+ * Wortlaut „POWERED BY BRAVE“ und Braves Logo. Die Logos sind unverändert aus Braves Logo-Paket (brave.com/brave-branding-assets),
+ * nur verkleinert: eines für hellen, eines für dunklen Grund.
+ */
+function smBraveBadgeHtml(?array $me): string
+{
+    if (!$me || smSetting('brave_badge') !== '1') return '';
+    return '<p class="home__brave"><a href="https://search.brave.com/" rel="noopener noreferrer" target="_blank" aria-label="Powered by Brave"><span>Powered by</span>'
+        . '<img class="home__bravelogo home__bravelogo--light" src="' . h(smAsset('brave-light.png')) . '" alt="Brave" width="71" height="22">'
+        . '<img class="home__bravelogo home__bravelogo--dark" src="' . h(smAsset('brave-dark.png')) . '" alt="Brave" width="71" height="22"></a></p>';
+}
