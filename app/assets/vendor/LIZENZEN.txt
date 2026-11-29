@@ -36,6 +36,7 @@ Schrift: Inter (https://github.com/rsms/inter), SIL Open Font License 1.1
 
 Symbole: im Stil von Lucide (https://lucide.dev), ISC License
 
-Brave-Logo („Powered by Brave“ auf der Startseite, in app/lib/branding.php)
-  Simple Icons, https://simpleicons.org, CC0 1.0
-  Brave ist eine Marke von Brave Software, Inc.
+Brave-Logo („Powered by Brave“ auf der Startseite: app/assets/brave-light.png, brave-dark.png)
+  Unverändert aus Braves Logo-Paket, nur verkleinert: https://brave.com/brave-branding-assets/
+  Brave und das Brave-Logo sind Marken von Brave Software, Inc. Nutzung nach den Bedingungen
+  der Brave Search API (Abschnitt 4 d, Attribution). Keine Partnerschaft, keine Empfehlung durch Brave.
