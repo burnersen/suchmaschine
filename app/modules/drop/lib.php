@@ -5,7 +5,6 @@
 const SM_DROP_TTL = 60;          // so lange bleibt ein Gerät ohne Lebenszeichen gespeichert, so lange wartet eine Nachricht
 const SM_DROP_FRESH = 25;        // nur wer sich in dieser Zeit gemeldet hat, wird anderen gezeigt (geschlossene Seiten verschwinden so schnell)
 const SM_DROP_MAX_LOBBY = 24;    // Geräte hinter einer Adresse
-const SM_DROP_MAX_ROOM = 12;     // Geräte in einem Raum
 const SM_DROP_MAX_PEERS = 3000;  // Geräte insgesamt
 const SM_DROP_MAX_QUEUE = 80;    // wartende Nachrichten pro Empfänger
 const SM_DROP_MAX_BODY = 6000;   // Zeichen pro Nachricht (ein Angebot hat etwa 1000)
@@ -26,17 +25,21 @@ function smDropLobby(string $ip, ?int $now = null): string
     return substr(hash('sha256', 'drop|' . $net . '|' . gmdate('Y-m-d', $now ?? time()) . '|' . smSecretKey()), 0, 32);
 }
 
-/** Schlüssel zu einer Geräte-Kennung. Der Server merkt sich nichts dazu: Er rechnet nach, ob die Kennung von ihm stammt. */
-function smDropKey(string $id): string
+/**
+ * Kennung eines Geräts: Der Browser würfelt einmal ein geheimes Token und merkt es sich, der Server rechnet daraus die Kennung aus.
+ * Dasselbe Gerät hat so immer dieselbe Kennung (kein Doppelgänger nach dem Neuladen), und der Server muss sich dazu nichts merken.
+ * Andere Geräte sehen nur die Kennung, nie das Token. Ohne Token kann sich niemand als ein anderes Gerät ausgeben. '' = ungültiges Token.
+ */
+function smDropId(string $tok): string
 {
-    return substr(hash_hmac('sha256', 'drop-peer|' . $id, smSecretKey()), 0, 32);
+    if (!preg_match('/^[a-f0-9]{32,64}$/', $tok)) return '';
+    return substr(hash_hmac('sha256', 'drop-peer|' . $tok, smSecretKey()), 0, 20);
 }
 
-/** Raum-Code aus der Eingabe: sechs Ziffern oder '' */
-function smDropRoom(string $s): string
+/** Kennzeichen eines Seitenaufrufs aus der Eingabe: Kleinbuchstaben und Ziffern oder '' */
+function smDropEp(string $s): string
 {
-    $s = preg_replace('/\D+/', '', $s) ?? '';
-    return strlen($s) === 6 ? $s : '';
+    return preg_match('/^[a-z0-9]{4,24}$/', $s) ? $s : '';
 }
 
 /** Altes wegräumen (bei jedem Aufruf): Geräte ohne Lebenszeichen und liegen gebliebene Nachrichten */
@@ -47,59 +50,33 @@ function smDropCleanup(int $now): void
 }
 
 /**
- * Ein Lebenszeichen: Gerät eintragen oder auffrischen, Nachrichten abgeben, die eigenen abholen, Liste der anderen Geräte.
- * $d: id, key (leer beim ersten Mal), name, dev, room ('' = keiner, 'new' = neuen anlegen, sonst Code), send = [[to, body], …]
+ * Ein Lebenszeichen: Gerät eintragen oder auffrischen, Nachrichten abgeben, die eigenen abholen, Liste der anderen Geräte im selben Netzwerk.
+ * $d: tok (geheimes Token des Geräts), ep (Kennzeichen des Seitenaufrufs), name, dev, send = [[to, body], …]
  */
 function smDropPoll(array $d, string $ip, ?int $now = null): array
 {
     $now = $now ?? time();
     smDropCleanup($now);
-    $id = smApiStr($d, 'id', 40);
-    $key = smApiStr($d, 'key', 40);
-    $known = preg_match('/^[a-f0-9]{20}$/', $id) && hash_equals(smDropKey($id), $key);
-    if (!$known) {
-        $id = bin2hex(random_bytes(10));
-        $key = smDropKey($id);
-    }
+    $id = smDropId(smApiStr($d, 'tok', 80));
+    if ($id === '') throw new SmFail(t('Diese Seite ist veraltet. Bitte neu laden.'));
+    $ep = smDropEp(smApiStr($d, 'ep', 30));
     $lobby = smDropLobby($ip, $now);
     $name = trim(preg_replace('/[\x00-\x1f\x7f]+/u', ' ', smApiStr($d, 'name', 40)) ?? '');
     $dev = trim(preg_replace('/[\x00-\x1f\x7f]+/u', ' ', smApiStr($d, 'dev', 40)) ?? '');
-    $row = smQ('SELECT room FROM drop_peers WHERE id = ?', [$id])->fetch();
-    $wish = smApiStr($d, 'room', 10);
-    $room = '';
-    $roomErr = '';
-    if ($wish === 'new') {
-        // Hat das Gerät schon einen Raum (die Antwort auf „neu“ ging verloren), bleibt es dabei
-        $room = $row && $row['room'] !== '' ? $row['room'] : '';
-        for ($i = 0; $room === '' && $i < 20; $i++) {
-            $c = (string)random_int(100000, 999999);
-            if (!smQ('SELECT 1 FROM drop_peers WHERE room = ? LIMIT 1', [$c])->fetch()) $room = $c;
-        }
-    } elseif ($wish !== '') {
-        $room = smDropRoom($wish);
-        if ($room === '') $roomErr = 'code';
-        elseif ((!$row || $row['room'] !== $room) && (int)smQ('SELECT COUNT(*) FROM drop_peers WHERE room = ? AND id <> ?', [$room, $id])->fetchColumn() >= SM_DROP_MAX_ROOM) {
-            $room = '';
-            $roomErr = 'full';
-        }
-    }
-    if (!$row) {
+    if (!smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$id])->fetch()) {
         if ((int)smQ('SELECT COUNT(*) FROM drop_peers WHERE lobby = ?', [$lobby])->fetchColumn() >= SM_DROP_MAX_LOBBY)
             throw new SmFail(t('Aus diesem Netzwerk sind gerade zu viele Geräte angemeldet. Bitte in einer Minute noch einmal versuchen.'));
         if ((int)smQ('SELECT COUNT(*) FROM drop_peers')->fetchColumn() >= SM_DROP_MAX_PEERS)
             throw new SmFail(t('Gerade ist zu viel los. Bitte in einer Minute noch einmal versuchen.'));
     }
-    smQ('INSERT INTO drop_peers (id, lobby, room, name, dev, seen) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET lobby = excluded.lobby, room = excluded.room, name = excluded.name, dev = excluded.dev, seen = excluded.seen',
-        [$id, $lobby, $room, $name, $dev, $now]);
+    smQ('INSERT INTO drop_peers (id, lobby, name, dev, ep, seen) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET lobby = excluded.lobby, name = excluded.name, dev = excluded.dev, ep = excluded.ep, seen = excluded.seen',
+        [$id, $lobby, $name, $dev, $ep, $now]);
 
-    // Die anderen: gleiche Lobby (selbes Netzwerk) oder gleicher Raum
+    // Die anderen: gleiche Lobby (selbes Netzwerk), und nur wer sich vor Kurzem gemeldet hat
     $peers = [];
-    $st = $room !== ''
-        ? smQ('SELECT id, lobby, room, name, dev FROM drop_peers WHERE (lobby = ? OR room = ?) AND id <> ? AND seen >= ? ORDER BY id LIMIT 40', [$lobby, $room, $id, $now - SM_DROP_FRESH])
-        : smQ('SELECT id, lobby, room, name, dev FROM drop_peers WHERE lobby = ? AND id <> ? AND seen >= ? ORDER BY id LIMIT 40', [$lobby, $id, $now - SM_DROP_FRESH]);
-    foreach ($st->fetchAll() as $p) {
-        $peers[$p['id']] = ['id' => $p['id'], 'name' => $p['name'], 'dev' => $p['dev'], 'via' => $p['lobby'] === $lobby ? 'lan' : 'room'];
+    foreach (smQ('SELECT id, name, dev, ep FROM drop_peers WHERE lobby = ? AND id <> ? AND seen >= ? ORDER BY id LIMIT 40', [$lobby, $id, $now - SM_DROP_FRESH])->fetchAll() as $p) {
+        $peers[$p['id']] = ['id' => $p['id'], 'name' => $p['name'], 'dev' => $p['dev'], 'ep' => $p['ep']];
     }
 
     // Nachrichten abgeben: nur an Geräte, die man auch sieht, und nur solange deren Postfach nicht voll ist
@@ -122,14 +99,19 @@ function smDropPoll(array $d, string $ip, ?int $now = null): array
     }
     if ($last > 0) smQ('DELETE FROM drop_signals WHERE dst = ? AND id <= ?', [$id, $last]);
 
-    return ['id' => $id, 'key' => $key, 'room' => $room, 'roomErr' => $roomErr, 'peers' => array_values($peers), 'signals' => $signals, 'ttl' => SM_DROP_TTL];
+    return ['id' => $id, 'peers' => array_values($peers), 'signals' => $signals, 'ttl' => SM_DROP_TTL];
 }
 
-/** Abmelden: Gerät und alles, was für es oder von ihm noch wartet, sofort löschen */
+/**
+ * Abmelden: Gerät und alles, was für es oder von ihm noch wartet, sofort löschen. Geht nur mit dem Token des Geräts.
+ * Mit ep gilt die Abmeldung nur für diesen Seitenaufruf: Beim Neuladen kommt sie manchmal erst nach dem ersten Lebenszeichen
+ * der neuen Seite an und darf die dann nicht wieder austragen.
+ */
 function smDropLeave(array $d): void
 {
-    $id = smApiStr($d, 'id', 40);
-    if (!preg_match('/^[a-f0-9]{20}$/', $id) || !hash_equals(smDropKey($id), smApiStr($d, 'key', 40))) return;
-    smQ('DELETE FROM drop_peers WHERE id = ?', [$id]);
+    $id = smDropId(smApiStr($d, 'tok', 80));
+    if ($id === '') return;
+    $ep = smDropEp(smApiStr($d, 'ep', 30));
+    if (smQ("DELETE FROM drop_peers WHERE id = ? AND (ep = ? OR ? = '')", [$id, $ep, $ep])->rowCount() < 1) return;
     smQ('DELETE FROM drop_signals WHERE dst = ? OR src = ?', [$id, $id]);
 }

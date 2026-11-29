@@ -625,34 +625,66 @@ check('Drop: gleiche IPv4-Adresse, gleiche Lobby, andere Adresse, andere Lobby',
 check('Drop: IPv6 zählt das Netz des Anschlusses (/64), nicht das einzelne Gerät', smDropLobby('2001:db8:1:2:aaaa::1', $t0) === smDropLobby('2001:db8:1:2:ffff:1:2:3', $t0) && smDropLobby('2001:db8:1:2::1', $t0) !== smDropLobby('2001:db8:1:3::1', $t0));
 check('Drop: IPv4 in IPv6-Schreibweise ist dieselbe Lobby', smDropLobby('::ffff:203.0.113.7', $t0) === smDropLobby('203.0.113.7', $t0));
 check('Drop: Lobby wechselt jeden Tag und enthält die Adresse nicht', smDropLobby('203.0.113.7', $t0) !== smDropLobby('203.0.113.7', $t0 + 86400) && strpos(smDropLobby('203.0.113.7', $t0), '203') !== 0 && strlen(smDropLobby('203.0.113.7', $t0)) === 32);
-$da = smDropPoll(['name' => "Anna\x07", 'dev' => 'iPhone / Safari', 'room' => 'new'], '203.0.113.7', $t0);
-check('Drop: erstes Lebenszeichen gibt Kennung, Schlüssel und Raum', (bool)preg_match('/^[a-f0-9]{20}$/', $da['id']) && $da['key'] === smDropKey($da['id']) && (bool)preg_match('/^\d{6}$/', $da['room']) && $da['peers'] === []);
-$db = smDropPoll(['name' => 'Ben', 'dev' => 'Windows PC / Chrome'], '203.0.113.7', $t0 + 1);
-same('Drop: zweites Gerät hinter derselben Adresse sieht das erste (ohne Steuerzeichen im Namen)', [['id' => $da['id'], 'name' => 'Anna', 'dev' => 'iPhone / Safari', 'via' => 'lan']], $db['peers']);
-$dc = smDropPoll(['name' => 'Cem'], '198.51.100.9', $t0 + 1);
-check('Drop: fremde Adresse sieht niemanden', $dc['peers'] === []);
-$dc = smDropPoll(['id' => $dc['id'], 'key' => $dc['key'], 'name' => 'Cem', 'room' => $da['room']], '198.51.100.9', $t0 + 2);
-same('Drop: mit Raum-Code sieht das fremde Gerät den Raum, aber nicht die Lobby', [$da['id'] => 'room'], array_column($dc['peers'], 'via', 'id'));
-check('Drop: falscher Raum-Code und gefälschter Schlüssel', smDropPoll(['id' => $dc['id'], 'key' => $dc['key'], 'room' => '12ab'], '198.51.100.9', $t0 + 2)['roomErr'] === 'code'
-    && smDropPoll(['id' => $da['id'], 'key' => str_repeat('0', 32)], '198.51.100.9', $t0 + 2)['id'] !== $da['id']);
-smQ('DELETE FROM drop_peers WHERE lobby = ? AND id NOT IN (?, ?)', [smDropLobby('198.51.100.9', $t0), $dc['id'], '']);
-smDropPoll(['id' => $dc['id'], 'key' => $dc['key'], 'name' => 'Cem', 'room' => $da['room'], 'send' => [[$da['id'], '{"t":"offer"}'], [$db['id'], 'nicht sichtbar'], [$da['id'], str_repeat('x', SM_DROP_MAX_BODY + 1)]]], '198.51.100.9', $t0 + 3);
-$da2 = smDropPoll(['id' => $da['id'], 'key' => $da['key'], 'name' => 'Anna', 'room' => $da['room']], '203.0.113.7', $t0 + 4);
-same('Drop: Nachricht kommt an, aber nur bei sichtbaren Geräten und nicht zu groß', [[$dc['id'], '{"t":"offer"}']], $da2['signals']);
-check('Drop: abgeholt ist gelöscht', smDropPoll(['id' => $da['id'], 'key' => $da['key'], 'room' => $da['room']], '203.0.113.7', $t0 + 5)['signals'] === [] && (int)smQ('SELECT COUNT(*) FROM drop_signals')->fetchColumn() === 0);
-for ($i = 0; $i < SM_DROP_MAX_QUEUE + 20; $i++) smDropPoll(['id' => $dc['id'], 'key' => $dc['key'], 'room' => $da['room'], 'send' => [[$da['id'], 'x']]], '198.51.100.9', $t0 + 6);
-same('Drop: Postfach eines Geräts läuft nicht über', SM_DROP_MAX_QUEUE, (int)smQ('SELECT COUNT(*) FROM drop_signals WHERE dst = ?', [$da['id']])->fetchColumn());
-$full = '';
-try { for ($i = 0; $i < SM_DROP_MAX_LOBBY + 5; $i++) smDropPoll([], '192.0.2.50', $t0 + 6); } catch (SmFail $e) { $full = $e->getMessage(); }
-check('Drop: eine Adresse kann die Lobby nicht fluten', $full !== '' && (int)smQ('SELECT COUNT(*) FROM drop_peers WHERE lobby = ?', [smDropLobby('192.0.2.50', $t0)])->fetchColumn() === SM_DROP_MAX_LOBBY);
-check('Drop: wer sich 25 Sekunden nicht meldet (Seite zu), wird nicht mehr gezeigt', smDropPoll(['id' => $db['id'], 'key' => $db['key']], '203.0.113.7', $t0 + 5 + SM_DROP_FRESH)['peers'] !== [] && smDropPoll(['id' => $db['id'], 'key' => $db['key']], '203.0.113.7', $t0 + 7 + SM_DROP_FRESH)['peers'] === []);
-smDropLeave(['id' => $dc['id'], 'key' => 'falsch']);
-check('Drop: abmelden nur mit Schlüssel', (bool)smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$dc['id']])->fetch());
-smDropLeave(['id' => $dc['id'], 'key' => $dc['key']]);
-check('Drop: abmelden löscht Gerät und seine Nachrichten', !smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$dc['id']])->fetch() && !smQ('SELECT 1 FROM drop_signals WHERE src = ?', [$dc['id']])->fetch());
+// In einer eigenen Funktion, damit die kurzen Namen ($a, $b …) nichts aus anderen Abschnitten überschreiben
+(function () use ($t0): void {
+    $tA = str_repeat('a1', 16);
+    $tB = str_repeat('b2', 16);
+    $tC = str_repeat('c3', 16);
+    $A = ['tok' => $tA, 'ep' => 'epa1', 'name' => "Anna\x07", 'dev' => 'iPhone / Safari'];
+    $B = ['tok' => $tB, 'ep' => 'epb1', 'name' => 'Ben', 'dev' => 'Windows PC / Chrome'];
+    $C = ['tok' => $tC, 'ep' => 'epc1', 'name' => 'Cem'];
+    $a = smDropPoll($A, '203.0.113.7', $t0);
+    check('Drop: erstes Lebenszeichen gibt die Kennung, errechnet aus dem Token, ohne Schlüssel und ohne Raum', (bool)preg_match('/^[a-f0-9]{20}$/', $a['id']) && $a['id'] === smDropId($tA)
+        && strpos($a['id'], substr($tA, 0, 8)) === false && $a['peers'] === [] && !isset($a['key']) && !isset($a['room']));
+    $b = smDropPoll($B, '203.0.113.7', $t0 + 1);
+    same('Drop: zweites Gerät hinter derselben Adresse sieht das erste sofort, ohne Code (ohne Steuerzeichen im Namen)', [['id' => $a['id'], 'name' => 'Anna', 'dev' => 'iPhone / Safari', 'ep' => 'epa1']], $b['peers']);
+    $c = smDropPoll($C, '198.51.100.9', $t0 + 1);
+    check('Drop: fremde Adresse sieht niemanden', $c['peers'] === []);
+    check('Drop: Räume gibt es nicht mehr, ein Raum-Code öffnet nichts', smDropPoll($C + ['room' => '123456'], '198.51.100.9', $t0 + 1)['peers'] === []
+        && array_column(smDropPoll($A + ['room' => '123456'], '203.0.113.7', $t0 + 1)['peers'], 'id') === [$b['id']]);
+    $A['ep'] = 'epa2';
+    $a = smDropPoll($A, '203.0.113.7', $t0 + 2);
+    same('Drop: neu laden: gleiches Token, gleiche Kennung, nur das Kennzeichen des Seitenaufrufs ist neu', [smDropId($tA) => 'epa2'], array_column(smDropPoll($B, '203.0.113.7', $t0 + 2)['peers'], 'ep', 'id'));
+    same('Drop: neu laden hinterlässt keinen Doppelgänger', 2, (int)smQ('SELECT COUNT(*) FROM drop_peers WHERE lobby = ?', [smDropLobby('203.0.113.7', $t0)])->fetchColumn());
+    smDropLeave(['tok' => $tA, 'ep' => 'epa1']);
+    check('Drop: verspätete Abmeldung der alten Seite trägt die neu geladene nicht aus', (bool)smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$a['id']])->fetch());
+    $refused = 0;
+    foreach ([[], ['tok' => 'kurz'], ['tok' => str_repeat('g', 32)], ['id' => $a['id'], 'key' => str_repeat('0', 32)]] as $bad) {
+        try { smDropPoll($bad, '192.0.2.99', $t0 + 2); } catch (SmFail $e) { $refused++; }
+    }
+    same('Drop: ohne gültiges Token gibt es keine Kennung', 4, $refused);
+    check('Drop: wer nur die Kennung eines Geräts kennt, kann sich nicht als dieses Gerät ausgeben', smDropPoll(['tok' => $a['id'] . str_repeat('0', 12)], '203.0.113.7', $t0 + 2)['id'] !== $a['id']);
+    smDropLeave(['tok' => $a['id'] . str_repeat('0', 12)]);
+    smDropPoll($B + ['send' => [[$a['id'], '{"t":"offer"}'], [$c['id'], 'nicht sichtbar'], [$a['id'], str_repeat('x', SM_DROP_MAX_BODY + 1)]]], '203.0.113.7', $t0 + 3);
+    $a2 = smDropPoll($A, '203.0.113.7', $t0 + 4);
+    same('Drop: Nachricht kommt an, aber nur bei sichtbaren Geräten und nicht zu groß', [[$b['id'], '{"t":"offer"}']], $a2['signals']);
+    check('Drop: Gerät in einem anderen Netz bekommt nichts', smDropPoll($C, '198.51.100.9', $t0 + 4)['signals'] === []);
+    check('Drop: abgeholt ist gelöscht', smDropPoll($A, '203.0.113.7', $t0 + 5)['signals'] === [] && (int)smQ('SELECT COUNT(*) FROM drop_signals')->fetchColumn() === 0);
+    for ($i = 0; $i < SM_DROP_MAX_QUEUE + 20; $i++) smDropPoll($B + ['send' => [[$a['id'], 'x']]], '203.0.113.7', $t0 + 6);
+    same('Drop: Postfach eines Geräts läuft nicht über', SM_DROP_MAX_QUEUE, (int)smQ('SELECT COUNT(*) FROM drop_signals WHERE dst = ?', [$a['id']])->fetchColumn());
+    $full = '';
+    try { for ($i = 0; $i < SM_DROP_MAX_LOBBY + 5; $i++) smDropPoll(['tok' => bin2hex(random_bytes(16))], '192.0.2.50', $t0 + 6); } catch (SmFail $e) { $full = $e->getMessage(); }
+    check('Drop: eine Adresse kann die Lobby nicht fluten', $full !== '' && (int)smQ('SELECT COUNT(*) FROM drop_peers WHERE lobby = ?', [smDropLobby('192.0.2.50', $t0)])->fetchColumn() === SM_DROP_MAX_LOBBY);
+    check('Drop: wer sich 25 Sekunden nicht meldet (Seite zu), wird nicht mehr gezeigt', smDropPoll($B, '203.0.113.7', $t0 + 5 + SM_DROP_FRESH)['peers'] !== []
+        && smDropPoll($B, '203.0.113.7', $t0 + 7 + SM_DROP_FRESH)['peers'] === []);
+    smDropLeave(['tok' => 'falsch']);
+    smDropLeave(['tok' => $b['id'] . str_repeat('0', 12)]);
+    check('Drop: abmelden nur mit dem Token des Geräts', (bool)smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$b['id']])->fetch());
+    smDropLeave(['tok' => $tB, 'ep' => 'epb1']);
+    check('Drop: abmelden löscht Gerät und seine Nachrichten', !smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$b['id']])->fetch() && !smQ('SELECT 1 FROM drop_signals WHERE src = ?', [$b['id']])->fetch());
+})();
 smDropCleanup($t0 + 40 + SM_DROP_FRESH + SM_DROP_TTL);
 check('Drop: nach 60 Sekunden ohne Lebenszeichen ist alles weg', (int)smQ('SELECT COUNT(*) FROM drop_peers')->fetchColumn() === 0 && (int)smQ('SELECT COUNT(*) FROM drop_signals')->fetchColumn() === 0);
-check('Drop: Kürzel !drop, !senden und !p2p führen zum Werkzeug', smToolBang('drop') === ['drop', 'room'] && smToolBang('senden') === ['drop', 'room'] && strpos((string)(smBangTarget('!p2p 123456', null)['to'] ?? ''), 'tool=drop&room=123456') !== false);
+check('Drop: Kürzel !drop, !senden und !p2p führen zum Werkzeug, ohne Raum in der Adresse', smToolBang('drop') === ['drop', ''] && smToolBang('senden') === ['drop', ''] && strpos((string)(smBangTarget('!p2p 123456', null)['to'] ?? ''), 'tool=drop') !== false
+    && strpos((string)(smBangTarget('!p2p 123456', null)['to'] ?? ''), 'room') === false);
+$dropAll = '';
+foreach ((array)glob(dirname(__DIR__) . '/app/modules/drop/*') as $f) $dropAll .= (string)file_get_contents($f);
+check('Drop: reiner WLAN-Fokus, keine Räume, Einladungslinks oder QR-Codes mehr im Code', strlen($dropAll) > 50000 && !preg_match('~room|Raum|invite|Einladung|\\bqr\\b|QR-Code~i', $dropAll) && substr_count((string)file_get_contents(dirname(__DIR__) . '/app/modules/drop/drop.js'), 'innerHTML') === 0);
+$dropBroken = [];
+foreach (explode("\n", (string)file_get_contents(dirname(__DIR__) . '/app/modules/drop/en.js')) as $i => $line) {
+    if (strncmp($line, "    '", 5) === 0 && !preg_match("~^    '(?:[^'\\\\]|\\\\.)*': '(?:[^'\\\\]|\\\\.)*',$~", $line)) $dropBroken[] = 'Zeile ' . ($i + 1);
+}
+check('Drop: englische Texte sind gültiges JavaScript', $i > 50 && !$dropBroken, implode(', ', $dropBroken));
 
 /* ---------- Zugang der Werkzeuge: öffentlich, nur mit Konto, aus (Verwaltung → Werkzeuge) ---------- */
 smSetup('Tester', 'geheim-12345', 'geheim-12345', '');

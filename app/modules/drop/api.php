@@ -5,7 +5,7 @@
  */
 return [
     'poll' => function (array $d, ?array $me): array {
-        // Mit Konto zählt der Kontoname (den kann sich niemand ausdenken), ohne Konto der zufällige Name des Besuchs
+        // Mit Konto zählt der Kontoname (den kann sich niemand ausdenken), ohne Konto der Name, den sich der Browser gemerkt hat
         if ($me) $d['name'] = (string)$me['name'];
         return smDropPoll($d, smClientIp()) + ['name' => $me ? (string)$me['name'] : ''];
     },
