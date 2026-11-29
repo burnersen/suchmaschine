@@ -53,7 +53,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-    margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+    /* Durch den Zoom teilen: Sonst ist die Seite bei größerer Schrift höher als der Bildschirm und die Fußzeile rutscht aus dem Bild */
+    margin: 0; min-height: calc(100vh / var(--zoom, 1)); min-height: calc(100dvh / var(--zoom, 1)); display: flex; flex-direction: column;
     background: var(--bg); color: var(--text); font: 16px/var(--lh, 1.58) var(--font); zoom: var(--zoom, 1);
     -webkit-font-smoothing: antialiased;
 }
@@ -186,8 +187,12 @@ a.iconbtn { color: inherit; text-decoration: none; }
 
 
 /* ---------- Startseite ---------- */
-.home { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 0 20px; margin-top: max(10vh, 40px); }
-.home__brand { display: flex; align-items: center; gap: 18px; margin: 0 0 32px; line-height: 1; }
+/* --hh: Bildschirmhöhe, wie die Seite sie nach dem Zoom wirklich hat. Die Abstände geben nach, wenn es eng wird,
+   damit Kopf und Fußzeile auf der Startseite zusammen ins Bild passen */
+.home { --hh: calc(100vh / var(--zoom, 1)); flex: 1; display: flex; flex-direction: column; align-items: center; padding: 0 20px;
+    margin-top: clamp(10px, calc((var(--hh) - 480px) * .45), calc(var(--hh) * .1)); }
+@supports (height: 100dvh) { .home { --hh: calc(100dvh / var(--zoom, 1)); } }
+.home__brand { display: flex; align-items: center; gap: 18px; margin: 0 0 clamp(16px, calc((var(--hh) - 440px) * .2), 32px); line-height: 1; }
 .home__name { display: flex; flex-direction: column; gap: 4px; }
 /* „Powered by Brave“ unter dem Namen: Wortlaut in Großbuchstaben und Braves Logo unverändert, je nach hellem oder dunklem Design */
 .home__brave { margin: -6px 0 16px; text-align: center; }
@@ -200,7 +205,7 @@ a.iconbtn { color: inherit; text-decoration: none; }
     [data-theme="auto"] .home__bravelogo--light { display: none; }
     [data-theme="auto"] .home__bravelogo--dark { display: inline; }
 }
-.home__name .brand__t1 { font-size: clamp(36px, 8vw, 58px); font-weight: 750; letter-spacing: -.045em; padding-bottom: .06em;
+.home__name .brand__t1 { font-size: clamp(calc(36px / var(--zoom, 1)), calc(8vw / var(--zoom, 1)), 58px); font-weight: 750; letter-spacing: -.045em; padding-bottom: .06em;
     background: linear-gradient(100deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .home__name .brand__t2 { font-size: clamp(15px, 3vw, 20px); font-weight: 600; letter-spacing: .02em; color: var(--text-2); }
 .home__tab { margin: -18px 0 18px; color: var(--text-3); font-weight: 500; }
@@ -545,7 +550,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
     .video__link { flex-direction: column; gap: 10px; }
     .video__thumb { width: 100%; }
     .cards { grid-auto-columns: 72%; }
-    .home { margin-top: 8vh; }
+    .home { margin-top: clamp(8px, calc((var(--hh) - 540px) * .45), calc(var(--hh) * .08)); }
     .sbox__buttons { margin-top: 20px; }
     .panel { padding: 18px; }
     /* Passwort-Feld in der Kontenliste: über die ganze Zeile statt am Knopf */
