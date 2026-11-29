@@ -132,7 +132,7 @@ CF.views.stoppuhr = {
         const show = el('div', { class: 'sw-time mono' });
         const laps = el('div', { class: 'stack' });
         const elapsed = () => (st.acc + (st.run ? Date.now() - st.start : 0)) / 1000;
-        const go = btn('', 'btn-primary btn-lg', () => { if (st.run) { st.acc += Date.now() - st.start; st.run = false; } else { st.start = Date.now(); st.run = true; } save(); paint(); }, 'play');
+        const go = btn(T('Start'), 'btn-primary btn-lg', () => { if (st.run) { st.acc += Date.now() - st.start; st.run = false; } else { st.start = Date.now(); st.run = true; } save(); paint(); }, 'play');
         function paint() {
             go.lastChild.textContent = st.run ? T('Pause') : (st.acc ? T('Weiter') : T('Start'));
             const best = st.laps.length > 1 ? Math.min(...st.laps.map(l => l.d)) : null, worst = st.laps.length > 1 ? Math.max(...st.laps.map(l => l.d)) : null;

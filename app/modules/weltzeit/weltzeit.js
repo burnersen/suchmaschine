@@ -39,8 +39,8 @@ CF.views.weltzeit = {
                 const work = p.h >= 8 && p.h < 18, night = p.h < 7 || p.h >= 22;
                 return el('div', { class: 'wz' + (work ? ' is-work' : night ? ' is-night' : '') },
                     el('div', { class: 'grow' }, el('b', { text: (i === 0 ? '📍 ' : '') + cityName(tz) }), el('div', { class: 'tiny faint', text: tz + ' · ' + (diff === 0 ? T('gleiche Zeit') : (diff > 0 ? '+' : '') + String(diff).replace('.', ',') + ' h') })),
-                    el('div', { class: 'wz__t mono', text: pad2(p.h) + ':' + pad2(p.m) }),
-                    el('div', { class: 'tiny faint', style: { minWidth: '5.5rem', textAlign: 'right' }, text: new Date(Date.UTC(p.y, p.mo - 1, p.d)).toLocaleDateString(CF.locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) }),
+                    el('div', { class: 'wz__r' }, el('div', { class: 'wz__t mono', text: pad2(p.h) + ':' + pad2(p.m) }),
+                    el('div', { class: 'tiny faint', text: new Date(Date.UTC(p.y, p.mo - 1, p.d)).toLocaleDateString(CF.locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) })),
                     i ? ibtn('x', T('Entfernen'), () => { mine = mine.filter(z => z !== tz); CF.ls.set('wz', mine); paint(); }, 'sm') : el('span', { style: { width: '2rem' } }));
             }));
         }
