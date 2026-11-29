@@ -645,11 +645,12 @@ same('Drop: Postfach eines Geräts läuft nicht über', SM_DROP_MAX_QUEUE, (int)
 $full = '';
 try { for ($i = 0; $i < SM_DROP_MAX_LOBBY + 5; $i++) smDropPoll([], '192.0.2.50', $t0 + 6); } catch (SmFail $e) { $full = $e->getMessage(); }
 check('Drop: eine Adresse kann die Lobby nicht fluten', $full !== '' && (int)smQ('SELECT COUNT(*) FROM drop_peers WHERE lobby = ?', [smDropLobby('192.0.2.50', $t0)])->fetchColumn() === SM_DROP_MAX_LOBBY);
+check('Drop: wer sich 25 Sekunden nicht meldet (Seite zu), wird nicht mehr gezeigt', smDropPoll(['id' => $db['id'], 'key' => $db['key']], '203.0.113.7', $t0 + 5 + SM_DROP_FRESH)['peers'] !== [] && smDropPoll(['id' => $db['id'], 'key' => $db['key']], '203.0.113.7', $t0 + 7 + SM_DROP_FRESH)['peers'] === []);
 smDropLeave(['id' => $dc['id'], 'key' => 'falsch']);
 check('Drop: abmelden nur mit Schlüssel', (bool)smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$dc['id']])->fetch());
 smDropLeave(['id' => $dc['id'], 'key' => $dc['key']]);
 check('Drop: abmelden löscht Gerät und seine Nachrichten', !smQ('SELECT 1 FROM drop_peers WHERE id = ?', [$dc['id']])->fetch() && !smQ('SELECT 1 FROM drop_signals WHERE src = ?', [$dc['id']])->fetch());
-smDropCleanup($t0 + 7 + SM_DROP_TTL);
+smDropCleanup($t0 + 40 + SM_DROP_FRESH + SM_DROP_TTL);
 check('Drop: nach 60 Sekunden ohne Lebenszeichen ist alles weg', (int)smQ('SELECT COUNT(*) FROM drop_peers')->fetchColumn() === 0 && (int)smQ('SELECT COUNT(*) FROM drop_signals')->fetchColumn() === 0);
 check('Drop: Kürzel !drop, !senden und !p2p führen zum Werkzeug', smToolBang('drop') === ['drop', 'room'] && smToolBang('senden') === ['drop', 'room'] && strpos((string)(smBangTarget('!p2p 123456', null)['to'] ?? ''), 'tool=drop&room=123456') !== false);
 

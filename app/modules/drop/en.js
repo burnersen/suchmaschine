@@ -10,8 +10,6 @@ CF.EN = Object.assign(CF.EN || {}, {
     'Dateien und Texte gehen verschlüsselt direkt von Gerät zu Gerät. Der Server hilft nur ein paar Sekunden beim Verbinden und speichert nichts davon.': 'Files and text travel encrypted straight from device to device. The server only helps for a few seconds while connecting and stores none of it.',
     'Geräte': 'Devices',
     'Dieses Gerät': 'This device',
-    'Spitzname ändern': 'Change nickname',
-    'So sehen dich die anderen Geräte': 'This is how other devices see you',
     'Raum für Geräte in anderen Netzen': 'Room for devices on other networks',
     'Raum-Code': 'Room code',
     'QR-Code scannen, Link öffnen oder den Code auf dem anderen Gerät eingeben.': 'Scan the QR code, open the link or type the code on the other device.',
