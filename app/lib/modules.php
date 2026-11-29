@@ -62,7 +62,11 @@ function smModulesCache(string $name, string $fp, ?array $data = null): ?array
     $file = SM_DATA_DIR . '/' . $name . '.cache.php';
     if ($data === null) {
         if (!is_file($file)) return null;
-        $c = @include $file;
+        try {
+            $c = @include $file;
+        } catch (Throwable $e) {
+            return null;   // beschädigte Datei: wird gleich neu geschrieben
+        }
         return is_array($c) && ($c['fp'] ?? '') === $fp && is_array($c['data'] ?? null) ? $c['data'] : null;
     }
     if (!is_dir(SM_DATA_DIR) || !is_writable(SM_DATA_DIR)) return null;
@@ -122,7 +126,7 @@ function smModulesScan(string $dir, array $ids): array
             'uses' => array_values(array_filter((array)($m['uses'] ?? []), function ($u) { return is_string($u) && preg_match(SM_MOD_USES, $u); })),
             'scripts' => $own($m['scripts'] ?? [], '.js'), 'styles' => $own($m['styles'] ?? [], '.css'),
             'wasm' => !empty($m['wasm']), 'camera' => !empty($m['camera']), 'api' => $api,
-            'instant' => isset($m['instant']) && is_file($base . '/instant.php') ? (int)$m['instant'] : null,
+            'instant' => isset($m['instant']) && is_file($base . '/instant.php') && is_file($base . '/card.php') ? (int)$m['instant'] : null,   // nur mit Erkennung und Karte
             'card' => ['scripts' => $own($card['scripts'] ?? [], '.js'), 'styles' => $own($card['styles'] ?? [], '.css')],
             'help' => $help, 'files' => $files,
             'has' => ['view' => is_file($base . '/view.php'), 'tool' => is_file($base . '/tool.php'), 'api' => is_file($base . '/api.php'),
