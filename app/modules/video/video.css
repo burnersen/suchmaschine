@@ -17,6 +17,16 @@
 .vd-hw.on { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 40%, transparent); color: var(--ok); }
 .vd-hw.on small { color: var(--muted); }
 
+.vd-hwtext { min-width: 0; flex: 1; }
+.vd-diag { margin-top: .3rem; font-size: .8rem; color: var(--muted); }
+.vd-diag summary { cursor: pointer; display: inline-block; padding: .2rem 0; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.vd-diag table { border-collapse: collapse; margin: .4rem 0; }
+.vd-diag th, .vd-diag td { padding: .2rem .7rem .2rem 0; text-align: left; font-weight: 400; }
+.vd-diag th { color: var(--faint); font-size: .74rem; }
+.vd-diag p { margin: .2rem 0 0; overflow-wrap: anywhere; }
+.vd-saved { padding: .35rem .7rem; font-size: .8rem; }
+.vd-saved svg.i { width: .95rem; height: .95rem; }
+
 /* Quelle wählen */
 .vd-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .vd-drop { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: 2.2rem 1rem; }
