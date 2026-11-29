@@ -350,7 +350,7 @@ function smExternalRedirect(string $url, string $title, string $msg = '', int $d
        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
        . '<meta http-equiv="refresh" content="' . max($origin ? 1 : 0, $delay) . ';url=' . h($url) . '"><title>' . h($quiet ? smSiteName() : $title) . '</title>'
        . '<link rel="stylesheet" href="' . h(smAsset('app.css')) . '"><link rel="stylesheet" href="' . h(smLookUrl(smLook(smUser()))) . '">'
-       . ($origin && $delay === 0 ? '<script src="' . h(smAsset('tools/weiter.js')) . '" data-go="' . h($url) . '"></script>' : '')
+       . ($origin && $delay === 0 ? '<script src="' . h(smAsset('weiter.js')) . '" data-go="' . h($url) . '"></script>' : '')
        . '<main class="redir' . ($quiet ? ' redir--quiet' : '') . '">' . ($msg !== '' ? '<p class="redir__msg">' . h($msg) . '</p>' : '')
        . '<p><a class="btn btn--primary" href="' . h($url) . '" rel="noopener noreferrer">' . h($msg !== '' ? t('Jetzt weiter') : t('Weiter')) . '</a>'
        . ($msg !== '' ? ' <a class="btn" href="' . h(smBase()) . '">' . h(t('Abbrechen')) . '</a>' : '') . '</p></main>';

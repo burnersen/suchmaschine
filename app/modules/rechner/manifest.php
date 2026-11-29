@@ -14,4 +14,7 @@ return [
     'uses'    => ['kit/calc'],
     'scripts' => ['rechner.js'],
     'instant' => 90,
+    'help'    => [
+        ['Taschenrechner: + − × ÷ ^, Klammern, Wurzel, Prozent, Komma oder Punkt', ['(12,5 + 7) * 3', '200 + 19%', '15% von 80', '2^10', 'sqrt 2', '= 1.234,5 / 3'], ['(12.5 + 7) * 3', '200 + 19%', '15% of 80', '2^10', 'sqrt 2', '= 1,234.5 / 3']],
+    ],
 ];

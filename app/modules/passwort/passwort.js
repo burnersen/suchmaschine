@@ -333,8 +333,8 @@ CF.views.passwort = {
                         ibtn('refresh', T('Neu erzeugen (Leertaste)'), () => regen()))),
                 el('div', { class: 'row small' },
                     el('span', { class: 'muted', text: T('%s Zeichen', Array.from(pw).length) }),
-                    btn(T('Als QR-Code'), 'btn-ghost btn-sm', () => CF.go('create', { text: pw }), 'qr'),
-                    btn(T('WLAN-QR damit'), 'btn-ghost btn-sm', () => CF.go('create', { tpl: 'wifi', values: { p: pw } }), 'wifi')));
+                    btn(T('Als QR-Code'), 'btn-ghost btn-sm', () => CF.go('qr', { text: pw }), 'qr'),
+                    btn(T('WLAN-QR damit'), 'btn-ghost btn-sm', () => CF.go('qr', { tpl: 'wifi', values: { p: pw } }), 'wifi')));
             fill(str, strengthBox(bits));
             if (list.length > 1) {
                 fill(listBox, el('div', { class: 'row between' }, el('b', { text: T('%s Passwörter', list.length) }),

@@ -10,4 +10,8 @@ return [
     'access'  => 'public',
     'advice'  => 'Rechnet kurz auf dem Server, ohne fremde Dienste zu fragen. Öffentlich unbedenklich.',
     'instant' => 32,
+    'help'    => [
+        ['Feiertage', ['feiertage', 'feiertage 2027 bayern', 'feiertage nrw'], ['holidays', 'holidays 2027 bavaria']],
+        ['Brückentage', ['brückentage 2027 nrw'], ['bridge days 2027']],
+    ],
 ];

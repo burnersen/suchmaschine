@@ -11,4 +11,7 @@ return [
     'access'  => 'public',
     'advice'  => 'Fragt Wetterdienste über deinen Server ab. Für Gäste ist das auf 30 Abfragen pro Stunde und Adresse begrenzt. Öffentlich vertretbar.',
     'instant' => 26,
+    'help'    => [
+        ['Wetter mit Vorhersage (DWD über Bright Sky, Open-Meteo oder wttr.in)', ['wetter berlin', 'wetter in hamburg', 'wetter'], ['weather london', 'weather in paris', 'weather']],
+    ],
 ];

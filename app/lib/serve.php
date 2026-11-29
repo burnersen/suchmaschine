@@ -4,13 +4,14 @@ defined('SM_VERSION') || exit;
 
 function smServeAsset(): void
 {
-    $types = ['app.css' => 'text/css; charset=utf-8', 'app.js' => 'text/javascript; charset=utf-8', 'pdf.js' => 'text/javascript; charset=utf-8', 'icon.svg' => 'image/svg+xml',
+    $types = ['app.css' => 'text/css; charset=utf-8', 'app.js' => 'text/javascript; charset=utf-8', 'pdf.js' => 'text/javascript; charset=utf-8',
+              'noteopen.js' => 'text/javascript; charset=utf-8', 'weiter.js' => 'text/javascript; charset=utf-8', 'icon.svg' => 'image/svg+xml',
               'icon-180.png' => 'image/png', 'icon-192.png' => 'image/png', 'icon-512.png' => 'image/png'];
     $f = isset($_GET['f']) && is_string($_GET['f']) ? $_GET['f'] : '';
     // Töne für Timer und Co. (selbst erzeugt, siehe app/assets/sounds/LIESMICH.txt)
     if (preg_match('~^sounds/[a-z]{2,20}\.mp3$~', $f)) $types[$f] = 'audio/mpeg';
-    // Werkzeuge: Bausteine aus CodeForge (cf/), eigene Apps (tools/), Scan-Engine (vendor/)
-    if (preg_match('~^(cf|kit|tools)/[a-z0-9]{2,20}\.js$~', $f)) $types[$f] = 'text/javascript; charset=utf-8';
+    // Werkzeuge: gemeinsame Bausteine (cf/ aus CodeForge, kit/ eigene), Scan-Engine (vendor/). Die Werkzeuge selbst: m/<id>/… weiter unten
+    if (preg_match('~^(cf|kit)/[a-z0-9]{2,20}\.js$~', $f)) $types[$f] = 'text/javascript; charset=utf-8';
     if ($f === 'tools.css') $types[$f] = 'text/css; charset=utf-8';
     if ($f === 'vendor/zxing.js') $types[$f] = 'text/javascript; charset=utf-8';
     if ($f === 'vendor/zxing.wasm') $types[$f] = 'application/wasm';

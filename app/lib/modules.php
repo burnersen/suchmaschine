@@ -106,6 +106,12 @@ function smModulesScan(string $dir, array $ids): array
                         'rate' => is_array($rate) && count($rate) === 2 ? [max(1, (int)$rate[0]), max(1, (int)$rate[1])] : null];
         }
         $card = is_array($m['card'] ?? null) ? $m['card'] : [];
+        // Zeilen für die Hilfe (Sofort-Antworten): [Beschreibung, [Beispiele], [englische Beispiele]]
+        $help = [];
+        foreach ((array)($m['help'] ?? []) as $row) {
+            if (!is_array($row) || !is_string($row[0] ?? null) || !is_array($row[1] ?? null)) continue;
+            $help[] = [$row[0], array_values(array_filter($row[1], 'is_string')), array_values(array_filter((array)($row[2] ?? []), 'is_string'))];
+        }
         $mods[$id] = [
             'id' => $id, 'name' => $str('name'), 'desc' => $str('desc'), 'icon' => $str('icon', '🧩'),
             'group' => $str('group', 'Weitere Werkzeuge'), 'order' => (int)($m['order'] ?? 100), 'kw' => $str('kw'), 'new' => !empty($m['new']),
@@ -117,7 +123,7 @@ function smModulesScan(string $dir, array $ids): array
             'wasm' => !empty($m['wasm']), 'camera' => !empty($m['camera']), 'api' => $api,
             'instant' => isset($m['instant']) && is_file($base . '/instant.php') ? (int)$m['instant'] : null,
             'card' => ['scripts' => $own($card['scripts'] ?? [], '.js'), 'styles' => $own($card['styles'] ?? [], '.css')],
-            'files' => $files, 'legacy' => is_array($m['legacy'] ?? null) ? $m['legacy'] : null,
+            'help' => $help, 'files' => $files,
             'has' => ['view' => is_file($base . '/view.php'), 'tool' => is_file($base . '/tool.php'), 'api' => is_file($base . '/api.php'),
                       'card' => is_file($base . '/card.php'), 'lib' => is_file($base . '/lib.php'), 'en' => is_file($base . '/en.php'), 'enjs' => in_array('en.js', $files, true)],
         ];
@@ -279,7 +285,6 @@ function smToolAssets(array $m): array
     if ($m['app']) {
         if (smLang() === 'en') {
             $scripts = ['cf/en.js', 'kit/en.js'];
-            if (is_file(SM_APP . '/assets/tools/en.js')) $scripts[] = 'tools/en.js';   // nur während des Umbaus
             if ($m['has']['enjs']) $scripts[] = 'm/' . $m['id'] . '/en.js';
         }
         $scripts[] = 'cf/ui.js';
@@ -315,14 +320,8 @@ function smInstant(string $q, ?array $me): ?array
     if ($l === '' || mb_strlen($l) > 1000) return null;
     $order = [];
     foreach (smModules() as $id => $m) if ($m['instant'] !== null) $order[$id] = $m['instant'];
-    if (function_exists('smLegacyInstant')) $order['*'] = 70;
     asort($order);
     foreach (array_keys($order) as $id) {
-        if ($id === '*') {
-            $c = smLegacyInstant($raw, $l, $me);
-            if (is_array($c)) return $c;
-            continue;
-        }
         if (!smToolAllowed($id, $me)) continue;
         $fn = smModuleLoad($id, 'instant');
         $c = is_callable($fn) ? $fn($raw, $l, $me) : null;
@@ -335,7 +334,7 @@ function smInstant(string $q, ?array $me): ?array
 function smToolQuery(string $tool): string
 {
     $hooks = smModuleLoad($tool, 'tool');
-    if (!is_array($hooks) || !isset($hooks['query'])) return function_exists('smLegacyToolQuery') ? smLegacyToolQuery($tool) : '';
+    if (!is_array($hooks) || !isset($hooks['query'])) return '';
     return (string)$hooks['query'](smToolFields());
 }
 
@@ -375,7 +374,6 @@ function smToolsApi(?array $me, string $action): void
         $handler = $core[$action]['run'];
     }
     if ($handler === null) {
-        if (function_exists('smLegacyApi')) smLegacyApi($me, $action);
         http_response_code(404);
         $fail(t('Unbekannte Aktion.'));
     }

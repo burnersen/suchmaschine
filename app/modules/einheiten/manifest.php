@@ -13,4 +13,7 @@ return [
     'uses'    => ['kit/calc'],
     'scripts' => ['einheiten.js'],
     'instant' => 85,
+    'help'    => [
+        ['Einheiten: Länge, Gewicht, Temperatur, Daten, Volumen, Fläche, Tempo, Zeit', ['10 km in meilen', '5 kg in lb', '20 °c in f', '1 gib in mb', '3 l in gal', '100 km/h in mph', '2 h in min'], ['10 km in miles', '5 kg in lb', '20 °c in f', '1 gib in mb', '3 l in gal', '100 km/h in mph', '2 h in min']],
+    ],
 ];

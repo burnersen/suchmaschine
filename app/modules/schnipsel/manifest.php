@@ -11,5 +11,8 @@ return [
     'bangs'   => ['notiz' => 'text', 'note' => 'text'],
     'account' => true,
     'advice'  => 'Speichert Daten im Konto und braucht darum immer eine Anmeldung. Abholen kann einen Schnipsel jeder, der den Link hat.',
-    'legacy'  => ['app' => ['cf/qr', 'cf/render', 'tools/share']],
+    'app'     => true,
+    'uses'    => ['cf/qr', 'cf/render', 'kit/share'],
+    'scripts' => ['schnipsel.js'],
+    'api'     => ['note_create' => ['rate' => [30, 300]], 'note_list', 'note_delete'],
 ];

@@ -33,8 +33,6 @@ $sel = function (string $name, array $opts, string $cur) {
     return $s . '</select>';
 };
 $state = $g('st', (string)($me['prefs']['state'] ?? ''));
-// Ansicht der App zu einem noch nicht umgezogenen Werkzeug (die Bausteine aus CodeForge heißen dort anders)
-$view = $info && $info['legacy'] !== null ? (['qr' => 'create', 'scanner' => 'scan', 'nummern' => 'convert', 'qrdruck' => 'print'][$tool] ?? $tool) : $tool;
 $needLogin = $info && !$allowed;
 $count = count(smTools());
 ?>
@@ -79,41 +77,12 @@ $count = count(smTools());
         <div class="alert"><?= h(t('Dieses Werkzeug ist nur nach dem Anmelden verfügbar.')) ?>
             <p><a class="btn btn--primary btn--small" href="<?= h(smUrl(['a' => 'login', 'next' => smSelf()])) ?>"><?= h(t('Anmelden')) ?></a></p></div>
 <?php elseif ($isApp): ?>
-        <div class="cf tool__app" data-cf-app="<?= h($view) ?>" data-tool="<?= $id ?>"><p class="muted small tool__loading"><span class="spinner"></span> <?= h(t('Wird geladen …')) ?></p></div>
+        <div class="cf tool__app" data-cf-app="<?= $id ?>" data-tool="<?= $id ?>"><p class="muted small tool__loading"><span class="spinner"></span> <?= h(t('Wird geladen …')) ?></p></div>
         <noscript><p class="alert alert--error"><?= h(t('Dieses Werkzeug läuft im Browser und braucht JavaScript.')) ?></p></noscript>
 <?php endif; ?>
 <?php if (!$needLogin): ?>
         <div class="tool__fallback"<?= $isApp ? ' data-cf-fallback' : '' ?>>
-<?php if ($info['has']['view']): smModuleLib($id); require smModulePath($id, 'view.php'); else: switch ($id):
-case 'kurzlinks': $links = $me ? smShortList($me['id']) : []; ?>
-<?php if (!$me): ?>
-        <p class="muted"><?= h(t('Kurzlinks kann man nach dem Anmelden anlegen.')) ?></p>
-<?php elseif (smSetting('shortener') !== '1'): ?>
-        <p class="muted"><?= h(t('Kurzlinks sind ausgeschaltet.')) ?></p>
-<?php else: ?>
-        <form method="post" action="<?= h(smUrl(['a' => 'tools'])) ?>" class="form" data-busy>
-            <?= smCsrfField($me) ?><input type="hidden" name="do" value="short_add">
-            <label class="field"><span><?= h(t('Lange Adresse')) ?></span><input type="url" name="url" required maxlength="2000" placeholder="https://example.org/ein/sehr/langer/pfad" autocomplete="off" spellcheck="false"></label>
-            <label class="field field--short"><span><?= h(t('Wunschname (optional)')) ?></span><input type="text" name="code" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,39}" autocomplete="off" spellcheck="false"></label>
-            <label class="check"><input type="checkbox" name="strip" value="1" checked> <?= h(t('Tracking-Parameter entfernen (utm_…, fbclid …)')) ?></label>
-            <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Kurzlink erstellen')) ?></button></div>
-        </form>
-<?php if ($links): ?>
-        <ul class="list shortlist">
-<?php foreach ($links as $l): ?>
-            <li class="list__row<?= $l['code'] === $new ? ' is-new' : '' ?>">
-                <span class="list__main"><code class="copy" data-copy title="<?= h(t('Klicken zum Kopieren')) ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h($l['short']) ?></code><br>
-                    <small class="muted list__url"><?= h($l['title'] !== '' ? $l['title'] . ' · ' : '') ?><?= h($l['url']) ?> · <?= h(t('%d Aufrufe', $l['hits'])) ?> · <?= h(smDate($l['created'])) ?></small></span>
-                <form method="post" action="<?= h(smUrl(['a' => 'tools'])) ?>" data-confirm="<?= h(t('Kurzlink löschen?')) ?>"><?= smCsrfField($me) ?><input type="hidden" name="do" value="short_del"><input type="hidden" name="code" value="<?= h($l['code']) ?>">
-                    <button type="submit" class="btn btn--small btn--danger"><?= h(t('Löschen')) ?></button></form>
-            </li>
-<?php endforeach; ?>
-        </ul>
-<?php endif; ?>
-<?php endif; ?>
-<?php break; case 'qr': if ($qr !== ''): ?>
-        <div class="ia__qr"><img src="<?= h(smUrl(['a' => 'qr', 'd' => $qr])) ?>" alt="<?= h(t('QR-Code für %s', $qr)) ?>" width="240" height="240"></div>
-<?php endif; break; endswitch; endif; ?>
+<?php if ($info['has']['view']) { smModuleLib($id); require smModulePath($id, 'view.php'); } ?>
         </div>
 <?php endif; ?>
     </section>

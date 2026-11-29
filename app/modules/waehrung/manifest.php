@@ -14,4 +14,7 @@ return [
     'scripts' => ['waehrung.js'],
     'api'     => ['fxhist' => ['login' => true, 'rate' => [30, 300]]],
     'instant' => 80,
+    'help'    => [
+        ['Währungen (Kurse der EZB, einmal am Tag aktualisiert)', ['100 usd in eur', '50 chf in eur', '20 € in £', '1000 jpy to usd', '100 usd']],
+    ],
 ];

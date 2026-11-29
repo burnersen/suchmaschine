@@ -15,4 +15,7 @@ return [
     'scripts' => ['timer.js'],
     'instant' => 22,
     'card'    => ['scripts' => ['card.js']],
+    'help'    => [
+        ['Timer und Stoppuhr (mit Ton am Ende)', ['timer 5 min', 'timer 90 s', 'stoppuhr'], ['timer 5 min', 'timer 90 s', 'stopwatch']],
+    ],
 ];

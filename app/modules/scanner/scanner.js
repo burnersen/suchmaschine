@@ -1,4 +1,4 @@
-/* Suchmaschine (aus CodeForge) – Scanner: Kamera, Bilder, Screenshots, Serien- und Inventur-Modus, Ergebnis-Karte.
+/* Suchmaschine (aus CodeForge) – Werkzeug „Scanner“: Kamera, Bilder, Screenshots, Serien- und Inventur-Modus, Ergebnis-Karte.
    Neu hier: Gescanntes direkt suchen (Barcode, ISBN, Text), auf Wunsch sofort nach dem Scan. */
 (function () {
 'use strict';
@@ -202,14 +202,14 @@ CF.resultCard = (text, meta, opts) => {
         case 'sms': acts.append(btn(T('SMS schreiben'), 'btn-primary', () => { location.href = 'sms:' + d.num + (d.body ? (/iPhone|iPad/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(d.body) : ''); }, 'sms')); break;
         case 'email': acts.append(btn(T('E-Mail schreiben'), 'btn-primary', () => { location.href = d.href; }, 'mail')); break;
         case 'girocode': acts.append(btn(T('IBAN kopieren'), 'btn-primary', () => CF.copy(d.iban), 'copy')); break;
-        case 'number': acts.append(btn(T('Im Nummern-Detektiv'), 'btn-second', () => CF.go('convert', { q: text }), 'hash')); break;
+        case 'number': acts.append(btn(T('Im Nummern-Detektiv'), 'btn-second', () => CF.go('nummern', { q: text }), 'hash')); break;
     }
     const sq = CF.searchQuery(text, p);
     if (sq) acts.prepend(btn(T('Suchen'), acts.querySelector('.btn-primary') ? 'btn-second' : 'btn-primary', () => CF.searchFor(sq), 'search', { title: sq }));
     acts.append(btn(T('Kopieren'), 'btn-second', () => CF.copy(text), 'copy'));
     if (navigator.share) acts.append(ibtn('share', T('Teilen'), () => CF.share({ text })));
     if (!opts.compact) {
-        acts.append(ibtn('wand', T('Als Code neu erstellen'), () => CF.go('create', { text, format: meta.format })));
+        acts.append(ibtn('wand', T('Als Code neu erstellen'), () => CF.go('qr', { text, format: meta.format })));
     }
     box.append(acts);
     if (meta.seq) box.append(CF.msg('info', T('Teil %s von %s eines zusammengesetzten Codes.', meta.seq.index + 1, meta.seq.size)));
@@ -342,7 +342,7 @@ CF.scanOnce = (title, formats) => new Promise(resolve => {
 /* ---------- Ansicht: Scannen ---------- */
 
 CF.views = CF.views || {};
-CF.views.scan = {
+CF.views.scanner = {
     title: 'Scannen', icon: 'scan',
     mount(root, params) {
         const cam = new Camera();

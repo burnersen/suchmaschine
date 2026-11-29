@@ -14,4 +14,7 @@ return [
     'scripts' => ['countdown.js'],
     'instant' => 24,
     'card'    => ['scripts' => ['card.js']],
+    'help'    => [
+        ['Countdown', ['countdown weihnachten', 'countdown silvester', 'countdown 1.5.', 'tage bis ostern'], ['countdown christmas', 'countdown 2027-01-01', 'days until easter']],
+    ],
 ];

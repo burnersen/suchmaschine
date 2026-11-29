@@ -14,4 +14,7 @@ return [
     'scripts' => ['words.js', 'passwort.js'],
     'instant' => 14,
     'card'    => ['scripts' => ['card.js']],
+    'help'    => [
+        ['Passwort-Generator (läuft nur im Browser)', ['passwort', 'passwort 32', 'passphrase'], ['password', 'password 32', 'passphrase']],
+    ],
 ];

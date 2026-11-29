@@ -14,4 +14,7 @@ return [
     'scripts' => ['ip.js'],
     'instant' => 10,
     'card'    => ['scripts' => ['card.js']],
+    'help'    => [
+        ['Eigene IP-Adresse', ['meine ip', 'ip'], ['my ip', 'ip']],
+    ],
 ];

@@ -144,27 +144,16 @@ $combos = $de ? [
         <table class="table table--help">
             <thead><tr><th><?= h(t('Was')) ?></th><th><?= h(t('Beispiele')) ?></th></tr></thead>
             <tbody>
-<?php foreach ([
-    [t('Taschenrechner: + − × ÷ ^, Klammern, Wurzel, Prozent, Komma oder Punkt'), $de ? ['(12,5 + 7) * 3', '200 + 19%', '15% von 80', '2^10', 'sqrt 2', '= 1.234,5 / 3'] : ['(12.5 + 7) * 3', '200 + 19%', '15% of 80', '2^10', 'sqrt 2', '= 1,234.5 / 3']],
-    [t('Währungen (Kurse der EZB, einmal am Tag aktualisiert)'), ['100 usd in eur', '50 chf in eur', '20 € in £', '1000 jpy to usd', '100 usd']],
-    [t('Einheiten: Länge, Gewicht, Temperatur, Daten, Volumen, Fläche, Tempo, Zeit'), $de ? ['10 km in meilen', '5 kg in lb', '20 °c in f', '1 gib in mb', '3 l in gal', '100 km/h in mph', '2 h in min'] : ['10 km in miles', '5 kg in lb', '20 °c in f', '1 gib in mb', '3 l in gal', '100 km/h in mph', '2 h in min']],
-    [t('Wetter mit Vorhersage (DWD über Bright Sky, Open-Meteo oder wttr.in)'), $de ? ['wetter berlin', 'wetter in hamburg', 'wetter'] : ['weather london', 'weather in paris', 'weather']],
-    [t('Eigene IP-Adresse'), $de ? ['meine ip', 'ip'] : ['my ip', 'ip']],
-    [t('Kalenderwoche mit Datumsspanne'), $de ? ['kw', 'kw 12', 'kw 1 2027'] : ['week', 'week 12', 'week 1 2027']],
-    [t('Datum und Uhrzeit'), $de ? ['datum', 'uhrzeit', 'heute'] : ['date', 'time', 'today']],
-    [t('Countdown'), $de ? ['countdown weihnachten', 'countdown silvester', 'countdown 1.5.', 'tage bis ostern'] : ['countdown christmas', 'countdown 2027-01-01', 'days until easter']],
-    [t('Timer und Stoppuhr (mit Ton am Ende)'), $de ? ['timer 5 min', 'timer 90 s', 'stoppuhr'] : ['timer 5 min', 'timer 90 s', 'stopwatch']],
-    [t('Würfel, Münze, Zufallszahl'), $de ? ['würfel', 'würfel 3', '2w20', 'münze', 'zufallszahl 1-49'] : ['dice', '2d20', 'coin', 'random 1-49']],
-    [t('Datumsrechner und Alter'), $de ? ['tage zwischen 1.1.2026 und 24.12.2026', 'heute + 6 wochen', 'alter 12.05.1940'] : ['days between 2026-01-01 and 2026-12-24', 'today + 30 days', 'age 1940-05-12']],
-    [t('Feiertage'), $de ? ['feiertage', 'feiertage 2027 bayern', 'feiertage nrw'] : ['holidays', 'holidays 2027 bavaria']],
-    [t('Passwort-Generator (läuft nur im Browser)'), $de ? ['passwort', 'passwort 32', 'passphrase'] : ['password', 'password 32', 'passphrase']],
-    [t('QR-Code für eine Adresse oder einen Text'), ['qr https://example.org', $de ? 'qr WLAN-Passwort ist geheim' : 'qr hello world']],
-    [t('Kurzlink anlegen (mit Konto)'), $de ? ['kurz https://example.org/ein/langer/pfad'] : ['short https://example.org/a/long/path']],
-    [t('Arbeitstage mit Feiertagen, Wochentag'), $de ? ['arbeitstage zwischen 1.12.2026 und 31.12.2026 bayern', 'heute + 10 arbeitstage', 'wochentag 24.12.2027'] : ['workdays between 2026-12-01 and 2026-12-31', 'today + 10 workdays', 'weekday 2027-12-24']],
-    [t('Brückentage und Jahreskalender'), $de ? ['brückentage 2027 nrw', 'jahreskalender 2027'] : ['bridge days 2027', 'year calendar 2027']],
-    [t('Lotto, Karte ziehen, Ja oder nein'), $de ? ['lotto', 'eurojackpot', 'karte ziehen', 'ja oder nein'] : ['lotto', 'eurojackpot', 'draw a card', 'yes or no']],
-    [t('Werkzeug öffnen'), $de ? ['!qr Hallo', '!scan', '!pw', '!kurz https://example.org', '!notiz', '!json', '!dns example.org'] : ['!qr hello', '!scan', '!pw', '!short https://example.org', '!note', '!json', '!dns example.org']],
-] as $row): ?>
+<?php
+$rows = [];
+foreach (smTools() as $hm) foreach ($hm['help'] as $hr) $rows[] = [t($hr[0]), $de || !$hr[2] ? $hr[1] : $hr[2]];
+// Kürzel der Werkzeuge: nur die zeigen, die es in dieser Installation gibt
+$hb = [];
+foreach (['qr' => $de ? 'Hallo' : 'hello', 'scan' => '', 'pw' => '', ($de ? 'kurz' : 'short') => 'https://example.org', ($de ? 'notiz' : 'note') => '', 'json' => '', 'dns' => 'example.org'] as $hk => $hv) {
+    if (smToolBang($hk) !== null) $hb[] = rtrim('!' . $hk . ' ' . $hv);
+}
+if ($hb) $rows[] = [t('Werkzeug öffnen'), $hb];
+foreach ($rows as $row): ?>
                 <tr><td><?= h($row[0]) ?></td><td class="chips"><?php foreach ($row[1] as $e) echo $ex($e) . ' '; ?></td></tr>
 <?php endforeach; ?>
             </tbody>

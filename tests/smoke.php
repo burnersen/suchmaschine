@@ -212,7 +212,7 @@ check('Standard für alle: Administrator sieht ihn sofort', preg_match('/a=look&
 [, $html] = req($base . '?a=settings');
 [$st, , $loc] = req($base . '?a=settings', ['csrf' => csrf($html), 'do' => 'prefs', 'country' => 'DE', 'search_lang' => 'de', 'safesearch' => 'moderate', 'city' => 'Berlin']);
 check('Einstellungen speichern', $st === 303, 'HTTP ' . $st);
-[$st, , $loc] = req($base . '?a=tools', ['csrf' => csrf($html), 'do' => 'short_add', 'url' => 'https://example.org/ein/langer/pfad']);
+[$st, , $loc] = req($base . '?a=tools&tool=kurzlinks', ['csrf' => csrf($html), 'do' => 'short_add', 'url' => 'https://example.org/ein/langer/pfad']);
 check('Kurzlink anlegen', $st === 303 && strpos($loc, 'tool=kurzlinks') !== false, 'HTTP ' . $st . ' ' . $loc);
 
 // Schnittstelle der Werkzeug-Apps (ohne Netz): Kurzlinks, Schnipsel, .htpasswd, unbekannte Aktion

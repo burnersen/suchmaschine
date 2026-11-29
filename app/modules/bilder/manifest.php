@@ -11,5 +11,4 @@ return [
     'bangs'   => ['bilder' => 'u', 'bild' => 'u', 'pics' => 'u', 'diashow' => 'u', 'slideshow' => 'u'],
     'account' => true,
     'advice'  => 'Holt fremde Seiten über deinen Server und speichert Sammlungen im Konto. Braucht darum immer eine Anmeldung.',
-    'legacy'  => [],
 ];

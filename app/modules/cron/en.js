@@ -1,0 +1,30 @@
+/* Suchmaschine – Werkzeug „Cron-Erklärer“: englische Texte der App (Deutsch steht im Code, T('…')).
+   Texte, die auch gemeinsame Bausteine oder andere Werkzeuge benutzen, stehen in app/assets/cf/en.js und app/assets/kit/en.js */
+window.CF = window.CF || {};
+CF.EN = Object.assign(CF.EN || {}, {
+    'Ungültige Schrittweite: %s': 'Invalid step: %s',
+    'Ungültiger Wert: %s': 'Invalid value: %s',
+    'Wert außerhalb des Bereichs %s bis %s: %s': 'Value outside the range %s to %s: %s',
+    'Ein Cron-Ausdruck hat fünf Felder: Minute Stunde Tag Monat Wochentag.': 'A cron expression has five fields: minute hour day month weekday.',
+    'jede Minute': 'every minute',
+    'jede Stunde um :%s': 'every hour at :%s',
+    'um %s': 'at %s',
+    'jede Minute in den Stunden %s': 'every minute during the hours %s',
+    'in den Minuten %s': 'at minutes %s',
+    'in den Stunden %s': 'during the hours %s',
+    'an %s': 'on %s',
+    'am %s. Tag des Monats': 'on day %s of the month',
+    'im %s': 'in %s',
+    '(Tag oder Wochentag passt)': '(day or weekday matches)',
+    'Stunde': 'Hour',
+    'Wochentag': 'Weekday',
+    'Die nächsten Läufe (Uhrzeit dieses Geräts)': 'The next runs (this device’s time)',
+    'Läuft nie.': 'Never runs.',
+    'alle 5 Minuten': 'every 5 minutes',
+    'stündlich': 'hourly',
+    'täglich 2:30': 'daily 2:30',
+    'werktags 8:37': 'weekdays 8:37',
+    'Monatsanfang': 'start of the month',
+    'montags 9 Uhr': 'Mondays 9 am',
+    'Fünf Felder: Minute (0–59), Stunde (0–23), Tag (1–31), Monat (1–12 oder jan–dec), Wochentag (0–7 oder sun–sat, 0 und 7 = Sonntag). Erlaubt: * , - / und @daily, @hourly …': 'Five fields: minute (0–59), hour (0–23), day (1–31), month (1–12 or jan–dec), weekday (0–7 or sun–sat, 0 and 7 = Sunday). Allowed: * , - / and @daily, @hourly …',
+});

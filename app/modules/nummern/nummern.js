@@ -1,4 +1,4 @@
-/* CodeForge – Umrechner: Zahlen-Detektiv, Format-Umwandlung (auch „Reparatur“ aus Fotos) und Daten-Umrechner */
+/* Suchmaschine (aus CodeForge) – Werkzeug „Nummern-Detektiv“: Zahlen-Detektiv, Format-Umwandlung (auch „Reparatur“ aus Fotos) und Daten-Umrechner */
 (function () {
 'use strict';
 const CF = window.CF;
@@ -119,7 +119,7 @@ function detective(initial) {
                 el('div', { class: 'conv' }, el('span', { class: 'k', text: T(k) }), el('span', { class: 'v mono', text: val }), btn(T('übernehmen'), 'btn-soft btn-sm', () => { inp.value = val; render(); })))) : null;
             const conv = h.convert.length ? el('div', { class: 'convlist' }, el('div', { class: 'small muted', text: T('Umrechnen') }), h.convert.map(([k, val, fmt]) =>
                 el('div', { class: 'conv' }, el('span', { class: 'k', text: T(k) }), el('span', { class: 'v mono', text: val }), ibtn('copy', T('Kopieren'), () => CF.copy(val), 'sm'),
-                    fmt && fmt !== 'text' ? ibtn('wand', T('Als Code erstellen'), () => fmt === 'girocode' ? CF.go('create', { tpl: 'girocode', values: { iban: val } }) : CF.go('create', { text: val, format: fmt }), 'sm') : null))) : null;
+                    fmt && fmt !== 'text' ? ibtn('wand', T('Als Code erstellen'), () => fmt === 'girocode' ? CF.go('qr', { tpl: 'girocode', values: { iban: val } }) : CF.go('create', { text: val, format: fmt }), 'sm') : null))) : null;
             return el('div', { class: 'hit ' + (h.valid === true ? 'valid' : h.valid === false ? 'invalid' : '') }, head, kv, fixes, conv);
         }));
     };
@@ -159,7 +159,7 @@ function formatConverter(initial) {
                 pv.innerHTML = g.svg;
                 c.querySelector('.nm').append(
                     ibtn('download', T('Als SVG laden'), () => CF.download(f.toLowerCase() + '.svg', new Blob([g.svg], { type: 'image/svg+xml' })), 'sm'),
-                    ibtn('wand', T('Im Generator öffnen'), () => CF.go('create', { text, format: f }), 'sm'));
+                    ibtn('wand', T('Im Generator öffnen'), () => CF.go('qr', { text, format: f }), 'sm'));
             } catch (e) {
                 pv.append(el('div', { class: 'na', text: T('Passt nicht') }));
                 c.style.opacity = '.55';
@@ -182,7 +182,7 @@ function formatConverter(initial) {
 
 /* ---------- Ansicht ---------- */
 
-CF.views.convert = {
+CF.views.nummern = {
     title: 'Umrechnen', icon: 'convert',
     mount(root, params) {
         params = params || {};

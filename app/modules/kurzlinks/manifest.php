@@ -10,5 +10,12 @@ return [
     'bangs'   => ['kurz' => 'url', 'short' => 'url'],
     'account' => true,
     'advice'  => 'Speichert Daten im Konto und braucht darum immer eine Anmeldung.',
-    'legacy'  => ['app' => ['cf/qr', 'cf/render', 'tools/share']],
+    'app'     => true,
+    'uses'    => ['cf/qr', 'cf/render', 'kit/share'],
+    'scripts' => ['kurzlinks.js'],
+    'api'     => ['short_list', 'short_create' => ['rate' => [60, 300]], 'short_update', 'short_delete', 'short_stats', 'short_check' => ['rate' => [6, 300]]],
+    'instant' => 18,
+    'help'    => [
+        ['Kurzlink anlegen (mit Konto)', ['kurz https://example.org/ein/langer/pfad'], ['short https://example.org/a/long/path']],
+    ],
 ];
