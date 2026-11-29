@@ -283,6 +283,7 @@ function smUpdRollback(): string
     }
     @unlink(SM_DATA_DIR . '/prev.php');
     smSetSetting('prev_version', '');
+    smSetSetting('code_version', '');   // die zurückgeholte Version räumt beim nächsten Update wieder selbst auf (siehe smAfterUpdate)
     return '';
 }
 

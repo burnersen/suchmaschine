@@ -27,7 +27,7 @@ Danach liegt in `dist/` die fertige `suchmaschine-install.php`. Mehr braucht es 
 | Schritt | Was | Wo im Code |
 |---|---|---|
 | 1 | Version aus `index.php` lesen (`define('SM_VERSION', …)`) | `tools/build-release.php` |
-| 2 | Dateiliste: `index.php`, `LICENSE` und alles unter `app/`, nach Namen sortiert | ebenda |
+| 2 | Dateiliste: `index.php`, `LICENSE` und alles unter `app/` (auch jedes Werkzeug unter `app/modules/`), nach Namen sortiert, dazu die erzeugte `app/release.json` | ebenda |
 | 3 | Jede PHP-Datei mit `php -l` auf Syntaxfehler prüfen | ebenda |
 | 4 | Tests: `tests/run.php` (Rechner, Datum, Sicherheit, Übersetzungen …) und `tests/smoke.php` (Suchmaschine wirklich starten, einrichten, jede Seite aufrufen) | `tests/` |
 | 5 | Installer zusammensetzen: Vorlage `tools/installer-template.php`, dahinter eine Zeile pro Datei | ebenda |
@@ -114,43 +114,29 @@ Das geht absichtlich nur über die Datei und nicht in der Verwaltung im Browser:
 
 ## Wo was im Quellcode steht
 
+Die Übersicht steht in [ARCHITECTURE.md](ARCHITECTURE.md): Ordner, Weg einer Anfrage, welche Datei im Kern wofür zuständig ist. Kurz:
+
 ```
 index.php            Einstieg: Version, Pfade, lädt app/lib/, startet den Ablauf
-app/lib/             Funktionen, eine Datei pro Thema
-  router.php           welche Seite bei welcher Adresse (?a=…)
-  page_*.php           die Seiten: Suche, Werkzeuge, Lesemodus, Einstellungen, Verwaltung
-  serve.php            CSS, JavaScript, Symbole, Manifest, OpenSearch ausliefern
-  util.php db.php      Helfer, Datenbank (SQLite), Einstellungen, Zwischenspeicher
-  auth.php             Konten, Anmeldung, Sitzungen, Login-Token, Schutz gegen Durchprobieren
-  providers.php brave.php   Suchdienste, Lastverteilung, Ausweichen, Verbrauch
-  filters.php domains.php bangs.php   Treffer filtern und sortieren, eigene Domain-Listen, Bangs und Linsen
-  instant.php          Sofort-Antworten: Rechner, Einheiten, Währungen, Wetter, Datum, Zufall, Kurzlinks
-  prefs.php look.php branding.php   persönliche Einstellungen, Aussehen, Logo und App-Symbol
-  instant_more.php     weitere Sofort-Antworten: Lotto, Arbeitstage, Brückentage, Jahreskalender
-  qr.php imgproxy.php reader.php    QR-Codes, Bild-Proxy, Lesemodus
-  page_tools.php tools_api.php      Werkzeuge: Liste aller Werkzeuge, Seiten, Schnittstelle der Apps (?a=tools&api=…)
-  net.php              sicherer Abruf nach draußen (nur öffentliche IPv4/IPv6, Adresse festgenagelt)
-  shortlinks.php       Kurzlinks und verschlüsselte Text-Schnipsel
-  backup.php update.php             Sicherung, Updates
-  lang.php             Sprache wählen, t('…') übersetzt
-app/lang/en.php      englische Texte (links Deutsch wie im Code, rechts Englisch)
-app/views/           HTML-Vorlagen, Teile mit _ am Anfang werden eingebunden
-app/assets/          CSS, JavaScript, Schriften, Töne, Symbole
-  tools.css            Aussehen der Werkzeug-Apps (alles unter .cf)
-  cf/                  Bausteine aus CodeForge: ui.js (Kern), QR-Encoder, Zeichnen, Scanner, Druck, Nummern, en.js
-  tools/               eigene Apps: pw.js, share.js, net.js, dev.js, calc.js, time.js, englische Texte en.js
-  vendor/              Scan-Engine zxing-wasm (MIT), nur beim Scannen geladen
-tests/               run.php (Funktionen), smoke.php (alles einmal durchklicken)
-tools/               build-release.php, installer-template.php, sign-key.php,
-                     js-strings.php (prüft, ob jeder T('…')-Text der Apps eine englische Fassung hat)
+app/lib/             der Kern, eine Datei pro Thema (router.php, page_*.php, auth.php, db.php, modules.php …)
+app/modules/<id>/    die Werkzeuge, ein Ordner pro Werkzeug (manifest.php und was es sonst braucht)
+app/views/           HTML-Vorlagen des Kerns
+app/lang/en.php      englische Texte des Kerns
+app/assets/          CSS, JavaScript, Schriften, Töne, Symbole, gemeinsame Bausteine der Werkzeug-Apps (cf/, kit/)
+tests/               run.php (Funktionen, Module), smoke.php (alles einmal durchklicken)
+tools/               build-release.php, installer-template.php, sign-key.php, js-strings.php
 ```
 
-Eine neue PHP-Datei in `app/lib/` muss in `index.php` in die Liste der geladenen Dateien. Alles unter `app/` landet automatisch im Installer.
+Eine neue PHP-Datei in `app/lib/` muss in `index.php` in die Liste der geladenen Dateien. Alles unter `app/` landet automatisch im Installer, also auch jeder Ordner unter `app/modules/`.
 
-**Ein neues Werkzeug** bekommt einen Eintrag in `smToolGroups()` (`app/lib/page_tools.php`). Läuft es als App im Browser, steht dort unter `app` die Liste seiner JavaScript-Dateien, und die Datei registriert `CF.views.<id> = { mount(root, params) { … } }`. Texte im JavaScript stehen auf Deutsch in `T('…')`, die englische Fassung kommt nach `app/assets/tools/en.js`. `php tools/js-strings.php` zeigt, was fehlt (die Tests prüfen das auch).
+**Ein neues Werkzeug** ist ein neuer Ordner unter `app/modules/`: `_beispiel` kopieren, umbenennen, anpassen. Mehr steht in [app/modules/README.md](app/modules/README.md). Die Tests prüfen jedes Werkzeug von selbst mit: Aufbau, englische Texte (`t('…')` in PHP, `T('…')` im JavaScript, auch einzeln mit `php tools/js-strings.php`), kein eigener Griff ins Netz.
+
+## Die Dateiliste eines Releases (app/release.json)
+
+Beim Bauen entsteht zusätzlich `app/release.json` mit der Version und der Liste aller Dateien unter `app/`. Die Datei steht nicht im Quellcode, nur im Installer. Ein späteres Update liest sie, bevor es schreibt, und räumt danach genau das weg, was das alte Release mitgebracht hat und das neue nicht mehr. Eigene Dateien, etwa ein selbst gebautes Werkzeug unter `app/modules/`, stehen in keiner Liste und bleiben darum immer liegen. Installationen von vor 4.0 kennen die Liste noch nicht: Dort räumt die Suchmaschine beim ersten Aufruf nach dem Update einmalig die alten Sammeldateien weg (`smAfterUpdate()` in `app/lib/update.php`).
 
 ---
 
 ## English summary
 
-Users get **one file**, `suchmaschine-install.php`. To build it yourself: `git clone …`, then `php tools/build-release.php` (PHP 8.0+, no other tools). The script checks syntax, runs `tests/run.php` and `tests/smoke.php`, packs `index.php`, `LICENSE` and everything under `app/` behind `__halt_compiler();` as one line per file (path, SHA-256, base64), reads it back, installs it for real in a temporary folder, optionally signs it (`SM_SIGN_KEY`, Ed25519, keys from `php tools/sign-key.php`) and writes a ZIP plus `SHA256SUMS`. The build is reproducible: the same source gives the same installer byte for byte, so anyone can compare their build with an official release. The GitHub release workflow runs exactly the same command.
+Users get **one file**, `suchmaschine-install.php`. To build it yourself: `git clone …`, then `php tools/build-release.php` (PHP 8.0+, no other tools). The script checks syntax, runs `tests/run.php` and `tests/smoke.php`, packs `index.php`, `LICENSE` and everything under `app/` behind `__halt_compiler();` as one line per file (path, SHA-256, base64), reads it back, installs it for real in a temporary folder, optionally signs it (`SM_SIGN_KEY`, Ed25519, keys from `php tools/sign-key.php`) and writes a ZIP plus `SHA256SUMS`. The build is reproducible: the same source gives the same installer byte for byte, so anyone can compare their build with an official release. The GitHub release workflow runs exactly the same command. The build also adds a generated `app/release.json` (version and file list): a later update removes exactly the files an older release shipped and the new one no longer has, and never touches your own files such as a custom tool folder under `app/modules/`. Tools are modules, one folder each, see `app/modules/README.md` and `ARCHITECTURE.md`.

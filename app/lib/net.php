@@ -1,5 +1,6 @@
 <?php
-/* Suchmaschine – Abrufe nach draußen für die Netz-Werkzeuge (Link-Röntgen, Header, Erreichbarkeit, Link-Check, Link-Vorschau, SSL).
+/* Suchmaschine – Abrufe nach draußen, der einzige Weg ins Netz für die Werkzeuge in app/modules/
+   (Link-Röntgen, Header, Erreichbarkeit, Link-Check, Link-Vorschau, SSL, WHOIS, Wetter, Wechselkurse).
    Nach dem Vorbild von LinkVault und CodeForge (gleicher Autor, gleiche Lizenz):
    nur öffentliche IP-Adressen (IPv4 und IPv6, auch versteckt in IPv6-Schreibweisen), die geprüfte Adresse wird festgenagelt,
    jede Weiterleitung wird einzeln neu geprüft, Größe und Zeit sind begrenzt. Nichts davon wird gespeichert. */
