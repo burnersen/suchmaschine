@@ -108,8 +108,10 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
             <label class="field"><span><?= h(t('Eigene IPv4-Subdomain (freiwillig)')) ?></span>
                 <input type="text" name="ipv4_host" value="<?= h(smSetting('ipv4_host')) ?>" placeholder="v4.example.org" autocomplete="off" spellcheck="false" autocapitalize="off">
                 <small class="muted"><?= h(t('Kommt jemand per IPv6, sieht der Server seine IPv4 nicht. Mit einer Subdomain, die nur einen A-Eintrag (IPv4) hat und auf denselben Ordner zeigt, ermittelt „Meine IP-Adresse“ sie trotzdem, ohne fremden Dienst. Leer = auf Klick über ipify.org.')) ?></small></label>
+<?php if (smToolInfo('wetter')): ?>
             <label class="field"><span><?= h(t('Wetter: Standardquelle')) ?></span>
                 <select name="weather_src"><?php foreach (smWeatherSources() as $k => $v): ?><option value="<?= h($k) ?>"<?= $k === smSetting('weather_src') ? ' selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
+<?php endif; ?>
         </section>
         <section class="panel">
             <h2><?= h(t('Voreinstellungen für alle')) ?></h2>
@@ -151,6 +153,8 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
         <div class="form__actions form__actions--sticky"><button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button></div>
     </form>
 <?php elseif ($tab === 'providers'): require __DIR__ . '/_providers.php'; ?>
+
+<?php elseif ($tab === 'tools'): require __DIR__ . '/_toolaccess.php'; ?>
 
 <?php elseif ($tab === 'usage'): require __DIR__ . '/_usage.php'; ?>
 

@@ -10,7 +10,7 @@ const SM_BACKUP_MAX = 25 * 1048576;
 /** Einstellungen, die nur den Augenblick betreffen und nicht in die Sicherung gehören */
 function smBackupSkipKeys(): array
 {
-    return ['upd_info', 'upd_last_try', 'protect', 'prev_version'];
+    return ['upd_info', 'upd_last_try', 'protect', 'prev_version', 'code_version'];
 }
 
 /** Alle Daten als Array */
@@ -232,6 +232,7 @@ function smConfigKeys(): array
         'fallback_url'  => function ($v) { return is_string($v) && smFallbackValid($v) ? $v : null; },
         'warn_pct'      => $int(10, 100),
         'weather_src'   => $in(array_keys(smWeatherSources())),
+        'tool_access'   => function ($v) { $a = smToolAccessClean(is_string($v) ? json_decode($v, true) : $v); return $a ? json_encode($a) : ''; },   // Verwaltung → Werkzeuge
         'look'          => function ($v) { $a = is_string($v) ? json_decode($v, true) : null; return is_array($a) ? json_encode(smLookClean($a)) : null; },
         'api_key'       => $key,
     ] + smProvConfigKeys($int, $key) + smExConfigKeys($key);

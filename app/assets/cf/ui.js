@@ -366,14 +366,16 @@ CF.online = navigator.onLine !== false;
 CF.loggedIn = () => !!CF.session.user;
 CF.isAdmin = () => !!(CF.session.user && CF.session.user.admin);
 
-/** Aufruf an den eigenen Server: ?a=tools&api=<action>, als Formular mit CSRF-Token (gleiche Regeln wie jedes andere Formular) */
+/** Aufruf an den eigenen Server: ?a=tools&tool=<werkzeug>&api=<action>, als Formular mit CSRF-Token (gleiche Regeln wie jedes andere Formular).
+    Die Aktion gehört zum Werkzeug der Seite (app/modules/<id>/api.php) oder zu den gemeinsamen des Kerns (resolve, check).
+    Aktion eines anderen Werkzeugs: CF.api('short_create', daten, { tool: 'kurzlinks' }), vorher mit CF.has('kurzlinks') prüfen. */
 CF.api = async (action, data, opts) => {
     const body = new URLSearchParams();
     body.set('csrf', CF.boot.csrf || '');
     body.set('data', JSON.stringify(data || {}));
     let res;
     try {
-        res = await fetch((CF.boot.base || './') + '?a=tools&api=' + encodeURIComponent(action), { method: 'POST', body, credentials: 'same-origin', cache: 'no-store', redirect: 'manual' });
+        res = await fetch((CF.boot.base || './') + '?a=tools&tool=' + encodeURIComponent((opts && opts.tool) || CF.boot.tool || '') + '&api=' + encodeURIComponent(action), { method: 'POST', body, credentials: 'same-origin', cache: 'no-store', redirect: 'manual' });
     } catch (e) {
         const err = new Error(T('Keine Verbindung zum Server.'));
         err.offline = true;
@@ -392,13 +394,14 @@ CF.api = async (action, data, opts) => {
 
 /* ---------- Zwischen den Werkzeugen springen ---------- */
 
-/** Namen der Ansichten aus CodeForge → Werkzeug der Suchmaschine */
-CF.TOOL_OF = { create: 'qr', scan: 'scanner', convert: 'nummern', print: 'qrdruck', passwort: 'passwort', kurzlinks: 'kurzlinks' };
+/** Gibt es dieses Werkzeug in dieser Installation (eingeschaltet)? Für Knöpfe, die zu einem anderen Werkzeug führen. */
+CF.has = (tool) => !Array.isArray(CF.boot.tools) || CF.boot.tools.includes(tool);
 CF.toolUrl = (tool) => (CF.boot.base || './') + '?a=tools&tool=' + encodeURIComponent(tool);
-CF.go = (view, params) => {
-    const tool = CF.TOOL_OF[view] || view;
+/** Zu einem anderen Werkzeug springen und Werte mitgeben: CF.go('qr', { text }). Die Ansicht heißt wie das Werkzeug (CF.views.<id>). */
+CF.go = (tool, params) => {
+    if (!CF.has(tool)) { CF.toast(T('Dieses Werkzeug ist hier nicht verfügbar.'), 'warn', 3500); return; }
     try { sessionStorage.setItem('sm.cf.go', JSON.stringify({ tool, params: params || {} })); } catch (e) { /* egal */ }
-    if (CF.boot.tool === tool && CF.views[view] && CF.mountRoot) { CF.mount(view, params || {}); window.scrollTo(0, 0); return; }
+    if (CF.boot.tool === tool && CF.views[tool] && CF.mountRoot) { CF.mount(tool, params || {}); window.scrollTo(0, 0); return; }
     location.href = CF.toolUrl(tool);
 };
 /** Übergebene Werte für dieses Werkzeug (einmalig) */

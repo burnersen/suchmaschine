@@ -373,7 +373,7 @@ function smServeNote(string $id): void
 {
     $info = smNoteExists($id);
     if (!$info) http_response_code(404);
-    smRender('note', ['title' => t('Text-Schnipsel'), 'bare' => true, 'noteId' => $id, 'info' => $info, 'scripts' => ['tools/noteopen.js']]);
+    smRender('note', ['title' => t('Text-Schnipsel'), 'bare' => true, 'noteId' => $id, 'info' => $info, 'scripts' => ['noteopen.js']]);
     exit;
 }
 

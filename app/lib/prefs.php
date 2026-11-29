@@ -134,3 +134,9 @@ function smReadImport(string $field, string $format): array
     }
     return [$j['prefs'], ''];
 }
+
+/** Wetterquellen zur Auswahl (Einstellungen und Verwaltung). Das Wetter selbst holt das Werkzeug app/modules/wetter/ */
+function smWeatherSources(): array
+{
+    return ['brightsky' => t('Deutscher Wetterdienst (Bright Sky)'), 'openmeteo' => t('Open-Meteo (DWD-Modell ICON)'), 'wttr' => 'wttr.in'];
+}

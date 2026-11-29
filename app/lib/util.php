@@ -253,6 +253,46 @@ function smAccent(): string
     return isset(smAccents()[$a]) ? $a : 'blue';
 }
 
+/** Zahl mit Komma oder Punkt („1.234,5“, „1,234.5“, „3,5“, „3.5“). null = keine Zahl. */
+function smParseNumber(string $s): ?float
+{
+    $s = trim($s);
+    if (!preg_match('/^-?[\d.,]+$/', $s) || !preg_match('/\d/', $s)) return null;
+    $neg = $s[0] === '-';
+    $s = ltrim($s, '-');
+    $dot = strrpos($s, '.');
+    $com = strrpos($s, ',');
+    if ($dot !== false && $com !== false) {
+        $dec = $dot > $com ? '.' : ',';
+        $s = str_replace($dec === '.' ? ',' : '.', '', $s);
+        $s = str_replace(',', '.', $s);
+    } elseif ($com !== false) {
+        // Nur Kommas: Tausendertrennung im Englischen („1,000,000“), sonst Dezimalkomma
+        if (smLang() === 'en' && preg_match('/^\d{1,3}(,\d{3})+$/', $s)) $s = str_replace(',', '', $s);
+        elseif (substr_count($s, ',') > 1) $s = str_replace(',', '', $s);
+        else $s = str_replace(',', '.', $s);
+    } elseif ($dot !== false) {
+        // Nur Punkte: „1.000.000“ und im Deutschen „1.000“ sind Tausender, sonst Dezimalpunkt
+        if (preg_match('/^[1-9]\d{0,2}(\.\d{3}){2,}$/', $s) || (smLang() === 'de' && preg_match('/^[1-9]\d{0,2}\.\d{3}$/', $s))) $s = str_replace('.', '', $s);
+        elseif (substr_count($s, '.') > 1) return null;
+    }
+    if (!is_numeric($s)) return null;
+    return $neg ? -(float)$s : (float)$s;
+}
+
+/** Zahl hübsch für die Anzeige, bis zu 12 gültige Stellen */
+function smFmtNumber(float $v, int $maxDec = 10): string
+{
+    if (!is_finite($v)) return '∞';
+    if ($v != 0 && (abs($v) >= 1e15 || abs($v) < 1e-7)) {
+        return str_replace(['.', 'E+', 'E'], [smLang() === 'de' ? ',' : '.', ' × 10^', ' × 10^'], sprintf('%.8E', $v));
+    }
+    $dec = max(0, min($maxDec, 12 - (int)floor(log10(max(abs($v), 1e-12))) - 1));
+    $s = number_format(round($v, $dec), $dec, smLang() === 'de' ? ',' : '.', smLang() === 'de' ? '.' : ',');
+    if ($dec > 0) $s = rtrim(rtrim($s, '0'), smLang() === 'de' ? ',' : '.');
+    return $s === '-0' ? '0' : $s;
+}
+
 /** Zahl hübsch: 1234567 → 1,2 Mio. */
 function smNum(int $n): string
 {
@@ -288,6 +328,28 @@ function smShortDay(int $ts): string
     return $d[(int)date('w', $ts)];
 }
 
+/** Zeitstempel aus einem Datum (ISO oder YYYY-MM-DD), 0 = unbekannt */
+function smParseTime($s): int
+{
+    if (!is_string($s) || trim($s) === '') return 0;
+    $t = strtotime($s);
+    return $t !== false && $t > 0 && $t < time() + 86400 * 2 ? $t : 0;
+}
+
+/** Datum kurz: 25.11.2026 / 2026-11-25 */
+function smDate(int $ts): string
+{
+    return date(smLang() === 'de' ? 'd.m.Y' : 'Y-m-d', $ts);
+}
+
+/** Kommazahl hübsch */
+function smNumF(float $n, int $dec = 0): string
+{
+    if (is_infinite($n)) return '∞';
+    if ($dec === 0 && abs($n - round($n)) > 0.001 && $n < 100) $dec = 1;
+    return number_format($n, $dec, smLang() === 'de' ? ',' : '.', smLang() === 'de' ? '.' : ',');
+}
+
 /* ---------- Weiterleitung nach außen (Bangs, Auf gut Glück) ---------- */
 
 /**
@@ -310,7 +372,7 @@ function smExternalRedirect(string $url, string $title, string $msg = '', int $d
        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
        . '<meta http-equiv="refresh" content="' . max($origin ? 1 : 0, $delay) . ';url=' . h($url) . '"><title>' . h($quiet ? smSiteName() : $title) . '</title>'
        . '<link rel="stylesheet" href="' . h(smAsset('app.css')) . '"><link rel="stylesheet" href="' . h(smLookUrl(smLook(smUser()))) . '">'
-       . ($origin && $delay === 0 ? '<script src="' . h(smAsset('tools/weiter.js')) . '" data-go="' . h($url) . '"></script>' : '')
+       . ($origin && $delay === 0 ? '<script src="' . h(smAsset('weiter.js')) . '" data-go="' . h($url) . '"></script>' : '')
        . '<main class="redir' . ($quiet ? ' redir--quiet' : '') . '">' . ($msg !== '' ? '<p class="redir__msg">' . h($msg) . '</p>' : '')
        . '<p><a class="btn btn--primary" href="' . h($url) . '" rel="noopener noreferrer">' . h($msg !== '' ? t('Jetzt weiter') : t('Weiter')) . '</a>'
        . ($msg !== '' ? ' <a class="btn" href="' . h(smBase()) . '">' . h(t('Abbrechen')) . '</a>' : '') . '</p></main>';

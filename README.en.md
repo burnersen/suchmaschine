@@ -200,7 +200,7 @@ Any page can be read without ads, printed or saved as PDF (accounts only): **pas
 
 **Instant answers (free):** `(12.5 + 7) * 3`, `200 + 19%`, `15% of 80` (own parser, no `eval`) · `100 usd in eur` (ECB rates, cached daily) · `10 km in miles`, `20 °c in f`, `1 gib in mb` · `weather london` (German Weather Service via Bright Sky, Open-Meteo or wttr.in) · `my ip` · `week`, `week 12` · `date` · `dice`, `2d20`, `coin`, `random 1-49` · `timer 5 min`, `stopwatch`, `countdown christmas` · `password 32`, `passphrase` · `qr https://…` · `short https://…`.
 
-**Tools** (grid icon at the top right): 47 helpers in one place, by group, with search, favourites and “recently used”, each on a page of its own (see [Tools](#tools)). In the search box: `days between 2026-01-01 and 2026-12-24`, `workdays between 2026-12-01 and 2026-12-31 bavaria`, `age 1940-05-12`, `holidays 2027 bavaria`, `bridge days 2027 nrw`, `lotto`, `!qr Hello`, `!pw`, `!short https://…`.
+**Tools** (grid icon at the top right): 48 helpers in one place, by group, with search, favourites and “recently used”, each on a page of its own (see [Tools](#tools)). In the search box: `days between 2026-01-01 and 2026-12-24`, `workdays between 2026-12-01 and 2026-12-31 bavaria`, `age 1940-05-12`, `holidays 2027 bavaria`, `bridge days 2027 nrw`, `lotto`, `!qr Hello`, `!pw`, `!short https://…`.
 
 **Filters and results:** strict sort by date (newest first, undated last), **max. 3 results per domain** (on by default), **"Reset all filters"**, a large **×** in the search box, and in the **⋮ menu**: search only this domain, archive at web.archive.org and archive.today, show as QR code, copy address.
 
@@ -251,6 +251,12 @@ location ^~ /app/  { deny all; return 404; }
 Admin → *Update* → "Check for updates" → "Update now". The running version is saved first and can be restored with one click. Or upload a new `suchmaschine-install.php` and open it: only program files are replaced, `data/` is never touched. Set `'update_url' => ''` in `data/config.php` to switch off update checks.
 
 Everything that matters is in the folder **`data/`**: accounts, settings, API keys, logo. Download that folder to back up. In the browser: the **complete backup** (optionally encrypted) and the installation settings under *Admin → Backup*, personal settings of every account under *Settings → Account*.
+
+## Code layout: tools are modules
+
+The core (search, accounts, security, appearance, administration) lives in `app/lib/` and `app/views/`. Every tool is a folder of its own under `app/modules/<id>/` with a `manifest.php` plus whatever it needs: browser app, form, server API, instant answer, English texts. Adding a folder adds the tool everywhere (overview, `!bang`, help, administration); deleting the folder or renaming it with a leading `_` removes it again without touching anything else. `app/modules/_beispiel/` is a disabled template. See [ARCHITECTURE.md](ARCHITECTURE.md) for the map of the code and [app/modules/README.md](app/modules/README.md) for building a tool (both in German).
+
+**Who may use which tool?** Under *Administration → Tools* the administrator sets every tool to **public**, **accounts only** or **off**. A recommendation with a short reason is preselected: tools that run entirely in the browser are public, tools that request other servers through yours (DNS, WHOIS, SSL, headers, link checker …) are for accounts only. Short links, text snippets and "Large images" store data in the account and always need a sign-in.
 
 ## Building it yourself
 

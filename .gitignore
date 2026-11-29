@@ -2,3 +2,5 @@
 data/
 # Gebaute Release-Dateien
 dist/
+# Dateiliste eines Releases, entsteht beim Bauen (tools/build-release.php)
+app/release.json

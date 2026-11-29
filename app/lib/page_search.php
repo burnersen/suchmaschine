@@ -104,11 +104,12 @@ function smQueryUrl(string $q): ?array
 function smPageSearch(?array $me): void
 {
     $q = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 400));
-    // Kleine Formulare der Sofort-Antworten (funktionieren auch ohne JavaScript)
-    if (isset($_GET['fx_a'], $_GET['fx_f'], $_GET['fx_t']) && is_string($_GET['fx_a']) && is_string($_GET['fx_f']) && is_string($_GET['fx_t'])) {
-        smRedirect(smUrl(['q' => mb_substr(trim($_GET['fx_a']) . ' ' . $_GET['fx_f'] . ' in ' . $_GET['fx_t'], 0, 80)]));
+    // Formular in der Sofort-Antwort eines Werkzeugs (?card=<id>&…): das Modul macht aus den Feldern eine Suche
+    if (isset($_GET['card']) && is_string($_GET['card']) && smToolAllowed($_GET['card'], $me)) {
+        $hooks = smModuleLoad($_GET['card'], 'tool');
+        $nq = is_array($hooks) && isset($hooks['search']) ? trim((string)$hooks['search'](smToolFields())) : '';
+        if ($nq !== '') smRedirect(smUrl(['q' => mb_substr($nq, 0, 400)]));
     }
-    if (($_GET['wx'] ?? '') === '1' && $q !== '') smRedirect(smUrl(['q' => (smLang() === 'de' ? 'wetter ' : 'weather ') . $q]));
     $tab = (string)($_GET['t'] ?? 'web');
     if (!isset(smTabs()[$tab])) $tab = 'web';
     $prefs = smPrefs($me);
@@ -153,6 +154,7 @@ function smPageSearch(?array $me): void
         $card = smInstant($q, $me);
         if ($card !== null) {
             $vars['instant'] = $card;
+            [$vars['scripts'], $vars['styles']] = smCardAssets($card);   // was die Karte des Moduls braucht
             smRender('results', $vars + ['title' => $q . ' – ' . smSiteName()]);
             return;
         }

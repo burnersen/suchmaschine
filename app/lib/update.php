@@ -142,6 +142,7 @@ function smPayloadOfCurrent(): string
 /** Schreibt alles erst unter Zwischennamen und tauscht dann um. Wirft bei Fehlern, dann ist nichts verändert. */
 function smPayloadInstall(array $files): void
 {
+    $old = smReleaseFiles();   // vor dem Schreiben lesen: die Liste wird gleich durch die neue ersetzt
     $tmp = [];
     try {
         foreach ($files as $path => $bin) {
@@ -161,12 +162,74 @@ function smPayloadInstall(array $files): void
         @chmod($target, 0644);
         if (function_exists('opcache_invalidate')) @opcache_invalidate($target, true);
     }
-    // Programmteile, die es in dieser Version nicht mehr gibt, wegräumen (nur in app/)
-    foreach (['lib', 'views', 'assets', 'lang'] as $sub) {
-        foreach ((array)glob(SM_APP . '/' . $sub . '/*') as $old) {
-            if (is_file($old) && !isset($files['app/' . $sub . '/' . basename($old)])) @unlink($old);
+    smPayloadSweep(SM_ROOT, $old, $files);
+    foreach (['modules', 'modules-en'] as $c) @unlink(SM_DATA_DIR . '/' . $c . '.cache.php');
+}
+
+/**
+ * Dateien unter app/, die das laufende Release mitgebracht hat (app/release.json, entsteht beim Bauen), oder null,
+ * wenn das nicht bekannt ist (Quellcode ohne Bau, Versionen vor 4.0).
+ */
+function smReleaseFiles(string $root = SM_ROOT): ?array
+{
+    $j = json_decode((string)@file_get_contents($root . '/app/release.json'), true);
+    if (!is_array($j) || !is_array($j['files'] ?? null)) return null;
+    return array_values(array_filter($j['files'], function ($p) {
+        return is_string($p) && strncmp($p, 'app/', 4) === 0 && strpos($p, '..') === false && preg_match('~^[A-Za-z0-9._\-]+(/[A-Za-z0-9._\-]+)*$~', $p);
+    }));
+}
+
+/**
+ * Räumt Programmteile weg, die es in der neuen Version nicht mehr gibt (nur unter app/). $old = was das alte Release mitgebracht hat,
+ * $files = was das neue mitbringt. Gelöscht wird nur, was in $old steht und in $files fehlt: eigene Dateien, etwa ein selbst
+ * gebautes Werkzeug unter app/modules/, bleiben also immer liegen. Liefert die Zahl der entfernten Dateien.
+ */
+function smPayloadSweep(string $root, ?array $old, array $files): int
+{
+    $n = 0;
+    if ($old === null) {
+        // Unbekannt, was vorher mitkam (Version vor 4.0): wie bisher nur die oberste Ebene der festen Ordner
+        foreach (['lib', 'views', 'assets', 'lang'] as $sub) {
+            foreach ((array)glob($root . '/app/' . $sub . '/*') as $f) {
+                if (is_file($f) && !isset($files['app/' . $sub . '/' . basename($f)]) && @unlink($f)) $n++;
+            }
         }
+        return $n;
     }
+    $dirs = [];
+    foreach ($old as $p) {
+        if (isset($files[$p]) || !is_file($root . '/' . $p)) continue;
+        if (@unlink($root . '/' . $p)) $n++;
+        $dirs[dirname($p)] = true;
+    }
+    // Ordner, die dadurch leer geworden sind (rmdir entfernt nur leere)
+    foreach (array_keys($dirs) as $d) {
+        while (strncmp($d, 'app/', 4) === 0 && @rmdir($root . '/' . $d)) $d = dirname($d);
+    }
+    return $n;
+}
+
+/** Programmteile von 3.x, die es seit 4.0 nicht mehr gibt (die Werkzeuge liegen jetzt in app/modules/) */
+const SM_LEGACY_FILES = ['app/assets/cf/convert.js', 'app/assets/cf/scan.js', 'app/assets/tools/calc.js', 'app/assets/tools/dev.js', 'app/assets/tools/en.js',
+    'app/assets/tools/net.js', 'app/assets/tools/noteopen.js', 'app/assets/tools/pw.js', 'app/assets/tools/share.js', 'app/assets/tools/time.js',
+    'app/assets/tools/weiter.js', 'app/assets/tools/words.js', 'app/lib/instant.php', 'app/lib/instant_more.php', 'app/views/_pwgen.php'];
+
+/**
+ * Einmal nach jedem Versionswechsel, egal ob per Update, Installationsdatei oder Hochladen von Hand: Altlasten wegräumen,
+ * Zwischenspeicher der Module verwerfen. Die Einstellung code_version merkt sich, für welche Version das schon geschehen ist
+ * (leer = Installation von vor 4.0, deren Updater nur die oberste Ebene der Ordner aufräumt).
+ */
+function smAfterUpdate(): void
+{
+    $from = smSetting('code_version');
+    if ($from === SM_VERSION) return;
+    if ($from === '' || version_compare($from, '4.0.0', '<')) {
+        $now = array_flip(smReleaseFiles() ?? []);
+        foreach (SM_LEGACY_FILES as $p) if (!isset($now[$p]) && is_file(SM_ROOT . '/' . $p)) @unlink(SM_ROOT . '/' . $p);
+        @rmdir(SM_APP . '/assets/tools');
+    }
+    foreach (['modules', 'modules-en'] as $c) @unlink(SM_DATA_DIR . '/' . $c . '.cache.php');
+    smSetSetting('code_version', SM_VERSION);
 }
 
 /** Prüft, ob PHP die Programmdateien überschreiben darf. '' = ja, sonst Grund. */
@@ -220,6 +283,7 @@ function smUpdRollback(): string
     }
     @unlink(SM_DATA_DIR . '/prev.php');
     smSetSetting('prev_version', '');
+    smSetSetting('code_version', '');   // die zurückgeholte Version räumt beim nächsten Update wieder selbst auf (siehe smAfterUpdate)
     return '';
 }
 

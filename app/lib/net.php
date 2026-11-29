@@ -1,5 +1,6 @@
 <?php
-/* Suchmaschine – Abrufe nach draußen für die Netz-Werkzeuge (Link-Röntgen, Header, Erreichbarkeit, Link-Check, Link-Vorschau, SSL).
+/* Suchmaschine – Abrufe nach draußen, der einzige Weg ins Netz für die Werkzeuge in app/modules/
+   (Link-Röntgen, Header, Erreichbarkeit, Link-Check, Link-Vorschau, SSL, WHOIS, Wetter, Wechselkurse).
    Nach dem Vorbild von LinkVault und CodeForge (gleicher Autor, gleiche Lizenz):
    nur öffentliche IP-Adressen (IPv4 und IPv6, auch versteckt in IPv6-Schreibweisen), die geprüfte Adresse wird festgenagelt,
    jede Weiterleitung wird einzeln neu geprüft, Größe und Zeit sind begrenzt. Nichts davon wird gespeichert. */
@@ -293,4 +294,54 @@ function smNetErrText(string $e): string
         'nocurl' => t('Auf diesem Server fehlt die PHP-Erweiterung curl.'),
     ];
     return $m[$e] ?? $e;
+}
+
+/** Ports, zu denen smNetSocket() verbinden darf: WHOIS und verschlüsselte Dienste (Web, Mail, LDAP, DNS, SIP, IRC) */
+const SM_NET_SOCKET_PORTS = [43, 443, 8443, 465, 993, 995, 636, 853, 5061, 6697];
+
+/**
+ * Verbindung zu einem öffentlichen Rechner öffnen, für alles, was kein http ist (TLS-Zertifikat ansehen, WHOIS fragen).
+ * Prüft wie jeder Abruf, dass das Ziel eine öffentliche Adresse ist, und erlaubt nur die Ports aus SM_NET_SOCKET_PORTS.
+ * $ssl = Optionen für eine verschlüsselte Verbindung (dann ssl:// statt tcp://). Liefert [Verbindung oder null, IP, Fehler: '' | nx | blocked | Text].
+ */
+function smNetSocket(string $host, int $port, int $timeout = 8, ?array $ssl = null): array
+{
+    if (!in_array($port, SM_NET_SOCKET_PORTS, true)) return [null, '', 'blocked'];
+    $r = smNetHost(trim($host, '[]'));
+    if ($r['state'] !== 'ok') return [null, '', $r['state'] === 'nx' ? 'nx' : 'blocked'];
+    $addr = ($ssl !== null ? 'ssl://' : 'tcp://') . (strpos($r['ip'], ':') !== false ? '[' . $r['ip'] . ']' : $r['ip']) . ':' . $port;
+    $fp = $ssl !== null ? @stream_socket_client($addr, $en, $es, $timeout, STREAM_CLIENT_CONNECT, stream_context_create(['ssl' => $ssl]))
+                        : @stream_socket_client($addr, $en, $es, $timeout);
+    if (!$fp) return [null, $r['ip'], (string)($es ?: '?')];
+    stream_set_timeout($fp, $timeout);
+    return [$fp, $r['ip'], ''];
+}
+
+/* ---------- Abrufen von kostenlosen Diensten: NUR fest eingebaute https-Adressen, mit Zwischenspeicher ---------- */
+
+/**
+ * JSON von einer fest eingebauten Adresse holen (Wetter, Wechselkurse, freie Bildquellen), $ttl Sekunden gemerkt.
+ * Nie für Adressen, die ein Besucher eingibt: dafür gibt es smNetChain() und smNetOnce() mit Prüfung auf öffentliche Ziele.
+ */
+function smFetchJson(string $url, int $ttl, int $timeout = 5): ?array
+{
+    $ck = 'fetch|' . $url;
+    if ($ttl > 0 && ($hit = smCacheGet($ck))) return $hit;
+    if (!function_exists('curl_init')) return null;
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_ENCODING => '', CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        CURLOPT_USERAGENT => 'Suchmaschine/' . SM_VERSION . ' (+https://github.com/' . SM_REPO . ')',
+        CURLOPT_NOPROGRESS => false,
+        CURLOPT_PROGRESSFUNCTION => function ($c, $t, $d) { return $d > 3000000 ? 1 : 0; },
+    ]);
+    $body = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    $d = $status === 200 ? json_decode((string)$body, true) : null;
+    if (!is_array($d)) return null;
+    smCacheSet($ck, $d, $ttl);
+    return $d;
 }

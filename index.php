@@ -3,12 +3,13 @@
  * Suchmaschine – deine eigene, werbefreie Suchmaschine zum Selbsthosten
  *
  * Diese Datei ist nur der Einstieg. Der eigentliche Code liegt in app/:
- *   app/lib/     Funktionen, eine Datei pro Thema (Liste unten), die Seiten in page_*.php
- *   app/views/   HTML-Vorlagen, Teile mit _ am Anfang werden in andere eingebunden
- *   app/lang/    Übersetzungen (en.php)
- *   app/assets/  CSS, JavaScript, Schriften, Töne, Symbole (werden über diese Datei ausgeliefert)
+ *   app/lib/      der Kern: Funktionen, eine Datei pro Thema (Liste unten), die Seiten in page_*.php
+ *   app/modules/  die Werkzeuge, ein Ordner pro Werkzeug (gefunden von app/lib/modules.php, Anleitung in app/modules/README.md)
+ *   app/views/    HTML-Vorlagen, Teile mit _ am Anfang werden in andere eingebunden
+ *   app/lang/     Übersetzungen des Kerns (en.php)
+ *   app/assets/   CSS, JavaScript, Schriften, Töne, Symbole (werden über diese Datei ausgeliefert)
  *
- * Wie aus diesem Quellcode die eine Installationsdatei wird, steht in BUILD.md.
+ * Der Aufbau auf einer Seite: ARCHITECTURE.md. Wie aus diesem Quellcode die eine Installationsdatei wird: BUILD.md.
  *
  * PHP mit SQLite auf dem Server, schlichtes JavaScript und CSS im Browser. Keine Frameworks,
  * keine Abhängigkeiten, nichts wird von fremden Servern nachgeladen (außer Vorschaubildern über Braves Bild-Proxy).
@@ -22,7 +23,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 date_default_timezone_set('Europe/Berlin');
 
-define('SM_VERSION', '3.7.1');
+define('SM_VERSION', '4.0.0');
 define('SM_ROOT', __DIR__);
 define('SM_APP', SM_ROOT . '/app');
 defined('SM_DATA_DIR') || define('SM_DATA_DIR', SM_ROOT . '/data');   // die Tests nehmen einen eigenen Ordner
@@ -39,9 +40,9 @@ if (PHP_VERSION_ID < 80000) {
 // Reihenfolge egal, die Dateien enthalten nur Funktionen und Konstanten
 foreach ([
     'lang', 'util', 'db', 'auth',                          // Grundlagen: Sprache, Helfer, Datenbank, Konten
-    'brave', 'providers', 'extras', 'plans', 'filters', 'domains', 'bangs',   // Suchen: Brave Search, Ausweich-Suchmaschine, Vorschläge/Rechtschreibung/KI-Antwort, Filter, Domain-Listen, Bangs und Linsen
-    'instant', 'instant_more', 'qr', 'imgproxy', 'reader', 'pics',        // Sofort-Antworten, QR-Codes, Bild-Proxy, Lesemodus, freie Bildquellen und Sammlungen
-    'net', 'shortlinks', 'tools_api',                      // Werkzeuge: sicherer Abruf, Kurzlinks und Schnipsel, Schnittstelle der Werkzeug-Apps
+    'brave', 'providers', 'fallback', 'extras', 'plans', 'filters', 'domains', 'bangs',   // Suchen: Brave Search, Suchdienst (Limit, Zähler, Zustand), Ausweich-Suchmaschine, Vorschläge/Rechtschreibung/KI-Antwort, Filter, Domain-Listen, Bangs und Linsen
+    'dates', 'qr', 'imgproxy', 'reader', 'pics',                // Datum und Feiertage, QR-Codes, Bild-Proxy, Lesemodus, freie Bildquellen und Sammlungen
+    'modules', 'net', 'shortlinks', 'tools_api',           // Werkzeuge: Module (app/modules/), sicherer Abruf, Kurzlinks und Schnipsel, gemeinsame Schnittstelle
     'prefs', 'look', 'branding', 'backup', 'update',       // Einstellungen, Aussehen, Logo, Sicherung, Update
     'serve', 'router',                                     // Dateien ausliefern, Ablauf
     'page_search', 'page_tools', 'page_read', 'page_settings', 'page_admin',   // die einzelnen Seiten

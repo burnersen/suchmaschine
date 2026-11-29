@@ -14,7 +14,9 @@ $host = smHost((string)parse_url($u, PHP_URL_HOST));
 <?php else: ?>
         <a class="btn btn--primary btn--wide" href="<?= h(smUrl(['a' => 'login', 'next' => smUrl(['a' => 'read', 'u' => $u])])) ?>">📖 <?= h(t('Anmelden und ohne Werbung lesen')) ?></a>
 <?php endif; ?>
+<?php if (smToolInfo('kurzlinks')): ?>
         <a class="btn btn--wide" href="<?= h(smToolUrl('kurzlinks', ['url' => $u])) ?>">🔗 <?= h(t('Kurzlink machen')) ?></a>
+<?php endif; ?>
         <a class="btn btn--wide" href="<?= h($u) ?>" rel="noopener noreferrer">↗ <?= h(t('Seite öffnen')) ?></a>
 <?php if (!empty($pasted)): ?>
         <a class="btn btn--wide" href="<?= h(smUrl(['q' => $u, 'web' => '1'])) ?>" data-load>🔎 <?= h(t('Danach suchen')) ?></a>

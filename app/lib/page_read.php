@@ -283,3 +283,59 @@ function smPagePics(array $me, bool $post = false): void
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     smRender('pics', $vars + ['title' => $title . ' – ' . smSiteName()]);
 }
+
+/* ---------- Lesezeichen für den Browser: „Bilder groß“ und „Lesen & Drucken“, mit persönlichem Schlüssel des Kontos ---------- */
+
+/**
+ * Lesezeichen „Bilder groß“ (app/assets/bookmarklet.js) als javascript:-Adresse. Für Bildersuchen anderer Suchmaschinen:
+ * sammelt dort die Originalbilder und zeigt sie randlos im Vollbild. Kommentare fallen weg, sonst bleibt der Code lesbar.
+ */
+function smBookmarklet(?array $me = null): string
+{
+    $js = (string)file_get_contents(SM_APP . '/assets/bookmarklet.js');
+    $js = preg_replace('~/\*.*?\*/~s', '', $js);
+    $js = preg_replace('~^\s+|\s+$~m', '', $js);
+    $js = preg_replace('~\n+~', "\n", trim($js));
+    $texts = ['none' => t('Auf dieser Seite habe ich keine großen Bilder gefunden.'), 'prev' => t('Vorheriges Bild'), 'next' => t('Nächstes Bild'),
+              'close' => t('Schließen'), 'full' => t('Vollbild (Taste F)'), 'open' => t('Bild in Originalgröße'),
+              'broken' => t('Dieses Bild lässt die Seite nicht laden. Weiter mit dem Pfeil.'),
+              'play' => t('Diashow starten (Taste S)'), 'stop' => t('Diashow anhalten (Taste S)'), 'secs' => t('Sekunden pro Bild'),
+              'grid' => t('Übersicht (Taste G)'), 'send' => t('An meine App')];
+    // Mit Konto: Knopf „An meine App“, der die Bildadressen mit dem persönlichen Schlüssel als Sammlung ins Konto schickt
+    $send = $me ? ['url' => smOrigin() . '?a=picsin', 'k' => smReadKey((int)$me['id'])] : null;
+    $js = str_replace('__SM_SEND__', json_encode($send, JSON_UNESCAPED_SLASHES), $js);
+    $js = str_replace('__SM_TEXTS__', json_encode($texts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $js);
+    return 'javascript:' . rawurlencode($js);
+}
+
+/** Persönlicher Schlüssel, mit dem das Lesezeichen „Lesen & Drucken“ eine Seite hochladen darf („Konto.Signatur“) */
+function smReadKey(int $uid): string
+{
+    return $uid . '.' . substr(hash_hmac('sha256', 'readin|' . $uid, smImgSecret()), 0, 32);
+}
+
+/** Konto zu einem Schlüssel aus smReadKey() oder 0 */
+function smReadKeyUser(string $k): int
+{
+    if (!preg_match('/^(\d{1,9})\.([a-f0-9]{32})$/', $k, $m)) return 0;
+    return hash_equals(smReadKey((int)$m[1]), $k) ? (int)$m[1] : 0;
+}
+
+/**
+ * Lesezeichen „Lesen & Drucken“. Mit Konto schickt es die Seite mit, die der Browser schon geladen hat (so klappt es auch bei
+ * Seiten, die Server aussperren, z. B. Chefkoch). Skripte, Stile und Grafiken bleiben dabei weg, die strukturierten Daten
+ * (Rezepte) bleiben. Klappt das Hochladen nicht, holt der Server die Seite selbst. Ohne Konto: nur die Adresse.
+ */
+function smReadBookmarklet(?array $me = null): string
+{
+    $o = json_encode(smOrigin(), JSON_UNESCAPED_SLASHES);
+    $go = 'function go(){location.href=' . $o . '+"?a=read&u="+encodeURIComponent(location.href)}';
+    if (!$me) return 'javascript:' . rawurlencode('(function(){' . $go . 'go()})()');
+    $js = '(function(){' . $go . 'try{var d=document.documentElement.cloneNode(true);'
+        . 'd.querySelectorAll(\'script:not([type="application/ld+json"]),style,svg,noscript,iframe,template,link\').forEach(function(e){e.remove()});'
+        . 'var h="<!DOCTYPE html>"+d.outerHTML;if(h.length>3e6)h=h.slice(0,3e6);'
+        . 'var f=document.createElement("form");f.method="post";f.action=' . $o . '+"?a=readin";f.acceptCharset="UTF-8";f.style.display="none";'
+        . '[["u",location.href],["k",' . json_encode(smReadKey((int)$me['id'])) . '],["html",h]].forEach(function(p){var i=document.createElement("textarea");i.name=p[0];i.value=p[1];f.appendChild(i)});'
+        . 'document.body.appendChild(f);f.submit();setTimeout(go,4000)}catch(e){go()}})()';
+    return 'javascript:' . rawurlencode($js);
+}

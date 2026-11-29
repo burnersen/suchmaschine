@@ -116,7 +116,8 @@ $assets = [];
 foreach (array_unique($tm[1]) as $t) {
     $pages[] = '?a=tools&tool=' . $t;
     [, $th] = req($base . '?a=tools&tool=' . $t);
-    if (preg_match_all('/\?a=asset&amp;f=([a-z0-9\/.]+)&amp;v=/', $th, $am)) foreach ($am[1] as $f) $assets[$f] = true;
+    // Alle Dateien, die die Seite lädt: gemeinsame Bausteine (cf/…, kit/…) und die eigenen des Werkzeugs (m/<id>/…)
+    if (preg_match_all('/\?a=asset&amp;f=([A-Za-z0-9\/._%-]+)&amp;v=/', $th, $am)) foreach ($am[1] as $f) $assets[rawurldecode($f)] = true;
 }
 foreach (array_keys($assets) as $f) $pages[] = '?a=asset&f=' . $f;
 $pages[] = '?a=asset&f=vendor/zxing.js';
@@ -212,12 +213,14 @@ check('Standard für alle: Administrator sieht ihn sofort', preg_match('/a=look&
 [, $html] = req($base . '?a=settings');
 [$st, , $loc] = req($base . '?a=settings', ['csrf' => csrf($html), 'do' => 'prefs', 'country' => 'DE', 'search_lang' => 'de', 'safesearch' => 'moderate', 'city' => 'Berlin']);
 check('Einstellungen speichern', $st === 303, 'HTTP ' . $st);
-[$st, , $loc] = req($base . '?a=tools', ['csrf' => csrf($html), 'do' => 'short_add', 'url' => 'https://example.org/ein/langer/pfad']);
+[$st, , $loc] = req($base . '?a=tools&tool=kurzlinks', ['csrf' => csrf($html), 'do' => 'short_add', 'url' => 'https://example.org/ein/langer/pfad']);
 check('Kurzlink anlegen', $st === 303 && strpos($loc, 'tool=kurzlinks') !== false, 'HTTP ' . $st . ' ' . $loc);
 
 // Schnittstelle der Werkzeug-Apps (ohne Netz): Kurzlinks, Schnipsel, .htpasswd, unbekannte Aktion
 $api = function (string $action, array $data) use ($base, $html): array {
-    [$st, $body] = req($base . '?a=tools&api=' . $action, ['csrf' => csrf($html), 'data' => json_encode($data)]);
+    // Jede Aktion gehört zu einem Werkzeug (app/modules/<id>/api.php): short_… zu kurzlinks, note_… zu schnipsel
+    $tool = strncmp($action, 'short_', 6) === 0 ? 'kurzlinks' : (strncmp($action, 'note_', 5) === 0 ? 'schnipsel' : $action);
+    [$st, $body] = req($base . '?a=tools&tool=' . $tool . '&api=' . $action, ['csrf' => csrf($html), 'data' => json_encode($data)]);
     $j = json_decode($body, true);
     return [$st, is_array($j) ? $j : []];
 };
@@ -246,13 +249,94 @@ check('Schnipsel: einmal abholen, danach weg', ($g1['ok'] ?? false) && !($g2['ok
 check('API: .htpasswd mit bcrypt', strpos((string)($j['line'] ?? ''), 'anna:$2y$') === 0, json_encode($j));
 [$st, $j] = $api('gibtsnicht', []);
 check('API: unbekannte Aktion', $st === 404 && ($j['ok'] ?? true) === false);
-[$st] = req($base . '?a=tools&api=short_list', ['data' => '{}']);
+[$st] = req($base . '?a=tools&tool=kurzlinks&api=short_list', ['data' => '{}']);
 check('API: ohne CSRF-Token abgelehnt', $st === 303, 'HTTP ' . $st);
 [$st, $html] = req($base . '?a=tools&tool=kurzlinks');
 check('Kurzlink in der Liste', strpos($html, 'example.org/ein/langer/pfad') !== false);
 // Ohne gültiges Formular-Kennzeichen wird nichts gespeichert
 [$st, , $loc] = req($base . '?a=settings', ['csrf' => 'falsch', 'do' => 'prefs']);
 check('Schutz gegen fremde Formulare', $st === 303 && strpos($loc, 'a=settings') !== false);
+
+/* ---------- Module: ein Werkzeug einhängen, benutzen, ausschalten, löschen (app/modules/) ---------- */
+$modDir = $work . '/app/modules';
+/** Abruf als Gast (ohne Cookies) */
+$guest = function (string $url, ?array $post = null): array {
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => ['Accept-Language: de', 'Sec-Fetch-Site: same-origin']]);
+    if ($post !== null) curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($post)]);
+    $body = (string)curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    return [$status, $body];
+};
+$toolApi = function (string $tool, string $action, array $data) use ($base): array {
+    [, $page] = req($base . '?a=tools');
+    [$st, $body] = req($base . '?a=tools&tool=' . $tool . '&api=' . $action, ['csrf' => csrf($page), 'data' => json_encode($data)]);
+    return [$st, (array)json_decode($body, true)];
+};
+check('Beispiel-Modul ist ausgeschaltet (Unterstrich)', is_dir($modDir . '/_beispiel') && strpos(req($base . '?a=tools')[1], 'data-tool="beispiel"') === false);
+// Ordner einhängen: taucht überall auf
+rename($modDir . '/_beispiel', $modDir . '/beispiel');
+check('Neues Modul: steht in der Übersicht', strpos(req($base . '?a=tools')[1], 'data-tool="beispiel"') !== false);
+[$st, $pg] = req($base . '?a=tools&tool=beispiel&text=abc');
+check('Neues Modul: eigene Seite mit App, Skript und Stil', $st === 200 && strpos($pg, 'data-cf-app="beispiel"') !== false && strpos($pg, 'beispiel.js') !== false && strpos($pg, 'beispiel.css') !== false, 'HTTP ' . $st);
+check('Neues Modul: Formular ohne JavaScript rechnet', strpos($pg, '<output>cba</output>') !== false);
+check('Neues Modul: Skript wird ausgeliefert', req($base . '?a=asset&f=m/beispiel/beispiel.js')[0] === 200);
+check('Neues Modul: PHP-Dateien werden nicht ausgeliefert', req($base . '?a=asset&f=m/beispiel/api.php')[0] === 404 && req($base . '?a=asset&f=m/beispiel/manifest.php')[0] === 404);
+[$st, $j] = $toolApi('beispiel', 'count', ['text' => 'hallo welt']);
+check('Neues Modul: Schnittstelle antwortet', ($j['ok'] ?? false) && ($j['words'] ?? 0) === 2, 'HTTP ' . $st . ' ' . json_encode($j));
+check('Neues Modul: Kürzel im Suchfeld', strpos(req($base . '?a=bangs&q=umdrehen')[1], 'Beispiel') !== false);
+[$st, , $loc] = req($base . '?q=' . rawurlencode('!umdrehen hallo'));
+check('Neues Modul: Bang führt zum Werkzeug', $st === 303 && strpos($loc, 'tool=beispiel') !== false, 'HTTP ' . $st . ' ' . $loc);
+check('Neues Modul: Sofort-Antwort in der Suche', strpos(req($base . '?q=umdrehen+hallo')[1], '<output>ollah</output>') !== false);
+check('Neues Modul: steht in der Hilfe und in der Verwaltung', strpos(req($base . '?a=help')[1], 'umdrehen hallo welt') !== false && strpos(req($base . '?a=admin&tab=tools')[1], 'access[beispiel]') !== false);
+$limited = false;
+for ($i = 0; $i < 25; $i++) if ($toolApi('beispiel', 'count', ['text' => 'x'])[0] === 429) $limited = true;
+check('Schnittstelle: Tempo-Bremse aus dem Manifest greift', $limited);
+// Ordner ausschalten: verschwindet überall, ohne Fehler
+rename($modDir . '/beispiel', $modDir . '/_beispiel');
+check('Ausgeschaltetes Modul: weg aus der Übersicht', strpos(req($base . '?a=tools')[1], 'data-tool="beispiel"') === false);
+[$st, $pg] = req($base . '?a=tools&tool=beispiel');
+check('Ausgeschaltetes Modul: Adresse zeigt die Übersicht', $st === 200 && strpos($pg, 'data-tool-page') === false && strpos($pg, 'data-tools-find') !== false, 'HTTP ' . $st);
+check('Ausgeschaltetes Modul: Dateien und Schnittstelle sind weg', req($base . '?a=asset&f=m/beispiel/beispiel.js')[0] === 404 && $toolApi('beispiel', 'count', ['text' => 'x'])[0] === 404);
+check('Ausgeschaltetes Modul: Kürzel, Hilfe und Verwaltung kennen es nicht mehr', strpos(req($base . '?a=bangs&q=umdrehen')[1], 'Beispiel') === false
+    && strpos(req($base . '?a=help')[1], 'umdrehen hallo welt') === false && strpos(req($base . '?a=admin&tab=tools')[1], 'access[beispiel]') === false);
+// Ordner eines echten Werkzeugs löschen
+foreach ((array)glob($modDir . '/morse/*') as $f) unlink($f);
+rmdir($modDir . '/morse');
+[$st, $ov] = req($base . '?a=tools');
+check('Gelöschtes Modul: Übersicht läuft ohne es weiter', $st === 200 && strpos($ov, 'data-tool="morse"') === false && strpos($ov, 'data-tool="roemisch"') !== false);
+check('Gelöschtes Modul: Nachbarn in der Gruppe laufen weiter', req($base . '?a=tools&tool=roemisch')[0] === 200 && req($base . '?a=tools&tool=morse')[0] === 200);
+
+/* ---------- Verwaltung → Werkzeuge: öffentlich, nur mit Konto, aus ---------- */
+[$st, $pg] = $guest($base . '?a=tools&tool=dns');
+check('Zugang (Vorgabe): Gast sieht bei DNS die Anmeldung statt der App', $st === 200 && strpos($pg, 'data-cf-app') === false && strpos($pg, 'a=login') !== false, 'HTTP ' . $st);
+[, $j] = [0, (array)json_decode($guest($base . '?a=tools&tool=dns&api=dns', ['data' => '{"name":"example.org"}'])[1], true)];
+check('Zugang (Vorgabe): Schnittstelle von DNS lehnt Gäste ab', ($j['ok'] ?? true) === false && !isset($j['records']), json_encode($j));
+check('Zugang (Vorgabe): Gast darf den Rechner', strpos($guest($base . '?a=tools&tool=rechner')[1], 'data-cf-app="rechner"') !== false);
+[, $adm] = req($base . '?a=admin&tab=tools');
+check('Verwaltung → Werkzeuge: Übersicht mit Empfehlung', strpos($adm, 'access[dns]') !== false && strpos($adm, 'access[rechner]') !== false && strpos($adm, 'Empfehlung: nur mit Konto') !== false);
+check('Verwaltung → Werkzeuge: Kurzlinks lassen sich nicht öffentlich schalten', !preg_match('/name="access\[kurzlinks\]" value="public"/', $adm));
+[$st] = req($base . '?a=admin&tab=tools', ['csrf' => csrf($adm), 'do' => 'tools', 'access' => ['dns' => 'public', 'rechner' => 'off', 'kurzlinks' => 'public']]);
+check('Verwaltung → Werkzeuge: speichern', $st === 303, 'HTTP ' . $st);
+[, $pg] = $guest($base . '?a=tools&tool=dns');
+check('Zugang geöffnet: Gast bekommt die DNS-App', strpos($pg, 'data-cf-app="dns"') !== false);
+$j = (array)json_decode($guest($base . '?a=tools&tool=dns&api=dns', ['data' => '{"name":"example.org"}'])[1], true);
+check('Zugang geöffnet: Schnittstelle von DNS antwortet Gästen', ($j['ok'] ?? false) === true && isset($j['records']), json_encode($j));
+$j = (array)json_decode($guest($base . '?a=tools&tool=whois&api=whois', ['data' => '{"q":"example.org"}'])[1], true);
+check('Zugang: die anderen Netz-Werkzeuge bleiben für Gäste zu', ($j['ok'] ?? true) === false);
+$j = (array)json_decode($guest($base . '?a=tools&tool=dns&api=resolve', ['data' => '{"url":"https://example.org/"}'])[1], true);
+check('Zugang: gemeinsame Aktionen des Kerns nur mit Konto', ($j['ok'] ?? true) === false && !isset($j['hops']));
+$ov = $guest($base . '?a=tools')[1];
+check('Werkzeug aus: fehlt in der Übersicht, auch angemeldet', strpos($ov, 'data-tool="rechner"') === false && strpos(req($base . '?a=tools')[1], 'data-tool="rechner"') === false);
+check('Werkzeug aus: Adresse zeigt die Übersicht, Schnittstelle unbekannt', strpos(req($base . '?a=tools&tool=rechner')[1], 'data-tool-page') === false);
+check('Werkzeug aus: Sofort-Antwort im Suchfeld ist weg, die der anderen bleiben', strpos($guest($base . '?q=2%2B3*4')[1], 'ia--calc') === false && strpos($guest($base . '?q=10+km+in+meilen')[1], 'ia--unit') !== false
+    && strpos(req($base . '?a=tools&tool=prozent')[1], 'data-cf-app="prozent"') !== false);
+check('Kurzlinks bleiben für Gäste zu', strpos($guest($base . '?a=tools&tool=kurzlinks')[1], 'data-cf-app') === false);
+[, $adm] = req($base . '?a=admin&tab=tools');
+check('Verwaltung → Werkzeuge: Änderungen sind markiert', substr_count($adm, 'is-changed') === 2, (string)substr_count($adm, 'is-changed'));
+req($base . '?a=admin&tab=tools', ['csrf' => csrf($adm), 'do' => 'tools_reset']);
+check('Zurück auf Empfehlung: Rechner wieder da, DNS wieder nur mit Konto', strpos($guest($base . '?a=tools')[1], 'data-tool="rechner"') !== false && strpos($guest($base . '?a=tools&tool=dns')[1], 'data-cf-app') === false);
 
 // Abmelden: danach ist alles außer der Anmeldung gesperrt
 [$st] = req($base . '?a=logout', ['csrf' => csrf($admin)]);

@@ -280,7 +280,7 @@ Direkt im Suchfeld, beantwortet bevor ein Suchdienst gefragt wird. Unter jeder A
 
 ### Werkzeuge im Suchfeld
 
-Unter **Werkzeuge** (Kachel-Symbol oben rechts, Konto-Menü oder Startseite) stehen 47 Helfer an einem Ort, nach Gruppen sortiert, mit Suche, Favoriten und „Zuletzt benutzt“. Jedes Werkzeug hat eine eigene Seite. Nichts davon fragt einen Suchdienst, kostet also kein Guthaben. Was alles dabei ist, steht oben unter [Neu in 2.0](#neu-in-20-das-große-werkzeug-upgrade).
+Unter **Werkzeuge** (Kachel-Symbol oben rechts, Konto-Menü oder Startseite) stehen 48 Helfer an einem Ort, nach Gruppen sortiert, mit Suche, Favoriten und „Zuletzt benutzt“. Jedes Werkzeug hat eine eigene Seite. Nichts davon fragt einen Suchdienst, kostet also kein Guthaben. Was alles dabei ist, steht oben unter [Neu in 2.0](#neu-in-20-das-große-werkzeug-upgrade).
 
 - **QR-Codes und Scanner:** QR-Studio, Scanner (auch direkt aus dem Suchfeld), QR drucken, Nummern-Detektiv
 - **Sicherheit und Teilen:** Passwort-Generator, Kurzlinks, verschlüsselte Text-Schnipsel
@@ -408,23 +408,29 @@ Alles lässt sich an derselben Stelle wieder einspielen.
 ## Aufbau
 
 ```
-index.php      Einstieg: Version, Pfade, lädt app/lib/ und startet den Ablauf
-app/lib/       Funktionen, eine Datei pro Thema: Ablauf (router.php), Seiten (page_*.php), Datenbank, Konten,
-               Brave und Ersatz-Suchmaschine (providers.php, brave.php), Hilfen von Brave (extras.php), Filter, Domain-Listen, Bangs und Linsen, Sofort-Antworten (instant.php),
-               QR-Codes, Bild-Proxy, Lesemodus, Aussehen, Logo, Sicherung, Update,
-               Werkzeuge (page_tools.php, tools_api.php), sicherer Abruf nach draußen (net.php), Kurzlinks und Schnipsel
-app/lang/      englische Texte (en.php)
-app/views/     HTML-Vorlagen
-app/assets/    CSS, JavaScript, PDF-Baukasten (pdf.js), Symbole, Schriften, Töne (werden über index.php ausgeliefert)
-  cf/          Bausteine der Werkzeug-Apps aus CodeForge: QR-Encoder, Zeichnen, Scanner, Druck, Nummern-Detektiv
-  tools/       eigene Werkzeug-Apps (Passwörter, Kurzlinks, Netz, Entwickler, Rechnen, Zeit) und englische Texte (en.js)
-  vendor/      Scan-Engine zxing-wasm (MIT), wird nur beim Scannen geladen
-data/          entsteht beim ersten Aufruf: Datenbank, Einstellungen, Logo (geheim!)
-tests/         automatische Tests
-tools/         Release bauen, Texte der Apps prüfen (nur für Entwickler)
+index.php       Einstieg: Version, Pfade, lädt app/lib/ und startet den Ablauf
+app/lib/        der Kern, eine Datei pro Thema: Ablauf, Suche, Konten, Sicherheit, Aussehen, Verwaltung, Update
+app/modules/    die Werkzeuge, ein Ordner pro Werkzeug (Angaben, App, Formular, Schnittstelle, Sofort-Antwort, Texte)
+app/views/      HTML-Vorlagen des Kerns
+app/lang/       englische Texte des Kerns (en.php)
+app/assets/     CSS, JavaScript, Schriften, Töne, Symbole (werden über index.php ausgeliefert)
+  cf/, kit/     gemeinsame Bausteine der Werkzeug-Apps
+  vendor/       Scan-Engine zxing-wasm (MIT), wird nur beim Scannen geladen
+data/           entsteht beim ersten Aufruf: Datenbank, Einstellungen, Logo (geheim!)
+tests/          automatische Tests
+tools/          Release bauen, Texte der Apps prüfen (nur für Entwickler)
 ```
 
-Die Dateien in `app/` tun nichts, wenn man sie direkt aufruft, alles läuft über `index.php`. Eine ausführliche Übersicht, welche Datei wofür zuständig ist, steht in [BUILD.md](BUILD.md#wo-was-im-quellcode-steht).
+Die Dateien in `app/` tun nichts, wenn man sie direkt aufruft, alles läuft über `index.php`.
+
+**Werkzeuge sind Module.** Ein neuer Ordner unter `app/modules/` ist sofort ein neues Werkzeug: in der Übersicht, als Kürzel im Suchfeld, in der Hilfe und in der Verwaltung. Ordner löschen (oder mit `_` am Anfang umbenennen) nimmt es wieder weg, ohne dass sonst etwas angefasst werden muss. Als Vorlage liegt `app/modules/_beispiel/` bei.
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): der Aufbau auf einer Seite, welche Datei wofür zuständig ist.
+- [app/modules/README.md](app/modules/README.md): ein Werkzeug bauen oder ändern.
+
+### Wer darf welches Werkzeug benutzen?
+
+Unter *Verwaltung → Werkzeuge* legt der Administrator für jedes Werkzeug fest: **öffentlich** (jeder Besucher), **nur mit Konto** oder **aus**. Vorausgewählt ist eine Empfehlung mit kurzer Begründung: Was ganz im Browser läuft, ist öffentlich. Was über deinen Server fremde Seiten abruft (DNS, WHOIS, SSL, Header, Link-Checker …), nur mit Konto. Kurzlinks, Text-Schnipsel und „Bilder groß“ speichern im Konto und brauchen darum immer eine Anmeldung. „Aus“ nimmt ein Werkzeug samt Kürzel und Sofort-Antwort für alle weg und übersteht auch Updates.
 
 ## Selbst bauen
 
