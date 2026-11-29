@@ -26,6 +26,12 @@ Scan-Engine: zxing-wasm 3.1.7 (vendor/zxing.js, vendor/zxing.wasm)
   Apache License 2.0 (zxing-cpp): https://www.apache.org/licenses/LICENSE-2.0
   BSD 3-Clause License (zint): https://opensource.org/licenses/BSD-3-Clause
 
+Video-Werkzeug: Mediabunny 1.66.5 (app/modules/video/mediabunny.js, app/modules/video/mbworker.js)
+  https://github.com/Vanilagy/mediabunny
+  Mozilla Public License 2.0, Copyright (c) 2026-present Vanilagy and contributors
+  Unveränderte Dateien aus dem npm-Paket (dist/bundles/mediabunny.min.cjs und mediabunny.worker.js),
+  der Quelltext steht unter der Adresse oben. Lizenztext: https://mozilla.org/MPL/2.0/
+
 Schrift: Inter (https://github.com/rsms/inter), SIL Open Font License 1.1
 
 Symbole: im Stil von Lucide (https://lucide.dev), ISC License

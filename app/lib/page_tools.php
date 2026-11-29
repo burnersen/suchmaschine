@@ -46,6 +46,7 @@ function smPageTools(?array $me, bool $post): void
         [$scripts, $styles] = smToolAssets($info);
         if ($info['wasm']) $GLOBALS['sm_csp_wasm'] = true;   // Scan-Engine (WebAssembly)
         if ($info['camera']) $GLOBALS['sm_camera'] = true;   // Kamera nur, wo ein Werkzeug sie braucht
+        if ($info['media']) $GLOBALS['sm_csp_media'] = true;   // Videos vom Gerät (blob:) und von fremden https-Adressen abspielen und lesen
         [$cs, $cc] = smCardAssets($card);
         $scripts = array_values(array_unique(array_merge($scripts, $cs)));
         $styles = array_values(array_unique(array_merge($styles, $cc)));

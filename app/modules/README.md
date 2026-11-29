@@ -54,6 +54,7 @@ return [
     'styles'  => ['wuerfel.css'],
     'wasm'    => false,                          // WebAssembly in der CSP erlauben (Scan-Engine)
     'camera'  => false,                          // Kamera auf dieser Seite erlauben
+    'media'   => false,                          // Videos und Ton vom Gerät (blob:) und von fremden https-Adressen abspielen und im Browser lesen
     'api'     => ['roll' => ['rate' => [30, 60], 'login' => false]],   // Aktionen aus api.php. rate = [Aufrufe, Sekunden]
     'instant' => 20,                             // hat instant.php. Zahl = Reihenfolge, kleine zuerst (Rechner: 90)
     'card'    => ['scripts' => ['card.js'], 'styles' => []],           // was card.php zusätzlich braucht
@@ -72,7 +73,7 @@ Das Werkzeug **beschreibt**, der Kern **prüft**. Niemals selbst nachbauen:
 | Zugang | Kern | `access`, `account` und die Wahl des Administrators (Verwaltung → Werkzeuge: öffentlich, nur mit Konto, aus). Gilt für Seite, Schnittstelle, Kürzel und Sofort-Antwort. |
 | Anmeldung, Formular-Kennzeichen (CSRF) | Kern | Jeder POST wird geprüft, bevor Code des Werkzeugs läuft. |
 | Tempo | Kern | `rate` im Manifest, sonst 120 Aufrufe in 5 Minuten (Gäste 30), pro Konto oder Adresse. Antwort bei zu vielen: HTTP 429. |
-| CSP, Kamera, WebAssembly | Kern | Angaben `wasm` und `camera`. Eingebettete Skripte und Stile sind verboten, darum eigene Dateien. |
+| CSP, Kamera, WebAssembly, Medien | Kern | Angaben `wasm`, `camera` und `media`. Eingebettete Skripte und Stile sind verboten, darum eigene Dateien. |
 | Dateien ausliefern | Kern | `?a=asset&f=m/<id>/<datei>`, nur `.js` und `.css` eingeschalteter Werkzeuge. |
 | Abrufe ins Netz | Kern | Nur über `smNetChain()`, `smNetOnce()`, `smNetCheckMany()`, `smNetSocket()` (Adressen von Besuchern, prüfen auf öffentliche Ziele) und `smFetchJson()` (fest eingebaute https-Adressen, mit Zwischenspeicher). `curl_…`, `fsockopen` und Ähnliches im Werkzeug lässt der Test durchfallen. |
 | Daten | Kern | Tabellen legt `smMigrate()` in `app/lib/db.php` an, Einstellungen über `smSetting()`. Zwischenspeicher: `smCacheGet()`, `smCacheSet()`. |
