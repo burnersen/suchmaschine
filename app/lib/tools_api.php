@@ -53,9 +53,6 @@ function smLegacyApi(?array $me, string $action): void
                 if ($pass === '' || strlen($pass) > 72) $fail(t('Bitte ein Passwort mit 1 bis 72 Zeichen eingeben.'));
                 $line = $s('algo') === 'sha' ? $user . ':{SHA}' . base64_encode(sha1($pass, true)) : $user . ':' . password_hash($pass, PASSWORD_BCRYPT, ['cost' => 10]);
                 $send(['ok' => true, 'line' => $line]);
-            case 'fxhist':
-                $send(['ok' => true] + smFxHistory(strtoupper($s('cur', 3)), (int)$s('days', 4)));
-
             /* ---------- Kurzlinks ---------- */
             case 'short_list':
                 $send(['ok' => true, 'links' => smShortList($me['id']), 'on' => smSetting('shortener') === '1']);
@@ -114,27 +111,3 @@ function smLegacyApi(?array $me, string $action): void
 
 /* ---------- Kursverlauf der EZB ---------- */
 
-/** $range: 1 = 30 Tage, 2 = 90 Tage, 3 = 1 Jahr, 4 = 5 Jahre. Liefert ['cur', 'points' => [[Datum, Kurs], …]] */
-function smFxHistory(string $cur, int $range): array
-{
-    if (!preg_match('/^[A-Z]{3}$/', $cur) || $cur === 'EUR') throw new RuntimeException(t('Bitte eine Währung außer Euro wählen.'));
-    $days = [1 => 31, 2 => 92, 3 => 366, 4 => 1830][$range] ?? 366;
-    $ck = 'fxh|' . $cur . '|' . $days . '|' . date('Y-m-d');
-    if ($hit = smCacheGet($ck)) return $hit;
-    $from = date('Y-m-d', strtotime('-' . $days . ' days'));
-    $r = smNetOnce('https://data-api.ecb.europa.eu/service/data/EXR/D.' . $cur . '.EUR.SP00.A?startPeriod=' . $from . '&format=csvdata', ['limit' => 2000000, 'timeout' => 12, 'accept' => 'text/csv']);
-    if ($r['status'] !== 200) throw new RuntimeException(t('Die EZB hat gerade keinen Kursverlauf geliefert.'));
-    $lines = preg_split('/\r?\n/', trim($r['body']));
-    $head = str_getcsv((string)array_shift($lines), ',', '"', '\\');
-    $it = array_search('TIME_PERIOD', $head, true);
-    $iv = array_search('OBS_VALUE', $head, true);
-    if ($it === false || $iv === false) throw new RuntimeException(t('Die EZB hat gerade keinen Kursverlauf geliefert.'));
-    $pts = [];
-    foreach ($lines as $l) {
-        $c = str_getcsv($l, ',', '"', '\\');
-        if (isset($c[$it], $c[$iv]) && is_numeric($c[$iv])) $pts[] = [$c[$it], (float)$c[$iv]];
-    }
-    $out = ['cur' => $cur, 'points' => $pts];
-    smCacheSet($ck, $out, 6 * 3600);
-    return $out;
-}

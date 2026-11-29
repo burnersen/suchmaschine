@@ -10,37 +10,7 @@ $nf = function (float $v): string { return smFmtNumber($v); };
 ?>
     <section class="ia ia--<?= h($c['type']) ?>" aria-live="polite">
 <?php if (isset($c['module']) && !empty(smModules()[$c['module']]['has']['card'])): smModuleLib($c['module']); require smModulePath($c['module'], 'card.php'); else: switch ($c['type']):
-case 'calc': ?>
-        <p class="ia__label"><?= h(t('Rechner')) ?></p>
-        <p class="ia__expr"><?= h($c['expr']) ?> =</p>
-        <p class="ia__big"><output><?= h($c['result']) ?></output>
-<?php if ($c['value'] !== ''): ?> <button type="button" class="btn btn--small" data-copy-text="<?= h($c['result']) ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button><?php endif; ?></p>
-        <p class="ia__hint muted small"><?= h(t('Grundrechenarten, Klammern, Potenzen (^), Wurzel (sqrt), Prozent: „200 + 19%“, „15% von 80“. Komma und Punkt gehen beide.')) ?></p>
-<?php break; case 'currency': ?>
-        <p class="ia__label"><?= h(t('Währungsrechner')) ?></p>
-<?php if (!empty($c['error'])): ?>
-        <p><?= h($c['error']) ?></p>
-<?php else: ?>
-        <p class="ia__expr"><?= h($nf($c['amount'])) ?> <?= h($c['from']) ?> =</p>
-        <p class="ia__big"><output><?= h(smFmtNumber($c['result'], 2)) ?></output> <?= h($c['to']) ?></p>
-        <p class="muted small">1 <?= h($c['from']) ?> = <?= h(smFmtNumber($c['rate'], 6)) ?> <?= h($c['to']) ?> · 1 <?= h($c['to']) ?> = <?= h(smFmtNumber(1 / $c['rate'], 6)) ?> <?= h($c['from']) ?>
-            · <?= h(t('Referenzkurs der EZB vom %s, abgerufen %s. Wird einmal am Tag nach der Veröffentlichung der EZB (gegen 16 Uhr) neu geholt.', $c['date'] !== '' ? smDate((int)strtotime($c['date'])) : '?', !empty($c['fetched']) ? date(smLang() === 'de' ? 'd.m.Y, H:i' : 'Y-m-d H:i', $c['fetched']) . (smLang() === 'de' ? ' Uhr' : '') : '?')) ?></p>
-<?php if (empty($inTools)): /* unter Werkzeuge steht das Formular schon über der Karte */ ?>
-        <form class="ia__form" method="get" action="<?= h(smBase()) ?>">
-            <input type="text" inputmode="decimal" name="fx_a" value="<?= h($nf($c['amount'])) ?>" aria-label="<?= h(t('Betrag')) ?>">
-            <select name="fx_f" aria-label="<?= h(t('Von')) ?>"><?php foreach ($c['list'] as $cc): ?><option<?= $cc === $c['from'] ? ' selected' : '' ?>><?= h($cc) ?></option><?php endforeach; ?></select>
-            <span>→</span>
-            <select name="fx_t" aria-label="<?= h(t('Nach')) ?>"><?php foreach ($c['list'] as $cc): ?><option<?= $cc === $c['to'] ? ' selected' : '' ?>><?= h($cc) ?></option><?php endforeach; ?></select>
-            <button type="submit" class="btn btn--small"><?= h(t('Umrechnen')) ?></button>
-        </form>
-<?php endif; ?>
-<?php endif; ?>
-<?php break; case 'unit': ?>
-        <p class="ia__label"><?= h(t('Einheiten umrechnen')) ?></p>
-        <p class="ia__expr"><?= h($nf($c['value'])) ?> <?= h($c['from']) ?> =</p>
-        <p class="ia__big"><output><?= h(smFmtNumber($c['result'], abs($c['result']) >= 100 ? 3 : 6)) ?></output> <?= h($c['to']) ?></p>
-        <p class="ia__hint muted small"><?= h(t('Länge, Gewicht, Temperatur, Datenmengen, Volumen, Fläche, Geschwindigkeit und Zeit, z. B. „5 kg in lb“, „20 °C in F“, „1 GiB in MB“.')) ?></p>
-<?php break; case 'week': ?>
+case 'week': ?>
         <p class="ia__label"><?= h($c['current'] ? t('Aktuelle Kalenderwoche') : t('Kalenderwoche')) ?></p>
         <p class="ia__big"><?= h(t('KW %d', $c['week'])) ?> <small class="muted"><?= (int)$c['year'] ?></small></p>
         <p><?= h(smLongDate($c['from'])) ?> – <?= h(smLongDate($c['to'])) ?></p>

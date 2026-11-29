@@ -85,56 +85,7 @@ $count = count(smTools());
 <?php if (!$needLogin): ?>
         <div class="tool__fallback"<?= $isApp ? ' data-cf-fallback' : '' ?>>
 <?php if ($info['has']['view']): smModuleLib($id); require smModulePath($id, 'view.php'); else: switch ($id):
-case 'rechner': ?>
-        <?= $form('rechner', ' data-calc') ?>
-            <label class="field"><span><?= h(t('Rechnung')) ?></span><input type="text" name="x" value="<?= h($g('x')) ?>" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="(12,5 + 7) * 3" data-calc-in></label>
-            <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Ausrechnen')) ?></button></div>
-        </form>
-<?php $result('rechner'); ?>
-        <p class="chips"><?= $ex('200 + 19%') ?> <?= $ex($de ? '15% von 80' : '15% of 80') ?> <?= $ex('sqrt 2') ?> <?= $ex('2^10') ?></p>
-<?php break; case 'einheiten':
-    $units = [];
-    $gn = ['len' => t('Länge'), 'mass' => t('Gewicht'), 'temp' => t('Temperatur'), 'vol' => t('Volumen'), 'area' => t('Fläche'), 'speed' => t('Geschwindigkeit'), 'time' => t('Zeit'), 'data' => t('Datenmengen')];
-    $seen = [];
-    foreach (smUnits() as $k => [$grp, , $show]) { if (isset($seen[$grp . $show])) continue; $seen[$grp . $show] = 1; $units[$grp][$k] = $show; }
-    $ufrom = $g('from', 'km'); $uto = $g('to', 'mi'); ?>
-        <?= $form('einheiten') ?>
-            <div class="form__row form__row--tool">
-                <label class="field"><span><?= h(t('Wert')) ?></span><input type="text" name="n" value="<?= h($g('n', '1')) ?>" inputmode="decimal" required></label>
-<?php foreach (['from' => [t('von'), $ufrom], 'to' => [t('in'), $uto]] as $fn => [$lab, $cur]): ?>
-                <label class="field"><span><?= h($lab) ?></span><select name="<?= $fn ?>">
-<?php foreach ($gn as $grp => $gl): if (empty($units[$grp])) continue; ?>
-                    <optgroup label="<?= h($gl) ?>"><?php foreach ($units[$grp] as $k => $show): ?><option value="<?= h($k) ?>"<?= $k === $cur ? ' selected' : '' ?>><?= h($show) ?></option><?php endforeach; ?></optgroup>
-<?php endforeach; ?>
-                </select></label>
-<?php endforeach; ?>
-            </div>
-            <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Umrechnen')) ?></button></div>
-        </form>
-<?php $result('einheiten'); ?>
-<?php break; case 'waehrung':
-    $fx = smFxRates();
-    $codes = array_keys($fx['rates']);
-    $codes[] = 'EUR';
-    sort($codes); ?>
-        <?= $form('waehrung') ?>
-            <div class="form__row form__row--tool">
-                <label class="field"><span><?= h(t('Betrag')) ?></span><input type="text" name="n" value="<?= h($g('n', '100')) ?>" inputmode="decimal" required></label>
-<?php if (count($codes) > 1): ?>
-                <label class="field"><span><?= h(t('von')) ?></span><?= $sel('from', array_combine($codes, $codes), strtoupper($g('from', 'EUR'))) ?></label>
-                <label class="field"><span><?= h(t('in')) ?></span><?= $sel('to', array_combine($codes, $codes), strtoupper($g('to', 'USD'))) ?></label>
-<?php else: ?>
-                <label class="field"><span><?= h(t('von')) ?></span><input type="text" name="from" value="<?= h($g('from', 'EUR')) ?>" maxlength="3"></label>
-                <label class="field"><span><?= h(t('in')) ?></span><input type="text" name="to" value="<?= h($g('to', 'USD')) ?>" maxlength="3"></label>
-<?php endif; ?>
-            </div>
-            <div class="form__actions">
-                <button type="submit" class="btn btn--primary"><?= h(t('Umrechnen')) ?></button>
-                <button type="submit" class="btn" name="fx_refresh" value="1" title="<?= h(t('Holt sofort den neuesten Stand der EZB')) ?>"><?= h(t('Kurse jetzt abrufen')) ?></button>
-            </div>
-        </form>
-<?php $result('waehrung'); ?>
-<?php break; case 'timer': ?>
+case 'timer': ?>
         <?= $form('timer') ?>
             <div class="form__row form__row--tool">
                 <label class="field"><span><?= h(t('Minuten')) ?></span><input type="number" name="min" value="<?= h($g('min', '5')) ?>" min="0" max="5999" step="any"></label>

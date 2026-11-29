@@ -253,6 +253,46 @@ function smAccent(): string
     return isset(smAccents()[$a]) ? $a : 'blue';
 }
 
+/** Zahl mit Komma oder Punkt („1.234,5“, „1,234.5“, „3,5“, „3.5“). null = keine Zahl. */
+function smParseNumber(string $s): ?float
+{
+    $s = trim($s);
+    if (!preg_match('/^-?[\d.,]+$/', $s) || !preg_match('/\d/', $s)) return null;
+    $neg = $s[0] === '-';
+    $s = ltrim($s, '-');
+    $dot = strrpos($s, '.');
+    $com = strrpos($s, ',');
+    if ($dot !== false && $com !== false) {
+        $dec = $dot > $com ? '.' : ',';
+        $s = str_replace($dec === '.' ? ',' : '.', '', $s);
+        $s = str_replace(',', '.', $s);
+    } elseif ($com !== false) {
+        // Nur Kommas: Tausendertrennung im Englischen („1,000,000“), sonst Dezimalkomma
+        if (smLang() === 'en' && preg_match('/^\d{1,3}(,\d{3})+$/', $s)) $s = str_replace(',', '', $s);
+        elseif (substr_count($s, ',') > 1) $s = str_replace(',', '', $s);
+        else $s = str_replace(',', '.', $s);
+    } elseif ($dot !== false) {
+        // Nur Punkte: „1.000.000“ und im Deutschen „1.000“ sind Tausender, sonst Dezimalpunkt
+        if (preg_match('/^[1-9]\d{0,2}(\.\d{3}){2,}$/', $s) || (smLang() === 'de' && preg_match('/^[1-9]\d{0,2}\.\d{3}$/', $s))) $s = str_replace('.', '', $s);
+        elseif (substr_count($s, '.') > 1) return null;
+    }
+    if (!is_numeric($s)) return null;
+    return $neg ? -(float)$s : (float)$s;
+}
+
+/** Zahl hübsch für die Anzeige, bis zu 12 gültige Stellen */
+function smFmtNumber(float $v, int $maxDec = 10): string
+{
+    if (!is_finite($v)) return '∞';
+    if ($v != 0 && (abs($v) >= 1e15 || abs($v) < 1e-7)) {
+        return str_replace(['.', 'E+', 'E'], [smLang() === 'de' ? ',' : '.', ' × 10^', ' × 10^'], sprintf('%.8E', $v));
+    }
+    $dec = max(0, min($maxDec, 12 - (int)floor(log10(max(abs($v), 1e-12))) - 1));
+    $s = number_format(round($v, $dec), $dec, smLang() === 'de' ? ',' : '.', smLang() === 'de' ? '.' : ',');
+    if ($dec > 0) $s = rtrim(rtrim($s, '0'), smLang() === 'de' ? ',' : '.');
+    return $s === '-0' ? '0' : $s;
+}
+
 /** Zahl hübsch: 1234567 → 1,2 Mio. */
 function smNum(int $n): string
 {
