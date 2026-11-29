@@ -291,7 +291,8 @@ check('Neues Modul: Bang führt zum Werkzeug', $st === 303 && strpos($loc, 'tool
 check('Neues Modul: Sofort-Antwort in der Suche', strpos(req($base . '?q=umdrehen+hallo')[1], '<output>ollah</output>') !== false);
 check('Neues Modul: steht in der Hilfe und in der Verwaltung', strpos(req($base . '?a=help')[1], 'umdrehen hallo welt') !== false && strpos(req($base . '?a=admin&tab=tools')[1], 'access[beispiel]') !== false);
 $limited = false;
-for ($i = 0; $i < 25; $i++) if ($toolApi('beispiel', 'count', ['text' => 'x'])[0] === 429) $limited = true;
+// 45 Aufrufe: Die Bremse zählt je voller Minute. Springt die Uhr mittendrin um, liegen trotzdem mehr als 20 in einer der beiden Minuten.
+for ($i = 0; $i < 45 && !$limited; $i++) if ($toolApi('beispiel', 'count', ['text' => 'x'])[0] === 429) $limited = true;
 check('Schnittstelle: Tempo-Bremse aus dem Manifest greift', $limited);
 // Ordner ausschalten: verschwindet überall, ohne Fehler
 rename($modDir . '/beispiel', $modDir . '/_beispiel');
