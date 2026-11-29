@@ -183,25 +183,3 @@ function smLegacyToolQuery(string $tool): string
     return '';
 }
 
-/** Feiertage eines Jahres als Kalenderdatei (.ics) */
-function smServeHolidayIcs(int $y, string $st): void
-{
-    $y = max(1995, min(2100, $y));
-    $c = smInstant('feiertage ' . $y . (isset(smStates()[$st]) ? ' ' . mb_strtolower(smStates()[$st]) : ''), null);
-    $esc = function (string $s): string { return addcslashes($s, ",;\\"); };
-    $out = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Suchmaschine//Feiertage//DE\r\nCALSCALE:GREGORIAN\r\nX-WR-CALNAME:" . $esc(t('Feiertage %d', $y) . (isset(smStates()[$st]) ? ' ' . smStates()[$st] : '')) . "\r\n";
-    foreach ((array)($c['list'] ?? []) as $hd) {
-        $d = date('Ymd', $hd['ts']);
-        $out .= "BEGIN:VEVENT\r\nUID:" . $d . '-' . substr(sha1($hd['name']), 0, 10) . "@suchmaschine\r\nDTSTAMP:" . gmdate('Ymd\THis\Z') . "\r\nDTSTART;VALUE=DATE:" . $d
-              . "\r\nDTEND;VALUE=DATE:" . date('Ymd', $hd['ts'] + 86400 + 3600) . "\r\nSUMMARY:" . $esc($hd['name']) . "\r\n"
-              . ($hd['where'] !== '' && $st === '' ? 'DESCRIPTION:' . $esc(t('nur in: %s', $hd['where'])) . "\r\n" : '')
-              . "TRANSP:TRANSPARENT\r\nEND:VEVENT\r\n";
-    }
-    $out .= "END:VCALENDAR\r\n";
-    smHeaders();
-    header('Content-Type: text/calendar; charset=utf-8');
-    header('Content-Disposition: attachment; filename="feiertage-' . $y . ($st !== '' && isset(smStates()[$st]) ? '-' . strtolower($st) : '') . '.ics"');
-    header('Cache-Control: no-store');
-    echo $out;
-    exit;
-}

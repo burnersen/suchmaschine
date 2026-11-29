@@ -1,13 +1,17 @@
 <?php defined('SM_VERSION') || exit;
 /** Werkzeug „Countdown“. Was die Angaben bedeuten, steht in app/modules/README.md. */
 return [
-    'name'   => 'Countdown',
-    'desc'   => 'Bis zu deinem Termin, mit Titel, Vollbild und Link',
-    'icon'   => '⏳',
-    'group'  => 'Zeit und Datum',
-    'order'  => 20,
-    'kw'     => 'countdown weihnachten silvester tage bis',
-    'access' => 'public',
-    'advice' => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
-    'legacy' => ['app' => ['tools/time']],
+    'name'    => 'Countdown',
+    'desc'    => 'Bis zu deinem Termin, mit Titel, Vollbild und Link',
+    'icon'    => '⏳',
+    'group'   => 'Zeit und Datum',
+    'order'   => 20,
+    'kw'      => 'countdown weihnachten silvester tage bis',
+    'access'  => 'public',
+    'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
+    'app'     => true,
+    'uses'    => ['kit/time'],
+    'scripts' => ['countdown.js'],
+    'instant' => 24,
+    'card'    => ['scripts' => ['card.js']],
 ];
