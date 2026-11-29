@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const CF = window.CF;
-const { el, fill, btn, T, field, input, select } = CF;
+const { el, fill, btn, T, field, select } = CF;
 const { area, outBox, copyBtn, two } = CF.Dev;
 
 function jsonToCsv(v) {

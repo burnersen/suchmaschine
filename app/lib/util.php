@@ -328,6 +328,28 @@ function smShortDay(int $ts): string
     return $d[(int)date('w', $ts)];
 }
 
+/** Zeitstempel aus einem Datum (ISO oder YYYY-MM-DD), 0 = unbekannt */
+function smParseTime($s): int
+{
+    if (!is_string($s) || trim($s) === '') return 0;
+    $t = strtotime($s);
+    return $t !== false && $t > 0 && $t < time() + 86400 * 2 ? $t : 0;
+}
+
+/** Datum kurz: 25.11.2026 / 2026-11-25 */
+function smDate(int $ts): string
+{
+    return date(smLang() === 'de' ? 'd.m.Y' : 'Y-m-d', $ts);
+}
+
+/** Kommazahl hübsch */
+function smNumF(float $n, int $dec = 0): string
+{
+    if (is_infinite($n)) return '∞';
+    if ($dec === 0 && abs($n - round($n)) > 0.001 && $n < 100) $dec = 1;
+    return number_format($n, $dec, smLang() === 'de' ? ',' : '.', smLang() === 'de' ? '.' : ',');
+}
+
 /* ---------- Weiterleitung nach außen (Bangs, Auf gut Glück) ---------- */
 
 /**

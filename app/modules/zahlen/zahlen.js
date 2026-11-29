@@ -3,7 +3,7 @@
 'use strict';
 const CF = window.CF;
 const { el, fill, ibtn, T, field, input } = CF;
-const { kv, two } = CF.Dev;
+const { two } = CF.Dev;
 
 CF.views.zahlen = {
     mount(root) {

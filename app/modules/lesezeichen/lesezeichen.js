@@ -2,8 +2,7 @@
 (function () {
 'use strict';
 const CF = window.CF;
-const { el, fill, btn, T, input } = CF;
-const { dt } = CF.Net;
+const { el, fill, btn, T } = CF;
 
 CF.views.lesezeichen = {
     mount(root) {

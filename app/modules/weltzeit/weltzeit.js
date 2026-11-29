@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const CF = window.CF;
-const { el, fill, btn, ibtn, T, input, select } = CF;
+const { el, fill, btn, ibtn, T, select } = CF;
 const { pad2 } = CF.Time;
 
 const CITIES = [

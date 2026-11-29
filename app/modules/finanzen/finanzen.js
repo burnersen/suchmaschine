@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const CF = window.CF;
-const { el, fill, T, field, input } = CF;
+const { el, fill, T, field } = CF;
 const { num, fmt, money, numIn, two } = CF.Calc;
 
 CF.views.finanzen = {

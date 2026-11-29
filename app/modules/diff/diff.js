@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const CF = window.CF;
-const { el, fill, T, field, input } = CF;
+const { el, fill, T, field } = CF;
 const { area, two } = CF.Dev;
 
 function lcsDiff(a, b) {

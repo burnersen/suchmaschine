@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const CF = window.CF;
-const { el, fill, btn, T, field, input } = CF;
+const { el, fill, btn, T, field } = CF;
 const { area, copyBtn, utf8, deutf8, toHex, b64enc, b64dec, two } = CF.Dev;
 
 const CODECS = {

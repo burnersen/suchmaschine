@@ -3,7 +3,7 @@
 'use strict';
 const CF = window.CF;
 const { el, fill, ibtn, T, input } = CF;
-const { copyBtn, kv, two } = CF.Dev;
+const { copyBtn, two } = CF.Dev;
 
 CF.views.zeitstempel = {
     mount(root) {

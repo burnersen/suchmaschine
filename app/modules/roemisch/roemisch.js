@@ -3,7 +3,7 @@
 'use strict';
 const CF = window.CF;
 const { el, fill, T, input } = CF;
-const { num, fmt } = CF.Calc;
+const { fmt } = CF.Calc;
 
 const ROM = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
 function toRoman(n) { let s = ''; ROM.forEach(([v, r]) => { while (n >= v) { s += r; n -= v; } }); return s; }

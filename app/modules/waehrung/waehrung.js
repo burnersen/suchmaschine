@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const CF = window.CF;
-const { el, fill, ibtn, T, field, input, select } = CF;
+const { el, fill, ibtn, T, field, select } = CF;
 const { num, fmt, money, numIn, two } = CF.Calc;
 
 function chartSvg(points) {

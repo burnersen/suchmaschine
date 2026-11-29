@@ -3,7 +3,6 @@
 'use strict';
 const CF = window.CF;
 const { el, fill, ibtn, T, input } = CF;
-const { kv } = CF.Dev;
 
 function ip4(s) { const p = s.split('.'); if (p.length !== 4 || p.some(x => !/^\d{1,3}$/.test(x) || +x > 255)) return null; return p.reduce((a, x) => a * 256 + +x, 0); }
 const ip4s = n => [24, 16, 8, 0].map(s => Math.floor(n / Math.pow(2, s)) % 256).join('.');

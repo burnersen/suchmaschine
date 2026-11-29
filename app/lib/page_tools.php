@@ -50,6 +50,7 @@ function smPageTools(?array $me, bool $post): void
         $scripts = array_values(array_unique(array_merge($scripts, $cs)));
         $styles = array_values(array_unique(array_merge($styles, $cc)));
     }
+    array_unshift($scripts, 'tools.js');   // Übersicht, Favoriten, „Zuletzt benutzt“
     $isApp = $info && $info['app'];
     $boot = null;
     if ($isApp && $allowed) {
