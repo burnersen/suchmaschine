@@ -29,11 +29,11 @@ require __DIR__ . '/_vars.php';
     <p class="serp__altered"><?= t('Meintest du: <a href="%s" data-load><strong>%s</strong></a>', h(smUrl(['q' => $didyoumean, 'exact' => null] + $base)), h($didyoumean)) ?></p>
 <?php endif; ?>
 <?php if (!empty($answer)): ?>
-    <section class="answer" data-answer="<?= h($answer['url']) ?>"<?= $answer['auto'] ? ' data-answer-auto' : '' ?> data-error="<?= h(t('Brave konnte gerade keine Antwort liefern.')) ?>">
-        <h2 class="answer__title"><?= h(t('KI-Antwort')) ?> <span class="answer__src">Brave</span></h2>
+    <section class="answer" data-answer="<?= h($answer['url']) ?>"<?= $answer['auto'] ? ' data-answer-auto' : '' ?> <?php $ansSrc = smProvName(smExProvider('answer'), 'badge'); ?> data-error="<?= h(t('%s konnte gerade keine Antwort liefern.', $ansSrc)) ?>">
+        <h2 class="answer__title"><?= h(t('KI-Antwort')) ?> <span class="answer__src"><?= h($ansSrc) ?></span></h2>
         <div class="answer__text" data-answer-text aria-live="polite"></div>
         <p class="answer__go"><button type="button" class="btn btn--small" data-answer-go><?= h(t('Antwort holen')) ?></button>
-            <span class="spinner" hidden></span> <small class="muted"><?= h(t('Dauert ein paar Sekunden, kostet etwas Brave-Guthaben.')) ?></small></p>
+            <span class="spinner" hidden></span> <small class="muted"><?= h(t('Dauert ein paar Sekunden, kostet etwas Guthaben bei %s.', $ansSrc)) ?></small></p>
         <p class="answer__note muted small" hidden><?= h(t('KI-Antworten können falsch sein. Wichtiges bitte in den Quellen prüfen.')) ?></p>
     </section>
 <?php endif; ?>

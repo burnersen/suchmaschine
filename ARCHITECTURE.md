@@ -62,7 +62,7 @@ Eine Seite sammelt ihre Daten und ruft `smRender('vorlage', [...])`. Das setzt d
 | `dates.php` | Datum lesen, Feiertage, Arbeitstage (für mehrere Werkzeuge) |
 | `shortlinks.php`, `qr.php` | Kurzlinks und Schnipsel speichern und ausliefern, QR-Codes als SVG |
 | `page_search.php` | Suche: Reiter, Filter, Sofort-Antwort oder Suchdienst |
-| `brave.php`, `providers.php`, `plans.php`, `extras.php`, `fallback.php` | Brave Search: Antworten eindampfen, Limit und Zähler, Pläne, Vorschläge/Rechtschreibung/KI-Antwort, Ausweich-Suchmaschine |
+| `search.php`, `providers.php`, `plans.php`, `extras.php`, `fallback.php` | Suchdienste: Grundlagen, freischalten und wählen, Limit und Zähler, Pläne, Vorschläge/Rechtschreibung/KI-Antwort, Ausweich-Suchmaschine. Die Dienste selbst (z. B. Brave) liegen in `app/providers/`, eine Datei pro Dienst (Anleitung: `app/providers/README.md`) |
 | `filters.php`, `domains.php`, `bangs.php` | Treffer filtern, eigene Domain-Listen, Bangs und Linsen |
 | `reader.php`, `page_read.php`, `pics.php`, `imgproxy.php` | Lesemodus, Rezepte, „Bilder groß“ und Sammlungen, Bild-Proxy |
 | `prefs.php`, `look.php`, `branding.php`, `page_settings.php` | persönliche Einstellungen, Aussehen, Logo |

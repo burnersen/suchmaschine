@@ -22,6 +22,8 @@ function smPrefs(?array $me): array
         'x_suggest'   => ($p['x_suggest'] ?? 'on') === 'off' ? 'off' : 'on',
         'x_spell'     => ($p['x_spell'] ?? 'on') === 'off' ? 'off' : 'on',
         'x_answer'    => in_array($p['x_answer'] ?? '', ['off', 'button', 'auto'], true) ? $p['x_answer'] : 'button',
+        // Suchdienst des Kontos: eigene Wahl (wenn freigeschaltet und erlaubt) oder der Standard, '' = keiner
+        'provider'    => smProvFor($me),
         // Eigene Ausweich-Suchmaschine (Adresse mit {q}, '' = Standard der Installation)
         'fallback'    => isset($p['fallback']) && is_string($p['fallback']) && smFallbackValid($p['fallback']) ? $p['fallback'] : '',
     ];
@@ -100,6 +102,7 @@ function smCleanPrefs(array $p): array
     if (smNewsFreshOk($p['news_fresh'] ?? '')) $out['news_fresh'] = $p['news_fresh'];
     if (isset($p['news_expand'])) $out['news_expand'] = !empty($p['news_expand']);
     if (isset($p['fallback']) && is_string($p['fallback']) && smFallbackValid($p['fallback'])) $out['fallback'] = $p['fallback'];
+    if (isset($p['provider']) && is_string($p['provider']) && isset(smProviders()[$p['provider']])) $out['provider'] = $p['provider'];
     foreach (['x_suggest', 'x_spell'] as $k) if (in_array($p[$k] ?? '', ['on', 'off'], true)) $out[$k] = $p[$k];
     if (in_array($p['x_answer'] ?? '', ['off', 'button', 'auto'], true)) $out['x_answer'] = $p['x_answer'];
     foreach (['newtab', 'history'] as $k) if (isset($p[$k])) $out[$k] = !empty($p[$k]);

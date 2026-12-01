@@ -6,8 +6,8 @@
 $fbIsPreset = isset(smFallbackPresets()[$fbCur]);
 ?>
             <p class="muted small"><?= h($fbDefault
-                ? t('Hat Brave gerade keine Suchen mehr übrig, ist gestört oder nicht eingerichtet, geht deine Suche sofort und ohne Zwischenstopp zu dieser Suchmaschine. Bilder, News und Videos landen dort im passenden Bereich.')
-                : t('Gäste und Konten ohne eigene Wahl suchen hier, wenn Brave nicht kann. Gäste suchen nie bei Brave, sondern immer hier (oder bei der Suchmaschine, die sie sich auf der Startseite aussuchen). Jedes Konto kann unter Einstellungen → Suche eine eigene wählen.')) ?></p>
+                ? t('Hat der Suchdienst gerade keine Suchen mehr übrig, ist gestört oder nicht eingerichtet, geht deine Suche sofort und ohne Zwischenstopp zu dieser Suchmaschine. Bilder, News und Videos landen dort im passenden Bereich.')
+                : t('Gäste und Konten ohne eigene Wahl suchen hier, wenn kein Suchdienst freigeschaltet ist oder er gerade nicht kann. Gäste suchen nie bei einem Suchdienst, sondern immer hier (oder bei der Suchmaschine, die sie sich auf der Startseite aussuchen). Jedes Konto kann unter Einstellungen → Suche eine eigene wählen.')) ?></p>
             <div class="form__row">
                 <label class="field"><span><?= h(t('Suchmaschine')) ?></span>
                     <select name="fallback_preset">

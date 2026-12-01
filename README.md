@@ -244,13 +244,14 @@ Die Rechte an den Inhalten bleiben bei den jeweiligen Seiten. Wer ein PDF weiter
 
 ### Suchdienst, Störungen, Ersatz
 
-- Gesucht wird bei **Brave Search**. Liefert Brave einen Fehler oder ist nicht erreichbar, pausiert es kurz, damit keine Suche darauf wartet, und die Suchen gehen solange sofort zur Ersatz-Suchmaschine. In der Verwaltung siehst du letzten Erfolg, letzten Fehler im Klartext und die durchschnittliche Antwortzeit.
+- **Suchdienste als Module:** Jeder Suchdienst (API) ist eine eigene Datei in `app/providers/` (Anleitung: `app/providers/README.md`). Mitgeliefert ist **Brave Search**. Unter *Verwaltung → Suchdienste* schaltest du frei, welche Dienste genutzt werden, und wählst den Standard. Angezeigt und gezählt wird nur, was freigeschaltet ist, jeder Dienst für sich. Sind mehrere freigeschaltet, kann jedes Konto unter *Einstellungen → Suche* selbst wählen. Die Reiter (Bilder, News, Videos), Vorschläge und KI-Antwort richten sich danach, was der Dienst kann. Ist keiner freigeschaltet, geht jede Suche zur Ersatz-Suchmaschine, die der Administrator festlegt.
+- Gesucht wird beim gewählten Dienst, ab Werk **Brave Search**. Liefert der Dienst einen Fehler oder ist nicht erreichbar, pausiert es kurz, damit keine Suche darauf wartet, und die Suchen gehen solange sofort zur Ersatz-Suchmaschine. In der Verwaltung siehst du letzten Erfolg, letzten Fehler im Klartext und die durchschnittliche Antwortzeit.
 
 ### Verbrauch und Kontingente
 
-- Unter **Verwaltung → Verbrauch** alle vier Brave-Pläne wie im Dashboard (Requests, Credits, Burn rate, Runway, Reset), mit Feld für die Requests laut Dashboard, dazu der Verlauf nach Monaten und der Verbrauch pro Konto.
+- Unter **Verwaltung → Verbrauch** die Pläne der freigeschalteten Dienste (bei Brave alle vier) wie im Dashboard (Requests, Credits, Burn rate, Runway, Reset), mit Feld für die Requests laut Dashboard, dazu der Verlauf nach Monaten und der Verbrauch pro Konto.
 - **Warnhinweis:** Ab 80 % der Bremse (einstellbar) sieht der Administrator oben einen Hinweis, ebenso wenn eine Bremse greift.
-- **Kontingente pro Konto:** Unter *Verwaltung → Konten → Kontingent* legst du fest, ob ein Konto Brave nutzen darf und wie viele Suchen es pro Zeitraum bekommt. Ist es aufgebraucht, gehen die Suchen des Kontos zu seiner Ersatz-Suchmaschine. „Gerecht aufteilen“ verteilt das Limit gleichmäßig auf alle Konten.
+- **Kontingente pro Konto:** Unter *Verwaltung → Konten → Kontingent* legst du fest, welche Suchdienste ein Konto nutzen darf und wie viele Suchen es pro Zeitraum bekommt. Ist es aufgebraucht, gehen die Suchen des Kontos zu seiner Ersatz-Suchmaschine. „Gerecht aufteilen“ verteilt das Limit gleichmäßig auf alle Konten.
 
 ### Sofort-Antworten (kosten kein Guthaben)
 

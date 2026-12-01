@@ -4,6 +4,7 @@
  *
  * Diese Datei ist nur der Einstieg. Der eigentliche Code liegt in app/:
  *   app/lib/      der Kern: Funktionen, eine Datei pro Thema (Liste unten), die Seiten in page_*.php
+ *   app/providers/ die Suchdienste (APIs), eine Datei pro Dienst (Anleitung in app/providers/README.md)
  *   app/modules/  die Werkzeuge, ein Ordner pro Werkzeug (gefunden von app/lib/modules.php, Anleitung in app/modules/README.md)
  *   app/views/    HTML-Vorlagen, Teile mit _ am Anfang werden in andere eingebunden
  *   app/lang/     Übersetzungen des Kerns (en.php)
@@ -23,7 +24,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 date_default_timezone_set('Europe/Berlin');
 
-define('SM_VERSION', '4.6.0');
+define('SM_VERSION', '4.7.0');
 define('SM_ROOT', __DIR__);
 define('SM_APP', SM_ROOT . '/app');
 defined('SM_DATA_DIR') || define('SM_DATA_DIR', SM_ROOT . '/data');   // die Tests nehmen einen eigenen Ordner
@@ -40,13 +41,15 @@ if (PHP_VERSION_ID < 80000) {
 // Reihenfolge egal, die Dateien enthalten nur Funktionen und Konstanten
 foreach ([
     'lang', 'util', 'db', 'auth',                          // Grundlagen: Sprache, Helfer, Datenbank, Konten
-    'brave', 'providers', 'fallback', 'extras', 'plans', 'filters', 'domains', 'bangs',   // Suchen: Brave Search, Suchdienst (Limit, Zähler, Zustand), Ausweich-Suchmaschine, Vorschläge/Rechtschreibung/KI-Antwort, Filter, Domain-Listen, Bangs und Linsen
+    'search', 'providers', 'fallback', 'extras', 'plans', 'filters', 'domains', 'bangs',   // Suchen: Grundlagen, Suchdienste (Limit, Zähler, Zustand), Ausweich-Suchmaschine, Vorschläge/Rechtschreibung/KI-Antwort, Filter, Domain-Listen, Bangs und Linsen
     'dates', 'qr', 'imgproxy', 'reader', 'pics',                // Datum und Feiertage, QR-Codes, Bild-Proxy, Lesemodus, freie Bildquellen und Sammlungen
     'modules', 'net', 'shortlinks', 'tools_api',           // Werkzeuge: Module (app/modules/), sicherer Abruf, Kurzlinks und Schnipsel, gemeinsame Schnittstelle
     'prefs', 'look', 'branding', 'backup', 'update',       // Einstellungen, Aussehen, Logo, Sicherung, Update
     'serve', 'router',                                     // Dateien ausliefern, Ablauf
     'page_search', 'page_tools', 'page_read', 'page_settings', 'page_admin',   // die einzelnen Seiten
 ] as $smLib) require SM_APP . '/lib/' . $smLib . '.php';
+// Die Suchdienste (APIs), eine Datei pro Dienst: app/providers/<id>.php (Anleitung in app/providers/README.md)
+foreach ((array)glob(SM_APP . '/providers/*.php') as $smLib) require $smLib;
 unset($smLib);
 
 // Für die automatischen Tests (tests/run.php): nur laden, nichts ausgeben

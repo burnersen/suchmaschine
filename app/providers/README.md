@@ -1,0 +1,68 @@
+# Suchdienste (APIs) als Module
+
+Jede Datei `app/providers/<id>.php` ist ein Suchdienst. Die Suchmaschine findet sie von selbst (`smProviders()` in `app/lib/providers.php`).
+Was für alle Dienste gleich ist (Freischalten, Standard, Wahl des Kontos, Limit, Zähler, Kontingente, Zwischenspeicher, Pause bei Störungen,
+Ausweich-Suchmaschine, Verwaltung → Suchdienste und → Verbrauch), erledigt der Kern. Ein Dienst sagt nur, **was er kann** und **wie man ihn fragt**.
+
+Vorlage: `brave.php`.
+
+## So kommt ein neuer Dienst dazu
+
+1. Datei `app/providers/<id>.php` anlegen. `<id>`: Kleinbuchstaben, Ziffern, `_` (z. B. `dataforseo`). Erste Zeile nach `<?php`: `defined('SM_VERSION') || exit;`
+2. Darin eine Funktion `smProvider_<id>(): array` mit der Beschreibung (unten), dazu die Funktionen für Anfrage und Antwort.
+3. Englische Texte für alle `t('…')` in `app/lang/en.php` eintragen (die Tests prüfen das).
+4. In der **Verwaltung → Suchdienste** taucht der Dienst auf: freischalten, Key eintragen, fertig.
+
+## Die Beschreibung
+
+```php
+function smProvider_beispiel(): array
+{
+    return [
+        'name'  => 'Beispiel Search',      // voller Name (Fußzeile, Fehlermeldungen)
+        'badge' => 'Beispiel',             // kurzer Name (Tabellen, Hinweise)
+        'kinds' => ['web', 'news'],        // welche Reiter er kann: web, images, news, videos. Nur diese sieht das Konto.
+        'limit' => 1000,                   // Standard-Bremse in Requests pro Abrechnungszeitraum (0 = ohne)
+        'cost'  => 1,                      // Credits pro Suche (so wird gezählt)
+        'site'  => 'https://example.com/dashboard',   // Dashboard des Dienstes (Link in der Verwaltung)
+        'key_hint' => 'abc…',              // Platzhalter im Key-Feld
+        'cache_minutes' => 60,             // nur, wenn der Dienst kurzes Speichern verlangt. Sonst: Zwischenspeicher in Stunden (bis 168)
+        'request'   => 'smBeispielRequest',   // Pflicht: baut die Anfrage
+        'normalize' => 'smBeispielNormalize', // Pflicht: macht aus der Antwort das einheitliche Format
+        'headers'   => 'smBeispielHeaders',   // freiwillig: Kopfzeilen auswerten (Restguthaben, Reset-Datum → smProvApiSave())
+        'plans' => [                       // freiwillig: Karten unter Suchdienste/Verbrauch. Der Plan mit der Id des Dienstes ist die Suche selbst.
+            'beispiel' => ['plan' => 'Search', 'name' => t('Suche'), 'price' => 0.002, 'limit' => 1000, 'credit' => 0.0, 'desc' => t('…')],
+        ],
+        // freiwillig: Zusatzdienste mit eigenem Key (Ids suggest, spell, answer kennt die Oberfläche), dazu ex_request und ex_parse
+        'extras' => [],
+    ];
+}
+```
+
+- `credit` = Guthaben pro Monat in Dollar (Brave: 5). Mit `0` zeigt die Karte nur die Kosten, kein Restguthaben.
+- Ohne `plans` gibt es automatisch eine einfache Karte für die Suche.
+- Der Key, das Limit, der Stichtag usw. liegen in den Einstellungen als `p_<id>_key`, `p_<id>_limit` … (macht der Kern).
+
+## Anfrage: `request(array $p, string $key): array`
+
+`$p` (aus `smSearchParams()`): `kind` (web, images, news, videos), `q`, `page` (1–10), `count`, `country` (z. B. DE oder ALL), `lang` (z. B. de),
+`lr` (ausdrücklich gewählte Sprache oder ''), `ui` (Sprache der Oberfläche), `safe` (off, moderate, strict), `fresh` ('' , ph, pd, pw, pm, py),
+`from`/`to` (eigener Zeitraum Y-m-d oder ''), `exact` und `verb` (wortgenau).
+
+Zurück kommt `['url' => …, 'method' => 'GET' oder 'POST', 'headers' => ['Kopf: Wert', …], 'body' => '…']`.
+Für die Tests lässt sich die Adresse umlenken: `smProvBase('<id>', 'https://api.example.com/')` liest `SM_API_BASE_<ID>`.
+
+## Antwort: `normalize(array $p, array $data): array`
+
+Die JSON-Antwort (nur bei HTTP 200) als einheitliches Ergebnis, so wie `smNormWeb()`, `smNormImages()`, `smNormNews()` und `smNormVideos()` in `brave.php`:
+
+```php
+['results' => [
+    ['title' => '…', 'url' => 'https://…', 'host' => 'example.org', 'desc' => '…', 'age' => '…', 'date' => 0, 'thumb' => '', …],
+ ], 'more' => true, 'altered' => '', …]
+```
+
+Am einfachsten: die Felder genau so füllen wie die Brave-Funktionen. Adressen immer durch `smLink()`, Hostnamen durch `smHost()`.
+Vorschaubilder nimmt `smImg()` bisher nur von Braves Bild-Proxy an, andere Quellen brauchen eine eigene Prüfung (oder den Bild-Proxy in `imgproxy.php`).
+
+Fehler (HTTP ≠ 200, kaputtes JSON) behandelt der Kern: Credits werden gutgeschrieben, der Dienst pausiert kurz, die Suche geht zur Ausweich-Suchmaschine.

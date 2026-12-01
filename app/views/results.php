@@ -3,7 +3,7 @@ require __DIR__ . '/_vars.php';
 ?>
 <nav class="tabs" aria-label="<?= h(t('Art der Suche')) ?>">
     <div class="tabs__inner">
-<?php foreach (smTabs() as $k => $label): ?>
+<?php foreach (smTabsFor($me) as $k => $label): ?>
         <a class="tabs__tab<?= $k === $tab ? ' is-active' : '' ?>" href="<?= h(smUrl(['q' => $q, 't' => $k !== 'web' ? $k : null, 'l' => $lens ?: null])) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?> data-load><?= h($label) ?></a>
 <?php endforeach; ?>
 <?php if (in_array($tab, ['web', 'news', 'videos'], true)): ?>
@@ -24,7 +24,7 @@ require __DIR__ . '/_vars.php';
         <details class="tools">
             <summary class="tabs__tab<?= $isrcNow ? ' is-set' : '' ?>"><?= h($isrcNow ? smImgSources()[$isrcNow][0] : t('Quelle')) ?> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
             <div class="tools__panel">
-                <a href="<?= h(smUrl(['isrc' => null, 'p' => null] + $base)) ?>"<?= $isrcNow === '' ? ' class="is-active"' : '' ?> data-load>Brave Search</a>
+                <a href="<?= h(smUrl(['isrc' => null, 'p' => null] + $base)) ?>"<?= $isrcNow === '' ? ' class="is-active"' : '' ?> data-load><?= h(($pvName = smProvFor($me)) !== '' ? smProvName($pvName) : t('Suchdienst')) ?></a>
 <?php foreach (smImgSources() as $k => $sdef2): ?>
                 <a href="<?= h(smUrl(['isrc' => $k, 'p' => null, 'isort' => null] + $base)) ?>"<?= $k === $isrcNow ? ' class="is-active"' : '' ?> data-load title="<?= h($sdef2[1]) ?>"><?= h($sdef2[0]) ?></a>
 <?php endforeach; ?>

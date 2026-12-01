@@ -7,6 +7,14 @@ function smTabs(): array
     return ['web' => t('Alle'), 'images' => t('Bilder'), 'news' => t('News'), 'videos' => t('Videos')];
 }
 
+/** Die Reiter, die dieses Konto sieht: was sein Suchdienst kann (Gäste und ohne Dienst: alle, die übernimmt die Ausweich-Suchmaschine) */
+function smTabsFor(?array $me): array
+{
+    $kinds = smProvKinds($me ? smProvFor($me) : '');
+    $out = array_intersect_key(smTabs(), array_flip($kinds));
+    return $out ?: ['web' => smTabs()['web']];
+}
+
 /**
  * Wohin es nach der letzten Seite einer Zeitstufe weitergeht (bei „Neueste zuerst“ in Alle, News, Videos):
  * [Adresse-Parameter, Beschriftung] oder null.
@@ -68,9 +76,9 @@ function smSearchFilters(string $tab, ?array $prefs = null): array
         'io'    => $tab === 'images' && isset(smImageOrientations()[$g('io')]) ? $g('io') : '',
         'is'    => $isz,
         'isort' => $isort,
-        // Andere Bildquelle als Brave (Wikimedia Commons, Openverse)
+        // Andere Bildquelle als der Suchdienst (Wikimedia Commons, Openverse)
         'isrc'  => $tab === 'images' && isset(smImgSources()[$g('isrc')]) ? $g('isrc') : '',
-        // Eigener Zeitraum, Wortgenau, Sprache und Region gehen mit zu Brave, Videolänge wird danach gefiltert
+        // Eigener Zeitraum, Wortgenau, Sprache und Region gehen mit zum Suchdienst, Videolänge wird danach gefiltert
         'fd'    => $fd,
         'td'    => $td,
         'vb'    => in_array($tab, ['web', 'news'], true) && $g('vb') === '1' ? '1' : '',
@@ -111,7 +119,7 @@ function smPageSearch(?array $me): void
         if ($nq !== '') smRedirect(smUrl(['q' => mb_substr($nq, 0, 400)]));
     }
     $tab = (string)($_GET['t'] ?? 'web');
-    if (!isset(smTabs()[$tab])) $tab = 'web';
+    if (!isset(smTabsFor($me)[$tab])) $tab = 'web';
     $prefs = smPrefs($me);
     $part = ($_GET['part'] ?? '') === '1';
 
@@ -120,7 +128,7 @@ function smPageSearch(?array $me): void
         return;
     }
 
-    // Bangs: vor jeder Anfrage an Brave, kosten also nichts
+    // Bangs: vor jeder Anfrage an den Suchdienst, kosten also nichts
     if (!$part && ($bang = smBangTarget($q, $me))) {
         if ($bang['internal']) smRedirect($bang['to']);
         smExternalRedirect($bang['to'], $q, '', 0, smSetting('bang_ref') === '1');
@@ -161,7 +169,7 @@ function smPageSearch(?array $me): void
     }
 
     $apiQ = smApiQuery($q, $ft, $lens !== '' ? $lenses[$lens] : null);
-    // Gäste suchen nie bei Brave: gleich zur gewählten Suchmaschine (mit Linse und Dateityp in der Suche)
+    // Gäste suchen nie bei einem Suchdienst: gleich zur gewählten Suchmaschine (mit Linse und Dateityp in der Suche)
     if (!$me) {
         if ($part) { http_response_code(403); exit; }
         smExternalRedirect(smFallbackTabUrl($apiQ, $tab, null), $q);
@@ -174,7 +182,7 @@ function smPageSearch(?array $me): void
         $opt = ['page' => $page, 'freshness' => $fresh, 'exact' => $exact, 'endless' => $prefs['scroll'] === 'endless',
                 'from' => $flt['fd'], 'to' => $flt['td'], 'verb' => $flt['vb'] === '1', 'lr' => $flt['sl']]
             + ($flt['cr'] !== '' ? ['country' => $flt['cr']] : []) + $prefs;
-        // Freie Bildquelle statt Brave: kostet keine Suche, die Seiten blättert die Quelle selbst
+        // Freie Bildquelle statt Suchdienst: kostet keine Suche, die Seiten blättert die Quelle selbst
         $res = $flt['isrc'] !== '' ? smImgSourceSearch($flt['isrc'], $q, $page) : smSearch($tab, $apiQ, $opt, $uid);
         // Rechtschreibhilfe: Brave korrigiert Tippfehler meist selbst („Ergebnisse für …“). Gefragt wird nur, wenn nicht:
         // bei „Wortgenau“ oder „Stattdessen suchen nach“ und wenn kaum etwas gefunden wurde. Das schont das Kontingent.
@@ -182,7 +190,7 @@ function smPageSearch(?array $me): void
             $vars['didyoumean'] = smSpellcheck($q, $me);
         }
         // KI-Antwort von Brave: auf Knopfdruck oder automatisch (der Browser holt sie, die Treffer warten nicht)
-        if (!$part && $page === 1 && $tab === 'web' && smExActive('answer') && $prefs['x_answer'] !== 'off') {
+        if (!$part && $page === 1 && $tab === 'web' && smExFor('answer', $me) && $prefs['x_answer'] !== 'off') {
             $vars['answer'] = ['url' => smUrl(['a' => 'answer', 'q' => $q]), 'auto' => $prefs['x_answer'] === 'auto'];
         }
         if ($tab !== 'images') {
@@ -219,7 +227,7 @@ function smPageSearch(?array $me): void
         $res = smApplyDomainLists($res, smDomainLists($me));
         if ($flt['sort'] === 'date') $res = smSortByDate($res);
         if ($tab === 'web' && $flt['dl'] !== '0') $res = smDomainLimit($res, 3);
-        // Was Brave nicht selbst filtern kann: letzte Stunde, Videolänge
+        // Was der Suchdienst nicht selbst filtern kann: letzte Stunde, Videolänge
         if ($fresh === 'ph') $res = smKeepRecent($res, 3600);
         if ($tab === 'videos' && $flt['vd'] !== '') $res = smVideoDurFilter($res, $flt['vd']);
         if ($tab === 'images') {
@@ -239,7 +247,7 @@ function smPageSearch(?array $me): void
             }
         }
     } catch (SmSearchExhausted $e) {
-        // Brave kann gerade nicht (kein Key, Limit, Kontingent, Störung): sofort zur eigenen Suchmaschine, ohne Zwischenstopp
+        // Der Suchdienst kann gerade nicht (kein Key, Limit, Kontingent, Störung): sofort zur eigenen Suchmaschine, ohne Zwischenstopp
         if (!$part) smExternalRedirect(smFallbackTabUrl($apiQ, $tab, $me), $q);
         $error = $e->getMessage();
     } catch (SmSearchError $e) {
@@ -258,7 +266,7 @@ function smPageSearch(?array $me): void
     smRender('results', $vars + ['title' => $q . ' – ' . smSiteName()]);
 }
 
-/** „Auf gut Glück“: direkt zum ersten Treffer (Gäste und ohne Brave: zur eigenen Suchmaschine) */
+/** „Auf gut Glück“: direkt zum ersten Treffer (Gäste und ohne Suchdienst: zur eigenen Suchmaschine) */
 function smPageLucky(?array $me): void
 {
     $q = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 400));

@@ -1,15 +1,16 @@
 <?php defined('SM_VERSION') || exit;
 /**
  * Einstellungen → Bangs: suchen, anlegen, bearbeiten, löschen, Grundzustand wiederherstellen.
- * $for = 'all': Administrator bearbeitet die Bangs für alle (dazu: Liste aktualisieren, Erreichbarkeit).
+ * $for = 'all': Administrator bearbeitet die Bangs für alle in der Verwaltung (dazu: Liste aktualisieren, Erreichbarkeit).
  */
 $all = $for === 'all';
+$bbase = smBangPage($all);
 $bq = mb_substr((string)($_GET['bq'] ?? ''), 0, 60);
 $bf = (string)($_GET['bf'] ?? '');
 $bl = (string)($_GET['bl'] ?? '');
 if (!isset(smBangLangs()[$bl])) $bl = '';
 $burl = function (array $more = []) use ($all, $bq, $bf, $bl) {
-    return smUrl(['a' => 'settings', 'tab' => 'bangs', 'for' => $all ? 'all' : null, 'bq' => $bq !== '' ? $bq : null, 'bf' => $bf !== '' ? $bf : null, 'bl' => $bl !== '' ? $bl : null] + $more);
+    return smUrl(smBangPage($all) + ['bq' => $bq !== '' ? $bq : null, 'bf' => $bf !== '' ? $bf : null, 'bl' => $bl !== '' ? $bl : null] + $more);
 };
 $undo = smBangUndoGet($me, $all ? 'all' : 'mine');
 $L = smBangLayers($me, $all ? 'all' : 'mine');
@@ -25,7 +26,7 @@ $total = smBangSysCount();
         <h2><?= h(t('Bangs suchen')) ?></h2>
         <p class="muted small"><?= h(t('Ein Bang springt direkt zur Suche einer anderen Seite, ohne eine Suche bei deinen Suchdiensten zu verbrauchen: „!kürzel Suchbegriff“. Mitgeliefert sind %s Bangs aus der Liste von Kagi plus deutsche Extras.', number_format($total, 0, ',', '.'))) ?></p>
         <form method="get" action="<?= h(smBase()) ?>" class="bangfind" role="search" data-bangfind>
-            <input type="hidden" name="a" value="settings"><input type="hidden" name="tab" value="bangs"><?php if ($all): ?><input type="hidden" name="for" value="all"><?php endif; ?>
+<?php foreach ($bbase as $k => $v): ?><input type="hidden" name="<?= h($k) ?>" value="<?= h($v) ?>"><?php endforeach; ?>
             <input type="search" name="bq" value="<?= h($bq) ?>" placeholder="<?= h(t('Kürzel, Name oder Domain, z. B. wiki, !yt, amazon')) ?>" aria-label="<?= h(t('Bangs suchen')) ?>"
                    autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60">
             <select name="bf" aria-label="<?= h(t('Anzeigen')) ?>">
@@ -52,7 +53,7 @@ $total = smBangSysCount();
             <button type="submit" class="btn btn--small"><?= h(t('Alle anderssprachigen Bangs löschen')) ?></button>
             <small class="muted"><?= h(t('Behält nur Deutsch und Englisch. Die Sprache wird aus Domain und Adresse geschätzt. Lässt sich rückgängig machen und unter „Gelöschte“ einzeln zurückholen.')) ?></small>
         </form>
-        <div class="banglist" data-bang-results data-frag="<?= h(smUrl(['a' => 'settings', 'tab' => 'bangs', 'for' => $all ? 'all' : null, 'frag' => 1])) ?>">
+        <div class="banglist" data-bang-results data-frag="<?= h(smUrl($bbase + ['frag' => 1])) ?>">
 <?php require __DIR__ . '/_banglist.php'; ?>
         </div>
     </section>
@@ -98,7 +99,7 @@ $total = smBangSysCount();
         <p class="small error-text"><?= h(t('Letzter Versuch fehlgeschlagen: %s', (string)$upd['err'])) ?></p>
 <?php endif; ?>
         <p class="small"><?= h(t('Erreichbarkeit: %d von %d Domains geprüft, %d gerade nicht erreichbar.', $chk, $chkAll, $dead)) ?>
-<?php if ($dead): ?> <a href="<?= h(smUrl(['a' => 'settings', 'tab' => 'bangs', 'for' => 'all', 'bf' => 'dead'])) ?>"><?= h(t('Anzeigen')) ?></a><?php endif; ?></p>
+<?php if ($dead): ?> <a href="<?= h(smUrl($bbase + ['bf' => 'dead'])) ?>"><?= h(t('Anzeigen')) ?></a><?php endif; ?></p>
         <form method="post" action="<?= h($burl()) ?>" class="form" data-busy>
             <?= smCsrfField($me) ?><input type="hidden" name="do" value="bang_cfg">
             <label class="check"><input type="checkbox" name="bang_auto" value="1"<?= smSetting('bang_auto') === '1' ? ' checked' : '' ?>> <?= h(t('Liste einmal pro Woche von Kagi (GitHub) aktualisieren')) ?></label>

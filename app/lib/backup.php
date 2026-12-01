@@ -232,6 +232,8 @@ function smConfigKeys(): array
         'sort_videos'   => $in(['date', 'rel']),
         'fallback_url'  => function ($v) { return is_string($v) && smFallbackValid($v) ? $v : null; },
         'warn_pct'      => $int(10, 100),
+        'prov_on'       => function ($v) { if (!is_string($v)) return null; $ids = array_intersect(array_keys(smProviders()), explode(',', $v)); return $ids ? implode(',', $ids) : '-'; },
+        'prov_default'  => function ($v) { return is_string($v) && ($v === '' || isset(smProviders()[$v])) ? $v : null; },
         'weather_src'   => $in(array_keys(smWeatherSources())),
         'tool_access'   => function ($v) { $a = smToolAccessClean(is_string($v) ? json_decode($v, true) : $v); return $a ? json_encode($a) : ''; },   // Verwaltung → Werkzeuge
         'look'          => function ($v) { $a = is_string($v) ? json_decode($v, true) : null; return is_array($a) ? json_encode(smLookClean($a)) : null; },

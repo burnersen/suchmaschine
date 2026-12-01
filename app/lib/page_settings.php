@@ -7,18 +7,28 @@ function smSettingsTabs(): array
     return ['search' => t('Suche'), 'look' => t('Aussehen'), 'domains' => t('Domains'), 'bangs' => t('Bangs'), 'lenses' => t('Linsen'), 'browser' => t('Browser'), 'account' => t('Konto')];
 }
 
-function smPageSettings(array $me, bool $post): void
+/**
+ * Einstellungen eines Kontos. $adminTab = 'look' oder 'bangs': Verwaltung → Aussehen/Bangs, also der Standard für alle
+ * (nur Administratoren, das prüft der Aufrufer). Dann gelten dieselben Formulare, gespeichert wird für die ganze Installation.
+ */
+function smPageSettings(array $me, bool $post, string $adminTab = ''): void
 {
-    $tab = (string)($_GET['tab'] ?? 'search');
-    if (!isset(smSettingsTabs()[$tab])) $tab = 'search';
-    // Aussehen und Bangs: Administratoren bearbeiten hier auch den Standard für alle (?for=all)
-    if ($tab === 'look' && ($_GET['default'] ?? '') === '1' && $me['is_admin'] && !$post) smRedirect(smUrl(['a' => 'settings', 'tab' => 'look', 'for' => 'all']));
-    $for = ($_GET['for'] ?? '') === 'all' && $me['is_admin'] && in_array($tab, ['look', 'bangs'], true) ? 'all' : '';
-    $back = ['for' => $for !== '' ? $for : null];
+    $tab = $adminTab !== '' ? $adminTab : (string)($_GET['tab'] ?? 'search');
+    if ($adminTab === '' && !isset(smSettingsTabs()[$tab])) $tab = 'search';
+    $for = $adminTab !== '' && $me['is_admin'] ? 'all' : '';
+    // Alte Adressen (bis 4.6: Einstellungen → … → Standard für alle) führen jetzt in die Verwaltung
+    if ($for === '' && !$post && $me['is_admin'] && in_array($tab, ['look', 'bangs'], true) && (($_GET['for'] ?? '') === 'all' || ($tab === 'look' && ($_GET['default'] ?? '') === '1'))) {
+        $keep = [];
+        foreach (['bq', 'bf', 'bl', 'bp', 'edit'] as $k) if (isset($_GET[$k]) && is_string($_GET[$k])) $keep[$k] = $_GET[$k];
+        smRedirect(smUrl(['a' => 'admin', 'tab' => $tab] + $keep));
+    }
+    $back = [];
     if ($tab === 'bangs') foreach (['bq', 'bf', 'bl', 'bp'] as $k) if (isset($_GET[$k]) && is_string($_GET[$k]) && $_GET[$k] !== '') $back[$k] = mb_substr($_GET[$k], 0, 60);
 
     if ($post) {
         $do = (string)($_POST['do'] ?? '');
+        // In der Verwaltung gibt es nur Aussehen und Bangs für alle
+        if ($for === 'all' && $do !== 'look' && strpos($do, 'bang_') !== 0) $do = '?';
         $p = $me['prefs'];
         $err = '';
         $ok = t('Gespeichert.');
@@ -35,6 +45,12 @@ function smPageSettings(array $me, bool $post): void
                 $p['scroll'] = ($_POST['scroll'] ?? '') === 'endless' ? 'endless' : 'pages';
                 $p = smSortPrefsFromPost() + $p;
                 unset($p['race']);
+                if (isset($_POST['provider'])) {
+                    $pv = (string)$_POST['provider'];
+                    // Standard gewählt = keine eigene Wahl (folgt dann künftig dem Standard der Installation)
+                    if ($pv === smProvDefault() || !in_array($pv, smProvChoices((int)$me['id']), true)) unset($p['provider']);
+                    else $p['provider'] = $pv;
+                }
                 $p['x_suggest'] = !empty($_POST['x_suggest']) ? 'on' : 'off';
                 $p['x_spell'] = !empty($_POST['x_spell']) ? 'on' : 'off';
                 $p['x_answer'] = in_array($_POST['x_answer'] ?? '', ['off', 'button', 'auto'], true) ? $_POST['x_answer'] : 'button';
@@ -69,6 +85,8 @@ function smPageSettings(array $me, bool $post): void
                 setcookie('sm_theme', '', ['expires' => time() - 3600, 'path' => smBase()]);
                 if (smBase() !== '/') setcookie('sm_theme', '', ['expires' => time() - 3600, 'path' => '/']);   // Cookie aus 1.4 und früher
                 $scope = (string)($_POST['scope'] ?? '');
+                if ($for === 'all' && $scope !== 'force') $scope = 'default';
+                elseif ($for !== 'all') $scope = '';
                 if (in_array($scope, ['default', 'force'], true) && $me['is_admin']) {
                     smSetSetting('look', json_encode(smLookFromPost()));
                     // Wer den Standard festlegt, sieht ihn auch selbst
@@ -211,7 +229,7 @@ function smPageSettings(array $me, bool $post): void
         }
         if ($err === '' && !in_array($do, ['pass', 'token_gen', 'token_set', 'token_del', 'logout_others'], true)) smUserSavePrefs($me['id'], $p);
         smFlash($err === '' ? 'ok' : 'error', $err === '' ? $ok : $err);
-        smRedirect(smUrl(['a' => 'settings', 'tab' => $tab !== 'search' ? $tab : null] + $back));
+        smRedirect(smUrl(($for === 'all' ? ['a' => 'admin', 'tab' => $tab] : ['a' => 'settings', 'tab' => $tab !== 'search' ? $tab : null]) + $back));
     }
     // Bangs: nur die Trefferliste (für die Suche oben, ohne die Seite neu zu laden)
     if ($tab === 'bangs' && isset($_GET['frag'])) {
@@ -221,6 +239,10 @@ function smPageSettings(array $me, bool $post): void
     $edit = null;
     if ($tab === 'lenses' && isset($_GET['edit'])) {
         foreach (smCleanLenses($me['prefs']['lenses'] ?? []) as $l) if ($l['id'] === $_GET['edit']) $edit = $l;
+    }
+    if ($for === 'all') {
+        smRender('admin', ['me' => $me, 'prefs' => smPrefs($me), 'title' => t('Verwaltung'), 'tab' => $tab, 'for' => 'all', 'protect' => smProtectionCheck()]);
+        return;
     }
     $token = $tab === 'browser' ? smTokenGet($me['id']) : '';
     smRender('settings', ['me' => $me, 'prefs' => smPrefs($me), 'title' => t('Einstellungen'), 'tab' => $tab, 'edit' => $edit,

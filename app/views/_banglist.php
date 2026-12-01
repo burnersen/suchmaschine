@@ -9,7 +9,7 @@ if (!isset(smBangLangs()[$bl])) $bl = '';
 $bp = max(1, (int)($_GET['bp'] ?? 1));
 $per = $bf === '' && $bl === '' && $bq === '' ? 30 : 100;
 $res = smBangSearch($bq, $me, $all ? 'all' : 'mine', $bf, $per, $bl, $bp);
-$keep = ['a' => 'settings', 'tab' => 'bangs', 'for' => $all ? 'all' : null, 'bq' => $bq !== '' ? $bq : null, 'bf' => $bf !== '' ? $bf : null, 'bl' => $bl !== '' ? $bl : null];
+$keep = smBangPage($all) + ['bq' => $bq !== '' ? $bq : null, 'bf' => $bf !== '' ? $bf : null, 'bl' => $bl !== '' ? $bl : null];
 $act = smUrl($keep + ['bp' => $res['page'] > 1 ? $res['page'] : null]);
 $ownLayer = $all ? 'global' : 'own';
 $pager = function () use ($res, $keep): string {
