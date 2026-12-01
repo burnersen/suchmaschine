@@ -20,6 +20,9 @@ $full = $direct ? $r['url'] : substr(smOrigin(), 0, -strlen(smBase())) . $r['url
 <?php if ($direct && smImgProxyOn()): ?>
                     <a href="<?= h(smUrl(['a' => 'pics', 'u' => $r['url']])) ?>"><?= h(t('Bilder dieser Seite groß')) ?></a>
 <?php endif; ?>
+<?php if ($direct && smWatchParse($r['url'])): ?>
+                    <a href="<?= h(smUrl(['a' => 'playlists', 'add' => $r['url'], 't' => smPlain((string)($r['title'] ?? '')), 'au' => (string)($r['creator'] ?? ''), 'back' => $back])) ?>">➕ <?= h(t('Zur Playlist hinzufügen')) ?></a>
+<?php endif; ?>
 <?php if (smToolInfo('down')): ?>
                     <a href="<?= h(smToolUrl('down', ['url' => $full])) ?>"><?= h(t('Erreichbar? Seite prüfen')) ?></a>
 <?php endif; ?>

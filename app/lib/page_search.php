@@ -160,8 +160,7 @@ function smPageSearch(?array $me): void
     if (!$part && ($_GET['web'] ?? '') !== '1' && ($qu = smQueryUrl($q)) !== null && $qu[0] !== '') {
         // Mit Konto: fragen, was mit dem Link passieren soll (lesen und drucken, Bilder groß, Kurzlink, öffnen)
         if ($me && $qu[1]) {
-            // Video oder Musik (YouTube, YouTube Music, Vimeo, SoundCloud …): gleich hier abspielen
-            if (smWatchParse($qu[0])) smRedirect(smUrl(['a' => 'watch', 'u' => $qu[0]]));
+            // Video oder Musik (YouTube, YouTube Music, Vimeo, SoundCloud …): ganz oben im Menü steht „Abspielen“
             smRender('share', ['me' => $me, 'prefs' => $prefs, 'u' => $qu[0], 'pasted' => true, 'title' => t('Link') . ' – ' . smSiteName()]);
             return;
         }

@@ -65,7 +65,8 @@ Eine Seite sammelt ihre Daten und ruft `smRender('vorlage', [...])`. Das setzt d
 | `search.php`, `providers.php`, `plans.php`, `extras.php`, `fallback.php` | Suchdienste: Grundlagen, freischalten und wählen, Limit und Zähler, Pläne, Vorschläge/Rechtschreibung/KI-Antwort, Ausweich-Suchmaschine. Die Dienste selbst (z. B. Brave) liegen in `app/providers/`, eine Datei pro Dienst (Anleitung: `app/providers/README.md`) |
 | `filters.php`, `domains.php`, `bangs.php` | Treffer filtern, eigene Domain-Listen, Bangs und Linsen |
 | `reader.php`, `page_read.php`, `pics.php`, `imgproxy.php` | Lesemodus, Rezepte, „Bilder groß“ und Sammlungen, Bild-Proxy |
-| `watch.php` | Videos und Musik per Link abspielen (`?a=watch`): Links erkennen (`smWatchParse()`), Player des Dienstes, YouTube-Playlists mit Liste |
+| `watch.php` | Videos und Musik per Link abspielen (`?a=watch`): Links erkennen (`smWatchParse()`), Player des Dienstes, YouTube-Playlists mit Liste, eigene Playlists (`?a=watch&pl=…`) |
+| `playlists.php` | Eigene Playlists im Konto (`?a=playlists`): Ordner beliebig tief, Playlists, Titel, „Zur Playlist“ (Tabellen `pl_folders`, `pl_lists`, `pl_items`) |
 | `prefs.php`, `look.php`, `branding.php`, `page_settings.php` | persönliche Einstellungen, Aussehen, Logo |
 | `page_admin.php`, `backup.php`, `update.php` | Verwaltung, Sicherung, Updates |
 | `serve.php` | Dateien ausliefern: CSS, JavaScript (auch `m/<id>/…` der Module), Manifest, Service Worker |

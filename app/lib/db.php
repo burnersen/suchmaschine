@@ -2,7 +2,7 @@
 /* Suchmaschine – Datenordner, Datenbank (SQLite), Einstellungen, Cache, Zähler */
 defined('SM_VERSION') || exit;
 
-define('SM_SCHEMA', 11);
+define('SM_SCHEMA', 12);
 
 function smFatal(string $msg): void
 {
@@ -208,6 +208,19 @@ function smMigrate(PDO $pdo, int $from): void
         $pdo->exec("CREATE TABLE drop_peers (id TEXT PRIMARY KEY, lobby TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', dev TEXT NOT NULL DEFAULT '',
             ep TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL)");
         $pdo->exec('CREATE INDEX IF NOT EXISTS drop_peers_lobby ON drop_peers (lobby)');
+    }
+    if ($from < 12) {
+        // 4.10: eigene Playlists im Konto. Ordner beliebig tief (parent 0 = ganz oben), Playlists in einem Ordner (folder 0 = ganz oben),
+        // Titel mit Adresse, Titel und Kanal in ihrer Reihenfolge (pos)
+        $pdo->exec("CREATE TABLE IF NOT EXISTS pl_folders (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, parent INTEGER NOT NULL DEFAULT 0,
+            name TEXT NOT NULL, created INTEGER NOT NULL)");
+        $pdo->exec('CREATE INDEX IF NOT EXISTS pl_folders_user ON pl_folders (user_id, parent)');
+        $pdo->exec("CREATE TABLE IF NOT EXISTS pl_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, folder INTEGER NOT NULL DEFAULT 0,
+            name TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL)");
+        $pdo->exec('CREATE INDEX IF NOT EXISTS pl_lists_user ON pl_lists (user_id, folder)');
+        $pdo->exec("CREATE TABLE IF NOT EXISTS pl_items (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL, pos INTEGER NOT NULL,
+            url TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '', added INTEGER NOT NULL)");
+        $pdo->exec('CREATE INDEX IF NOT EXISTS pl_items_list ON pl_items (list_id, pos)');
     }
     $pdo->exec('PRAGMA user_version = ' . SM_SCHEMA);
     $pdo->commit();

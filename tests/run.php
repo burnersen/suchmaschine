@@ -430,6 +430,36 @@ check('Twitch: Kanal und Video mit eigener Seite als parent', strpos(smWatchPars
 same('Kein Video: normale Seiten, YouTube ohne Video, Twitch-Menüs, Wikipedia, Unsinn', [null, null, null, null, null],
     [smWatchParse('https://www.chefkoch.de/rezepte/123/kuchen.html'), smWatchParse('https://www.youtube.com/feed/subscriptions'), smWatchParse('https://www.twitch.tv/directory'),
      smWatchParse('https://de.wikipedia.org/w/index.php'), smWatchParse('https://www.youtube.com/watch?v=<script>')]);
+/* ---------- Eigene Playlists (Ordner beliebig tief) ---------- */
+[$fA] = smPlFolderCreate(77, 0, '  Arbeit ');
+[$fL] = smPlFolderCreate(77, $fA, 'Lieder');
+[$fS] = smPlFolderCreate(77, $fA, 'Sitztanz');
+same('Playlists: Ordner anlegen, Name sauber, Weg als Text', ['Arbeit', 'Arbeit / Lieder'], [smPlFolders(77)[$fA]['name'], smPlFolderLabel(smPlFolders(77), $fL)]);
+same('Playlists: leerer Name und fremder Ordner gehen nicht', [0, 0, 0], [smPlFolderCreate(77, 0, ' <b></b> ')[0], smPlFolderCreate(77, 999999, 'x')[0], smPlListCreate(77, 999999, 'x')[0]]);
+[$lS] = smPlListCreate(77, $fS, 'Sitztanz Arbeit');
+same('Playlists: Link mit Titel hinzufügen, auch ohne https://', ['', '', 2],
+    [smPlAdd(77, $lS, 'https://www.youtube.com/watch?v=6B6z9Ue8ifo', 'Erstes <b>Lied</b>', 'Kanal'), smPlAdd(77, $lS, 'youtu.be/abcdefghijk', 'Zweites'), count(smPlItems($lS))]);
+same('Playlists: Titel ohne HTML', 'Erstes Lied', smPlItems($lS)[0]['title']);
+check('Playlists: Link, den der Player nicht kann, wird abgelehnt', smPlAdd(77, $lS, 'https://www.chefkoch.de/rezepte/1/x.html', 'x') !== '' && count(smPlItems($lS)) === 2);
+check('Playlists: fremdes Konto sieht und füllt die Playlist nicht', smPlList(78, $lS) === null && smPlAdd(78, $lS, 'https://youtu.be/abcdefghijk', 'x') !== '');
+$it = smPlItems($lS);
+smPlItemMove($lS, $it[1]['id'], -1);
+same('Playlists: Titel nach oben schieben', ['Zweites', 'Erstes Lied'], array_column(smPlItems($lS), 'title'));
+smPlItemMove($lS, $it[1]['id'], -1);
+same('Playlists: ganz oben bleibt oben', 'Zweites', smPlItems($lS)[0]['title']);
+same('Playlists: Ordner nicht in sich selbst oder einen Unterordner', [true, true, ''], [smPlFolderMove(77, $fA, $fL) !== '', smPlFolderMove(77, $fA, $fA) !== '', smPlFolderMove(77, $fS, $fL)]);
+same('Playlists: Auswahl zeigt Ordnerweg, zuletzt benutzte vorgewählt', [['Arbeit / Lieder / Sitztanz › Sitztanz Arbeit'], $lS], [array_values(smPlPicker(77)['lists']), smPlPicker(77)['last']]);
+check('Playlists: beim Verschieben fehlt der Ordner selbst und alles darunter', !isset(smPlFolderOptions(smPlFolders(77), $fL)[$fS]) && !isset(smPlFolderOptions(smPlFolders(77), $fL)[$fL]) && isset(smPlFolderOptions(smPlFolders(77), $fL)[$fA]));
+$chain = $fS;
+for ($d = 0; $d < 12; $d++) { [$nx] = smPlFolderCreate(77, $chain, 'Tief ' . $d); if (!$nx) break; $chain = $nx; }
+same('Playlists: höchstens ' . SM_PL_DEPTH . ' Ebenen', SM_PL_DEPTH, count(smPlPath(smPlFolders(77), $chain)));
+check('Playlists: Verschieben über die Tiefe hinaus geht nicht', smPlFolderMove(77, $fS, $chain) !== '' || isset(smPlSubtree(smPlFolders(77), $fS)[$chain]));
+smPlFolderDelete(77, $fL);
+same('Playlists: Ordner löschen, Inhalt rutscht eine Ebene höher', [$fA, $fA, 1], [smPlFolders(77)[$fS]['parent'], smPlFolders(77)[$fS]['parent'], count(smPlItems($lS)) > 0 ? 1 : 0]);
+check('Playlists: Weg hält bei kaputtem Verweis an', smPlPath([5 => ['id' => 5, 'parent' => 6, 'name' => 'a'], 6 => ['id' => 6, 'parent' => 5, 'name' => 'b']], 5) !== []);
+smPlDeleteUser(77);
+same('Playlists: Konto weg, alles weg', [0, 0, 0], [count(smPlFolders(77)), count(smPlLists(77)), (int)smQ('SELECT COUNT(*) FROM pl_items WHERE list_id = ?', [$lS])->fetchColumn()]);
+
 check('Spotify und SoundCloud-Titel: niedriger Player für Ton', smWatchParse('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC')['audio'] && smWatchParse('https://soundcloud.com/forss/flickermood')['audio']);
 same('Zeitangaben', [0, 75, 3723, 42], [smWatchTime('x'), smWatchTime('1m15s'), smWatchTime('1h2m3s'), smWatchTime('42')]);
 

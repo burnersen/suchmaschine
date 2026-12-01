@@ -208,6 +208,9 @@ function smRun(): void
         case 'pics':
             smPagePics($me, $post);
             return;
+        case 'playlists':
+            smPagePlaylists($me, $post);
+            return;
         default:
             smPageSearch($me);
             smAutoUpdate();
