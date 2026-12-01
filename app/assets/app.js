@@ -1998,8 +1998,147 @@
             }
             // Läuft (Zustand 1): Fehlerzähler zurück
             if (i.playerState === 1) st.errs = 0;
-            if (changed) { head(); mark(); remember(); }
+            // Für die Tasten: Zeit, Länge, Lautstärke, Tempo, Zustand (die Zeit schätzen wir zwischen den Meldungen weiter)
+            if (typeof i.currentTime === 'number') { st.time = i.currentTime; st.at = Date.now(); }
+            if (typeof i.duration === 'number' && i.duration > 0) st.dur = i.duration;
+            if (typeof i.volume === 'number') st.vol = i.volume;
+            if (typeof i.muted === 'boolean') st.muted = i.muted;
+            if (typeof i.playbackRate === 'number') st.rate = i.playbackRate;
+            if (typeof i.playerState === 'number') {
+                if (i.playerState !== st.state && st.state === 1) { st.time = now(); st.at = Date.now(); }
+                st.state = i.playerState;
+                if (i.playerState === 0 && sleep.end) sleepNow();
+            }
+            // Schlaftimer „Ende des Titels“: in einer Playlist beginnt gleich der nächste, den anhalten
+            if (changed && sleep.end && sleep.id && st.id !== sleep.id) sleepNow();
+            if (changed) { head(); mark(); remember(); spotOffer(); }
+            spotSave();
         });
+
+        /* ----- Kleiner Media Player: Tasten, Anzeige im Bild, Schlaftimer, Weiterschauen ----- */
+        st.time = 0; st.at = Date.now(); st.dur = 0; st.vol = 100; st.muted = false; st.rate = 1; st.state = -1;
+        var frameEl = $('[data-watch-frame]', wt), osd = null, osdT = 0;
+        function now() { return st.state === 1 ? st.time + (Date.now() - st.at) / 1000 * (st.rate || 1) : st.time; }
+        function clock(s) {
+            s = Math.max(0, Math.floor(s));
+            var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+            return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
+        }
+        function show(txt) {
+            if (!osd) { osd = document.createElement('div'); osd.className = 'watch__osd'; osd.setAttribute('aria-live', 'polite'); frameEl.appendChild(osd); }
+            osd.textContent = txt;
+            osd.classList.add('is-on');
+            clearTimeout(osdT);
+            osdT = setTimeout(function () { osd.classList.remove('is-on'); }, 900);
+        }
+        function seek(to) {
+            if (st.dur) to = Math.min(to, st.dur - 0.5);
+            to = Math.max(0, to);
+            send('seekTo', [to, true]);
+            st.time = to; st.at = Date.now();
+            return to;
+        }
+        function volume(v) {
+            v = Math.max(0, Math.min(100, Math.round(v)));
+            if (st.muted && v > 0) { send('unMute'); st.muted = false; }
+            send('setVolume', [v]);
+            st.vol = v;
+            show((v === 0 ? '🔇 ' : v < 50 ? '🔉 ' : '🔊 ') + v + ' %');
+        }
+        var RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+        function full() {
+            var on = document.fullscreenElement || document.webkitFullscreenElement;
+            if (on) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+            var go = frameEl.requestFullscreen || frameEl.webkitRequestFullscreen;
+            if (go) go.call(frameEl);
+        }
+        var keysBox = $('[data-watch-keys]', wt);
+        // Capture: vor den allgemeinen Tasten der Seite (? = Übersicht, Pfeile = Treffer)
+        document.addEventListener('keydown', function (ev) {
+            var t = ev.target, k = ev.key;
+            if (ev.altKey || ev.metaKey || (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) return;
+            var big = ev.ctrlKey ? 5 : ev.shiftKey ? 10 : 30;
+            var done = true;
+            if (ev.ctrlKey && k !== 'ArrowLeft' && k !== 'ArrowRight') return;
+            if (k === 'ArrowRight' || k === 'ArrowLeft') {
+                var d = k === 'ArrowRight' ? big : -big;
+                var to = seek(now() + d);
+                show((d > 0 ? '⏩ +' : '⏪ −') + big + ' s · ' + clock(to) + (st.dur ? ' / ' + clock(st.dur) : ''));
+            }
+            else if (k === 'ArrowUp' || k === 'ArrowDown') volume((st.muted ? 0 : st.vol) + (k === 'ArrowUp' ? 1 : -1) * (ev.shiftKey ? 5 : 10));
+            else if (k === ' ' || k === 'k' || k === 'K') {
+                if (st.state === 1) { send('pauseVideo'); show('⏸'); } else { send('playVideo'); show('▶'); }
+            }
+            else if (k === 'm' || k === 'M') { send(st.muted ? 'unMute' : 'mute'); st.muted = !st.muted; show(st.muted ? '🔇' : '🔊 ' + st.vol + ' %'); }
+            else if (k === 'n' || k === 'N') { st.errs = 0; send('nextVideo'); show('⏭'); }
+            else if (k === 'p' || k === 'P') { st.errs = 0; send('previousVideo'); show('⏮'); }
+            else if (k === 'f' || k === 'F') full();
+            else if (/^[0-9]$/.test(k) && st.dur) { var p = seek(st.dur * parseInt(k, 10) / 10); show(k + '0 % · ' + clock(p)); }
+            else if (k === '>' || k === '<') {
+                var r = RATES.indexOf(st.rate || 1);
+                r = Math.max(0, Math.min(RATES.length - 1, (r < 0 ? 3 : r) + (k === '>' ? 1 : -1)));
+                st.rate = RATES[r];
+                send('setPlaybackRate', [st.rate]);
+                show(String(st.rate).replace('.', ',') + '×');
+            }
+            else if (k === '?' && keysBox) keysBox.open = !keysBox.open;
+            else done = false;
+            if (done) { ev.preventDefault(); ev.stopPropagation(); }
+        }, true);
+
+        // Schlaftimer: Minuten oder „Ende des Titels“
+        var sleep = { t: 0, end: false }, sleepSel = $('[data-watch-sleep]', wt);
+        function sleepNow() {
+            send('pauseVideo');
+            show('🌙');
+            sleep.end = false;
+            clearTimeout(sleep.t);
+            if (sleepSel) sleepSel.value = '';
+        }
+        if (sleepSel) sleepSel.addEventListener('change', function () {
+            clearTimeout(sleep.t);
+            sleep.end = sleepSel.value === 'end';
+            sleep.id = st.id;
+            var min = parseInt(sleepSel.value, 10);
+            if (min > 0) sleep.t = setTimeout(sleepNow, min * 60000);
+            show(sleepSel.value ? '🌙 ' + sleepSel.options[sleepSel.selectedIndex].text : '🌙 ✕');
+        });
+
+        // Weiterschauen: bei Videos über 10 Minuten die Stelle merken (nur im Browser) und beim nächsten Mal anbieten
+        var POS = 'sm.watchtime', posT = 0, offerBtn = $('[data-watch-spot]', wt);
+        function spotSave() {
+            if (!st.id || st.dur < 600 || st.state !== 1 || Date.now() - posT < 5000) return;
+            posT = Date.now();
+            var all = load(POS, {}), t = now();
+            if (t > 60 && t < st.dur - 60) all[st.id] = { s: Math.floor(t), t: Date.now() };
+            else delete all[st.id];
+            var keys = Object.keys(all).sort(function (a, b) { return all[b].t - all[a].t; });
+            keys.slice(100).forEach(function (x) { delete all[x]; });
+            save(POS, all);
+        }
+        function spotOffer() {
+            if (!offerBtn) return;
+            offerBtn.hidden = true;
+            var p = load(POS, {})[st.id];
+            if (!p || p.s < 60) return;
+            offerBtn.textContent = '▶ ' + lab('spot').replace('%s', clock(p.s));
+            offerBtn.hidden = false;
+            offerBtn.onclick = function () { seek(p.s); send('playVideo'); offerBtn.hidden = true; };
+            setTimeout(function () { offerBtn.hidden = true; }, 20000);
+        }
+
+        // Suche in der Playlist
+        var findIn = $('[data-watch-find]', wt);
+        function filter() {
+            if (!findIn || !itemsEl) return;
+            var q = findIn.value.trim().toLowerCase();
+            $$('li', itemsEl).forEach(function (li) { li.hidden = q !== '' && li.textContent.toLowerCase().indexOf(q) < 0; });
+        }
+        if (findIn) {
+            findIn.addEventListener('input', filter);
+            findIn.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && findIn.value) { findIn.value = ''; filter(); ev.stopPropagation(); } });
+            new MutationObserver(filter).observe(itemsEl, { childList: true });
+        }
         if (itemsEl) itemsEl.addEventListener('click', function (ev) {
             var b = ev.target.closest('.witem');
             if (!b) return;
@@ -2022,12 +2161,6 @@
                 send(k === 'shuffle' ? 'setShuffle' : 'setLoop', [pref[k]]);
                 save(PREF, pref);
             });
-        });
-        document.addEventListener('keydown', function (ev) {
-            if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || '')) return;
-            if (ev.key === 'n' || ev.key === 'N') send('nextVideo');
-            else if (ev.key === 'p' || ev.key === 'P') send('previousVideo');
-            else if (ev.key === 'f' || ev.key === 'F') { var fr = $('[data-watch-frame]', wt), go = fr.requestFullscreen || fr.webkitRequestFullscreen; if (go) go.call(fr); }
         });
     })();
 
