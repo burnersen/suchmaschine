@@ -194,6 +194,9 @@ function smRun(): void
         case 'lucky':
             smPageLucky($me);
             return;
+        case 'go':
+            smServeGo($me);
+            return;
         case 'read':
             smPageRead($me, $post);
             return;

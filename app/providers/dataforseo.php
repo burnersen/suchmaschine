@@ -23,6 +23,8 @@ function smProvider_dataforseo(): array
         // Suchmaschine für „Alle“: jedes Konto wählt selbst unter Einstellungen, den Standard legt die Verwaltung fest
         'engines' => ['google' => 'Google', 'yahoo' => 'Yahoo', 'bing' => t('Bing (experimentell)')],
         'admin' => 'smDfsAdmin', 'admin_save' => 'smDfsAdminSave',
+        // Google-Umleitungen: beim Anzeigen schon aufgelöste einsetzen, die übrigen über ?a=go (Hintergrund und Klick)
+        'links' => 'smDfsLinks', 'go' => 'smDfsGo',
         'ex_request' => 'smDfsExRequest', 'ex_parse' => 'smDfsExParse',
         'plans' => [
             'dataforseo' => ['plan' => 'SERP API', 'name' => t('Suche'), 'price' => SM_DFS_PRICE, 'limit' => 0, 'credit' => 0.0, 'real' => true, 'balance' => 'smDfsBalance',
@@ -198,22 +200,35 @@ function smDfsIsGoto(string $u): bool
     return (bool)preg_match('~^https://(www\.)?google\.[a-z.]{2,8}/goto\?url=~i', $u);
 }
 
+const SM_DFS_GOTO_TTL = 7 * 86400;   // aufgelöste Google-Umleitung merken (Sekunden)
+
 /**
  * Seit Ende August 2026 liefert Google statt der Zieladresse oft eine Umleitung (google.com/goto?url=…).
  * DataForSEO kann sie selbst auflösen, das dauert aber 40 Sekunden und mehr. Google gibt das Ziel direkt als Location zurück:
- * alle auf einmal fragen (nur google.*, keine Weiterleitung folgen, höchstens eine Sekunde). Was nicht klappt, bleibt die Umleitung,
- * der Link funktioniert trotzdem. Liefert [Umleitung => Ziel].
+ * alle auf einmal fragen (nur google.*, keine Weiterleitung folgen, höchstens $ms Millisekunden). Seit Ende Oktober 2026 bremst Google
+ * pro Trefferseite: die ersten fünf, sechs kommen sofort, danach antwortet Google mit einer Warteseite („Anfrage wird verifiziert“).
+ * Was nicht klappt, fehlt in der Antwort, der Rest kommt später über ?a=go (smDfsGo). Geklapptes bleibt im Zwischenspeicher.
+ * Liefert [Umleitung => Ziel].
  */
-function smDfsResolve(array $urls): array
+function smDfsResolve(array $urls, int $ms = 1000): array
 {
     $urls = array_values(array_unique(array_filter($urls, 'smDfsIsGoto')));
-    if (!$urls || getenv('SM_DFS_NORESOLVE') || !function_exists('curl_multi_init')) return [];
+    $out = [];
+    foreach ($urls as $k => $u) {
+        $to = (string)(smCacheGet('dfsgoto|' . $u)['to'] ?? '');
+        if ($to !== '') {
+            $out[$u] = $to;
+            unset($urls[$k]);
+        }
+    }
+    $urls = array_values($urls);
+    if (!$urls || getenv('SM_DFS_NORESOLVE') || !function_exists('curl_multi_init')) return $out;
     $mh = curl_multi_init();
     $hs = [];
     foreach ($urls as $i => $u) {
         $ch = curl_init(preg_replace('~^https://google\.~i', 'https://www.google.', $u));
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_NOSIGNAL => true,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_CONNECTTIMEOUT_MS => 800, CURLOPT_TIMEOUT_MS => 1000,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_CONNECTTIMEOUT_MS => min(800, $ms), CURLOPT_TIMEOUT_MS => $ms,
             CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; Suchmaschine/' . SM_VERSION . ')']);
         curl_multi_add_handle($mh, $ch);
         $hs[$i] = $ch;
@@ -222,16 +237,67 @@ function smDfsResolve(array $urls): array
         $st = curl_multi_exec($mh, $running);
         if ($running) curl_multi_select($mh, 0.3);
     } while ($running && $st === CURLM_OK);
-    $out = [];
     foreach ($hs as $i => $ch) {
         $loc = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
         // Ein Sprung von google.com zu www.google.com: dort steht das Ziel
-        if ($loc !== '' && !smDfsIsGoto($loc) && preg_match('~^https?://~i', $loc) && !preg_match('~^https?://([a-z0-9-]+\.)*google\.[a-z.]+/(sorry|url)~i', $loc)) $out[$urls[$i]] = $loc;
+        if ($loc !== '' && !smDfsIsGoto($loc) && preg_match('~^https?://~i', $loc) && !preg_match('~^https?://([a-z0-9-]+\.)*google\.[a-z.]+/(sorry|url)~i', $loc)) {
+            $out[$urls[$i]] = $loc;
+            smCacheSet('dfsgoto|' . $urls[$i], ['to' => $loc], SM_DFS_GOTO_TTL);
+        }
         curl_multi_remove_handle($mh, $ch);
         curl_close($ch);
     }
     curl_multi_close($mh);
     return $out;
+}
+
+/** Startseite der Domain eines Treffers (aus der Brotkrume, sonst aus dem Host), als letzter Ausweg beim Klick */
+function smDfsHome(array $it): string
+{
+    $first = trim(explode(' ', trim(explode('›', (string)($it['shown'] ?? ''))[0]))[0]);
+    if (preg_match('~^(https?://[a-z0-9.-]+\.[a-z]{2,})/?$~i', $first, $m)) return strtolower($m[1]) . '/';
+    $h = (string)($it['host'] ?? '');
+    return preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/i', $h) ? 'https://' . strtolower($h) . '/' : '';
+}
+
+/**
+ * Beim Anzeigen (auch aus dem Zwischenspeicher): Umleitungen, die inzwischen aufgelöst sind, durch das Ziel ersetzen.
+ * Die übrigen zeigen auf ?a=go. Dort löst die Suchmaschine sie nach und nach im Hintergrund auf (app.js), ein Klick vorher
+ * versucht es selbst noch einmal und landet notfalls auf der Startseite der Domain statt auf Googles Warteseite.
+ */
+function smDfsLinks(array $res, string $home = ''): array
+{
+    if (($res['host'] ?? '') !== '' || ($res['shown'] ?? '') !== '') $home = smDfsHome($res) ?: $home;
+    foreach ($res as $k => $v) if (is_array($v)) $res[$k] = smDfsLinks($v, $home);
+    $u = $res['url'] ?? null;
+    if (!is_string($u) || !smDfsIsGoto($u)) return $res;
+    $c = smCacheGet('dfsgoto|' . $u);
+    if (($c['to'] ?? '') !== '') {
+        $res['url'] = $c['to'];
+        if (($res['host'] ?? null) === '') $res['host'] = smHost((string)parse_url($c['to'], PHP_URL_HOST));
+        return $res;
+    }
+    if (!$c && $home !== '') smCacheSet('dfsgoto|' . $u, ['to' => '', 'home' => $home], 2 * 86400);
+    $res['url'] = smUrl(['a' => 'go', 'p' => 'dataforseo', 'u' => $u]);
+    return $res;
+}
+
+/**
+ * ?a=go für eine Umleitung von Google. $bg (Hintergrund): ein Versuch, liefert das Ziel oder ''.
+ * Klick: zwei Versuche mit kurzer Pause, dann die Startseite der Domain, ganz zuletzt die Umleitung selbst.
+ */
+function smDfsGo(string $u, bool $bg): string
+{
+    if (!smDfsIsGoto($u)) return '';
+    for ($i = 0; $i < ($bg ? 1 : 2); $i++) {
+        if ($i) usleep(1500000);
+        $to = smDfsResolve([$u], 2500)[$u] ?? '';
+        if ($to !== '') return $to;
+        if (getenv('SM_DFS_NORESOLVE')) break;
+    }
+    if ($bg) return '';
+    $home = (string)(smCacheGet('dfsgoto|' . $u)['home'] ?? '');
+    return $home !== '' ? $home : $u;
 }
 
 function smDfsWeb(array $items, array $p, array $r): array

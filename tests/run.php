@@ -348,6 +348,21 @@ $derr = '';
 try { smDfsNormalize(smSearchParams('web', 'x', []), ['tasks' => [['status_code' => 40200, 'status_message' => 'Payment Required']]]); } catch (SmSearchError $e) { $derr = $e->getMessage(); }
 check('Guthaben leer: klare Meldung', strpos($derr, 'aufgebraucht') !== false || strpos($derr, 'used up') !== false);
 same('Google-Umleitung erkannt', [true, true, false], [smDfsIsGoto('https://google.com/goto?url=x'), smDfsIsGoto('https://www.google.de/goto?url=x'), smDfsIsGoto('https://evil.example/google.com/goto?url=x')]);
+$g1 = 'https://google.com/goto?url=CAESfertig';
+$g2 = 'https://google.com/goto?url=CAESwartet';
+smCacheSet('dfsgoto|' . $g1, ['to' => 'https://www.zeit.de/thema/klima'], 3600);
+$dl = smDfsLinks(['results' => [
+    ['url' => $g1, 'host' => '', 'shown' => ''],
+    ['url' => $g2, 'host' => 'spiegel.de', 'shown' => 'https://www.spiegel.de › wissen', 'links' => [['title' => 'Unterseite', 'url' => 'https://google.com/goto?url=CAESunter']]],
+    ['url' => 'https://www.wwf.de/', 'host' => 'wwf.de'],
+]]);
+same('Umleitung: schon aufgelöst wird zum Ziel, Host dazu', ['https://www.zeit.de/thema/klima', 'zeit.de'], [$dl['results'][0]['url'], $dl['results'][0]['host']]);
+same('Umleitung: noch offen läuft über ?a=go, echte Adressen bleiben', [smUrl(['a' => 'go', 'p' => 'dataforseo', 'u' => $g2]), 'https://www.wwf.de/'], [$dl['results'][1]['url'], $dl['results'][2]['url']]);
+same('Startseite der Domain gemerkt, auch für Unterseiten', ['https://www.spiegel.de/', 'https://www.spiegel.de/'], [smCacheGet('dfsgoto|' . $g2)['home'] ?? '', smCacheGet('dfsgoto|https://google.com/goto?url=CAESunter')['home'] ?? '']);
+same('Klick: aufgelöst → Ziel, sonst Startseite, sonst Google; Hintergrund nur echtes Ziel', ['https://www.zeit.de/thema/klima', 'https://www.spiegel.de/', 'https://google.com/goto?url=CAESunbekannt', '', ''],
+    [smDfsGo($g1, false), smDfsGo($g2, false), smDfsGo('https://google.com/goto?url=CAESunbekannt', false), smDfsGo($g2, true), smDfsGo('https://evil.example/', false)]);
+same('Startseite aus Brotkrume oder Host', ['http://klima.bayern.de/', 'https://zeit.de/', ''], [smDfsHome(['shown' => 'http://klima.bayern.de › wissen']), smDfsHome(['host' => 'zeit.de', 'shown' => 'Zeit Online']), smDfsHome(['host' => ''])]);
+same('Andere Dienste (Brave) werden nicht angefasst', ['x' => ['url' => $g2]], smProvLinks('brave', ['x' => ['url' => $g2]]));
 same('Host aus der Brotkrume', ['zeit.de', 'klimainformationssystem.bayern.de', ''], [smDfsCrumbHost('https://www.zeit.de › ... › Umwelt'), smDfsCrumbHost('http://klimainformationssystem.bayern.de › klimawissen'), smDfsCrumbHost('Kein Host')]);
 same('Fremde Vorschaubilder nur von bekannten Bildservern', ['', 'https://imgs.search.brave.com/x'], [smImgExt('https://evil.example/a.jpg'), smImgExt('https://imgs.search.brave.com/x')]);
 check('YouTube-Vorschau über den Bild-Proxy', strpos(smImgExt('https://i.ytimg.com/vi/x/hq.jpg'), 'a=img') !== false);
