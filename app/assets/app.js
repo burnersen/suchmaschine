@@ -1792,6 +1792,57 @@
         });
     }
 
+    /* ---------- Google-Umleitungen (nur DataForSEO): Treffer, die noch über ?a=go laufen, im Hintergrund auflösen ----------
+       Google bremst pro Trefferseite. Darum einer nach dem anderen, von oben nach unten. Was noch nicht geht, kommt später
+       noch einmal dran (nach 20, 45 und 90 Sekunden). Ist das Ziel da, bekommen alle Links und Knöpfe des Treffers die echte Adresse. */
+    if (window.fetch && window.URL) (function () {
+        var waits = [0, 20000, 45000, 90000], tries = {}, queue = [], busy = false, scanT = 0;
+        // Wie PHP (http_build_query) kodiert, damit auch eingebettete Adressen (Lesemodus, QR-Code, Prüfen) gefunden werden
+        function enc(s) { return encodeURIComponent(s).replace(/[!'()*~]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); }).replace(/%20/g, '+'); }
+        function scan() {
+            $$('a[href*="a=go&"]').forEach(function (a) {
+                var u;
+                try { u = new URL(a.href); } catch (e) { return; }
+                if (u.origin !== location.origin || u.searchParams.get('a') !== 'go' || !u.searchParams.get('u')) return;
+                if (tries[u.href] !== undefined) return;
+                tries[u.href] = 0;
+                queue.push(u.href);
+            });
+            next();
+        }
+        function swap(abs, to) {
+            var u = new URL(abs), rel = u.pathname + u.search;
+            var plain = [abs, rel], coded = [enc(abs), enc(rel)];
+            ['href', 'data-share', 'data-copy-text', 'data-qr', 'data-qr-src'].forEach(function (n) {
+                $$('[' + n + ']').forEach(function (el) {
+                    var v = el.getAttribute(n), w = v;
+                    if (plain.indexOf(v) >= 0) w = to;
+                    else coded.forEach(function (c) { if (w.indexOf(c) >= 0) w = w.split(c).join(enc(to)); });
+                    if (w !== v) el.setAttribute(n, w);
+                });
+            });
+        }
+        function next() {
+            if (busy || !queue.length) return;
+            if (document.hidden) { document.addEventListener('visibilitychange', next, { once: true }); return; }
+            var abs = queue.shift();
+            busy = true;
+            fetch(abs + '&j=1', { credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.json() : {}; })
+                .catch(function () { return {}; })
+                .then(function (d) {
+                    if (d && typeof d.url === 'string' && /^https?:\/\//i.test(d.url)) swap(abs, d.url);
+                    else if (++tries[abs] < waits.length) setTimeout(function () { queue.push(abs); next(); }, waits[tries[abs]]);
+                    busy = false;
+                    setTimeout(next, 300);
+                });
+        }
+        scan();
+        // Endlos-Scrollen bringt neue Treffer
+        if (window.MutationObserver && $('[data-res]')) new MutationObserver(function () { clearTimeout(scanT); scanT = setTimeout(scan, 400); })
+            .observe(body, { childList: true, subtree: true });
+    })();
+
     /* ---------- Hintergrundarbeit (Bang-Liste aktualisieren, Erreichbarkeit prüfen): kurz nach dem Laden, ohne auf die Antwort zu warten ---------- */
     var tick = body.getAttribute('data-tick');
     if (tick && window.fetch) setTimeout(function () { fetch(tick, { credentials: 'same-origin', keepalive: true }).catch(function () {}); }, 2500);

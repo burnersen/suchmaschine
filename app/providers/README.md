@@ -44,6 +44,10 @@ function smProvider_beispiel(): array
         'timeout'  => 6,                   // Wartegrenze in Sekunden (Standard 15), in der Verwaltung als p_<id>_wait änderbar
         'engines'  => ['google' => 'Google', 'yahoo' => 'Yahoo'],   // Suchmaschinen beim Dienst (nur „Alle“), kommt als $p['engine']
         'no_fresh' => ['videos'],          // Reiter ohne Zeitraum beim Dienst: der Kern fragt einmal ohne und filtert nach 'ts'
+        // freiwillig, seit 4.8.5:
+        'links' => 'smBeispielLinks',      // function (array $res): array, bessert Adressen bei jedem Anzeigen nach (auch aus dem Zwischenspeicher)
+        'go'    => 'smBeispielGo',         // function (string $u, bool $bg): string, für Links auf ?a=go&p=<id>&u=…: Ziel zum Weiterleiten
+                                           // ($bg = Abfrage des Skripts im Hintergrund, Antwort {"url": …}). Beispiel: Google-Umleitungen bei DataForSEO
     ];
 }
 ```

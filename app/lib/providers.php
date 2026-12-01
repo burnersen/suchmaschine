@@ -489,7 +489,7 @@ function smSearch(string $kind, string $q, array $o, int $userId = 0): array
     $ck = $id . '|' . json_encode($params);
     if ($hit = smCacheGet($ck)) {
         $hit['cached'] = true;
-        return smFreshCut($hit, $want, $params);
+        return smFreshCut(smProvLinks($id, $hit), $want, $params);
     }
     $why = smProvBlock($id, $kind, $userId);
     if ($why !== '') throw new SmSearchExhausted(smExhaustedText($why, $id));
@@ -504,7 +504,35 @@ function smSearch(string $kind, string $q, array $o, int $userId = 0): array
     if ($kind === 'news' || in_array($params['fresh'], ['ph', 'pd'], true)) $ttl = min($ttl, 1800);
     smCacheSet($ck, $out, $ttl);
     $out['cached'] = false;
-    return smFreshCut($out, $want, $params);
+    return smFreshCut(smProvLinks($id, $out), $want, $params);
+}
+
+/** Adressen beim Anzeigen nachbessern, falls der Dienst das will ('links', z. B. Google-Umleitungen bei DataForSEO). Gespeichert bleibt die Antwort, wie sie kam. */
+function smProvLinks(string $id, array $res): array
+{
+    $fn = (string)(smProviders()[$id]['links'] ?? '');
+    return $fn !== '' && function_exists($fn) ? $fn($res) : $res;
+}
+
+/**
+ * ?a=go&p=<Dienst>&u=<Adresse>: Link, den der Dienst erst beim Klick auflöst ('go', z. B. Google-Umleitungen bei DataForSEO).
+ * Mit &j=1 fragt das Skript im Hintergrund und bekommt {"url": Ziel oder ""}, sonst geht es per Umleitung weiter.
+ */
+function smServeGo(?array $me): void
+{
+    $id = (string)($_GET['p'] ?? '');
+    $u = (string)($_GET['u'] ?? '');
+    $bg = isset($_GET['j']);
+    $fn = (string)(smProviders()[$id]['go'] ?? '');
+    $to = $fn !== '' && function_exists($fn) && $u !== '' && smRateOk('go', 300, 60, $me) ? smLink($fn($u, $bg)) : '';
+    header('Referrer-Policy: no-referrer');
+    if ($bg) {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['url' => $to], JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+    smRedirect($to !== '' ? $to : smBase());
 }
 
 /** Zeitraum nachträglich anwenden, wenn der Dienst ihn nicht selbst kann (Treffer ohne Datum bleiben) */
