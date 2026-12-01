@@ -173,6 +173,17 @@ check('Verwaltung → Aussehen: Standard für alle', strpos($ah, 'name="scope" v
 check('Verwaltung → Bangs: Liste und Erreichbarkeit', strpos($ah, 'bang_refresh') !== false && strpos($ah, 'name="a" value="admin"') !== false);
 [, $ah] = req($base . '?a=admin&tab=providers');
 check('Verwaltung → Suchdienste: Auswahl der Dienste', strpos($ah, 'name="prov_on[]" value="brave"') !== false);
+check('Verwaltung → Suchdienste: Unterreiter Brave', strpos($ah, 'tab=providers&amp;p=brave') !== false && strpos($ah, 'name="pkey[brave]"') === false);
+[, $ah] = req($base . '?a=admin&tab=providers&p=brave');
+check('Verwaltung → Suchdienste → Brave: Pläne, KI-Antwort, Powered by Brave', strpos($ah, 'name="pkey[brave]"') !== false && strpos($ah, 'name="x_answer_mode"') !== false && strpos($ah, 'name="brave_badge"') !== false && strpos($ah, 'name="prov_on[]"') === false);
+[, $ah] = req($base . '?a=admin&tab=config');
+check('Verwaltung → Einstellungen: nichts mehr von Brave', strpos($ah, 'brave_badge') === false);
+[, $ah] = req($base . '?a=admin&tab=usage&p=brave');
+check('Verwaltung → Verbrauch → Brave', strpos($ah, 'tab=usage&amp;p=brave') !== false);
+[, $sh] = req($base . '?a=settings');
+check('Einstellungen → Suche: keine Brave-Hilfen mehr, dafür Vorschaubilder', strpos($sh, 'x_suggest') === false && strpos($sh, 'x_answer') === false && strpos($sh, 'name="thumbs"') !== false && strpos($sh, 'name="thumbs_v"') !== false);
+[, $hh] = req($base);
+check('Startseite: Reiter Videos', strpos($hh, 'data-tab-home="videos"') !== false);
 
 // Bangs: Vorschläge, anlegen, löschen, Grundzustand, für alle
 $j = json_decode(req($base . '?a=bangs&q=yt')[1], true);

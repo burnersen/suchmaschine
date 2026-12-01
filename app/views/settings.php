@@ -49,29 +49,11 @@ $lists = smDomainLists($me);
             </fieldset>
             <div id="sort"></div>
 <?php $sp = $prefs; require __DIR__ . '/_sortprefs.php'; ?>
-<?php if (smExFor('suggest', $me) || smExFor('spell', $me) || smExFor('answer', $me)): ?>
-            <h3 class="form__sub" id="extras"><?= h(t('Hilfen von Brave')) ?></h3>
-<?php if (smExFor('suggest', $me)): ?>
-            <label class="switch"><input type="checkbox" name="x_suggest" value="1"<?= $prefs['x_suggest'] !== 'off' ? ' checked' : '' ?>><span class="switch__ui"></span>
-                <span><?= h(t('Suchvorschläge beim Tippen')) ?><br><small class="muted"><?= h(t('Brave schlägt passende Suchen vor, unter deinen eigenen letzten Suchen.')) ?></small></span></label>
-<?php else: ?><input type="hidden" name="x_suggest" value="<?= $prefs['x_suggest'] !== 'off' ? '1' : '' ?>"><?php endif; ?>
-<?php if (smExFor('spell', $me)): ?>
-            <label class="switch"><input type="checkbox" name="x_spell" value="1"<?= $prefs['x_spell'] !== 'off' ? ' checked' : '' ?>><span class="switch__ui"></span>
-                <span><?= h(t('Rechtschreibhilfe („Meintest du …?“)')) ?><br><small class="muted"><?= h(t('Zeigt über den Treffern eine korrigierte Schreibweise, wenn du dich vertippt hast.')) ?></small></span></label>
-<?php else: ?><input type="hidden" name="x_spell" value="<?= $prefs['x_spell'] !== 'off' ? '1' : '' ?>"><?php endif; ?>
-<?php if (smExFor('answer', $me)): ?>
-            <fieldset class="field"><legend><?= h(t('KI-Antwort von Brave')) ?></legend>
-                <div class="seg">
-<?php foreach (['off' => t('Aus'), 'button' => t('Auf Knopfdruck'), 'auto' => t('Automatisch')] as $k => $v): ?>
-                    <label><input type="radio" name="x_answer" value="<?= $k ?>"<?= $k === $prefs['x_answer'] ? ' checked' : '' ?>><span><?= h($v) ?></span></label>
-<?php endforeach; ?>
-                </div>
-                <small class="muted"><?= h(t('Eine kurze Antwort zur Suche über den Treffern. Sie braucht ein paar Sekunden und kostet bei Brave Guthaben, darum ist „Auf Knopfdruck“ voreingestellt. „Automatisch“ holt sie bei jeder neuen Suche auf „Alle“, die Treffer warten nicht darauf.')) ?></small>
-            </fieldset>
-<?php else: ?><input type="hidden" name="x_answer" value="<?= h($prefs['x_answer']) ?>"><?php endif; ?>
-<?php else: ?>
-            <input type="hidden" name="x_suggest" value="<?= $prefs['x_suggest'] !== 'off' ? '1' : '' ?>"><input type="hidden" name="x_spell" value="<?= $prefs['x_spell'] !== 'off' ? '1' : '' ?>"><input type="hidden" name="x_answer" value="<?= h($prefs['x_answer']) ?>">
-<?php endif; ?>
+            <h3 class="form__sub" id="thumbs"><?= h(t('Vorschaubilder')) ?></h3>
+            <label class="switch"><input type="checkbox" name="thumbs" value="1"<?= $prefs['thumbs'] ? ' checked' : '' ?>><span class="switch__ui"></span>
+                <span><?= h(t('Bilder neben den Treffern')) ?><br><small class="muted"><?= h(t('Kleine Vorschaubilder bei Alle und News und in der Kurzinfo am Rand.')) ?></small></span></label>
+            <label class="switch"><input type="checkbox" name="thumbs_v" value="1"<?= $prefs['thumbs_v'] ? ' checked' : '' ?>><span class="switch__ui"></span>
+                <span><?= h(t('Vorschaubilder bei Videos')) ?><br><small class="muted"><?= h(t('Ohne Bild steht die Länge des Videos in der Zeile darunter.')) ?></small></span></label>
             <h3 class="form__sub" id="fallback"><?= h(t('Wenn der Suchdienst nicht kann')) ?></h3>
 <?php $fbCur = $prefs['fallback']; $fbDefault = true; require __DIR__ . '/_fallback.php'; ?>
 <?php if (smToolInfo('wetter')): ?>

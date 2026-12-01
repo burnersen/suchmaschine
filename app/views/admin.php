@@ -105,8 +105,6 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
                 <span><?= h(t('Bilder in voller Auflösung über diesen Server laden')) ?><br><small class="muted"><?= h(t('Für die große Bildvorschau und den Vollbild-Modus holt der Server das Originalbild und reicht es weiter. Kostet keine Suche bei Brave, nur etwas Datenverkehr. Die fremde Seite sieht dabei nur den Server, nicht den Besucher. Aus: nur Braves Vorschaubilder.')) ?></small></span></label>
             <label class="switch"><input type="checkbox" name="shortener" value="1"<?= smSetting('shortener') === '1' ? ' checked' : '' ?>><span class="switch__ui"></span>
                 <span><?= h(t('Kurzlinks erlauben')) ?><br><small class="muted"><?= h(t('Angemeldete Konten können unter Werkzeuge eigene Kurzlinks (…/?s=abc123) anlegen.')) ?></small></span></label>
-            <label class="switch"><input type="checkbox" name="brave_badge" value="1"<?= smSetting('brave_badge') === '1' ? ' checked' : '' ?>><span class="switch__ui"></span>
-                <span><?= h(t('„Powered by Brave“ auf der Startseite zeigen')) ?><br><small class="muted"><?= h(t('Hinweis mit Brave-Logo unter dem Namen der Suchmaschine, in der Form, die Brave für die Namensnennung vorgibt. Nur für angemeldete Konten, Gäste sehen ihn nie.')) ?></small></span></label>
             <label class="field"><span><?= h(t('Eigene IPv4-Subdomain (freiwillig)')) ?></span>
                 <input type="text" name="ipv4_host" value="<?= h(smSetting('ipv4_host')) ?>" placeholder="v4.example.org" autocomplete="off" spellcheck="false" autocapitalize="off">
                 <small class="muted"><?= h(t('Kommt jemand per IPv6, sieht der Server seine IPv4 nicht. Mit einer Subdomain, die nur einen A-Eintrag (IPv4) hat und auf denselben Ordner zeigt, ermittelt „Meine IP-Adresse“ sie trotzdem, ohne fremden Dienst. Leer = auf Klick über ipify.org.')) ?></small></label>
@@ -137,9 +135,13 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
                     <label><input type="radio" name="scroll" value="<?= $k ?>"<?= $k === (smSetting('scroll') === 'endless' ? 'endless' : 'pages') ? ' checked' : '' ?>><span><?= h($v) ?></span></label>
 <?php endforeach; ?>
                 </div>
-                <small class="muted"><?= h(t('Beim Endlos-Scrollen ist jedes Nachladen eine Suche bei Brave (20 Treffer auf einmal).')) ?></small>
+                <small class="muted"><?= h(t('Beim Endlos-Scrollen ist jedes Nachladen eine Suche beim Suchdienst (20 Treffer auf einmal).')) ?></small>
             </fieldset>
 <?php $sp = smPrefs(null); require __DIR__ . '/_sortprefs.php'; ?>
+            <label class="switch"><input type="checkbox" name="thumbs" value="1"<?= smSetting('thumbs') === '1' ? ' checked' : '' ?>><span class="switch__ui"></span>
+                <span><?= h(t('Bilder neben den Treffern')) ?><br><small class="muted"><?= h(t('Kleine Vorschaubilder bei Alle und News und in der Kurzinfo am Rand.')) ?></small></span></label>
+            <label class="switch"><input type="checkbox" name="thumbs_v" value="1"<?= smSetting('thumbs_v') !== '0' ? ' checked' : '' ?>><span class="switch__ui"></span>
+                <span><?= h(t('Vorschaubilder bei Videos')) ?></span></label>
             <small class="muted"><?= h(t('Das ist der Standard für alle Konten. Jedes Konto kann es unter Einstellungen → Suche für sich ändern.')) ?></small>
         </section>
         <section class="panel">

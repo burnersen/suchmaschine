@@ -51,9 +51,9 @@ function smPageSettings(array $me, bool $post, string $adminTab = ''): void
                     if ($pv === smProvDefault() || !in_array($pv, smProvChoices((int)$me['id']), true)) unset($p['provider']);
                     else $p['provider'] = $pv;
                 }
-                $p['x_suggest'] = !empty($_POST['x_suggest']) ? 'on' : 'off';
-                $p['x_spell'] = !empty($_POST['x_spell']) ? 'on' : 'off';
-                $p['x_answer'] = in_array($_POST['x_answer'] ?? '', ['off', 'button', 'auto'], true) ? $_POST['x_answer'] : 'button';
+                unset($p['x_suggest'], $p['x_spell'], $p['x_answer']);   // legt seit 4.7.1 nur der Administrator fest
+                $p['thumbs'] = !empty($_POST['thumbs']);
+                $p['thumbs_v'] = !empty($_POST['thumbs_v']);
                 [$fbu, $fberr] = smFallbackFromPost();
                 if ($fberr !== '') $err = $fberr;
                 elseif ($fbu === '') unset($p['fallback']);

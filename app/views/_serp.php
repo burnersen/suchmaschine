@@ -26,7 +26,7 @@ require __DIR__ . '/_vars.php';
         <a href="<?= h(smUrl(['a' => 'settings', 'tab' => 'domains'])) ?>"><?= h(t('Listen bearbeiten')) ?></a></p>
 <?php endif; ?>
 <?php if (!empty($didyoumean)): ?>
-    <p class="serp__altered"><?= t('Meintest du: <a href="%s" data-load><strong>%s</strong></a>', h(smUrl(['q' => $didyoumean, 'exact' => null] + $base)), h($didyoumean)) ?></p>
+    <p class="serp__altered"><?= t('Meintest du: <a href="%s" data-load><strong>%s</strong></a>', h(smUrl(['q' => $didyoumean, 'exact' => null, 'p' => null] + $base)), h($didyoumean)) ?></p>
 <?php endif; ?>
 <?php if (!empty($answer)): ?>
     <section class="answer" data-answer="<?= h($answer['url']) ?>"<?= $answer['auto'] ? ' data-answer-auto' : '' ?> <?php $ansSrc = smProvName(smExProvider('answer'), 'badge'); ?> data-error="<?= h(t('%s konnte gerade keine Antwort liefern.', $ansSrc)) ?>">
@@ -38,7 +38,7 @@ require __DIR__ . '/_vars.php';
     </section>
 <?php endif; ?>
 <?php if (!empty($res['altered']) && !$exact): ?>
-    <p class="serp__altered"><?= t('Ergebnisse für <strong>%s</strong>', h($res['altered'])) ?><br>
+    <p class="serp__altered"><?= t('Ergebnisse für <a href="%s" data-load><strong>%s</strong></a>', h(smUrl(['q' => $res['altered'], 'exact' => null, 'p' => null] + $base)), h($res['altered'])) ?><br>
         <small><?= t('Stattdessen suchen nach <a href="%s">%s</a>', h(smUrl(['exact' => '1'] + $base)), h($q)) ?></small></p>
 <?php endif; ?>
 
@@ -67,7 +67,7 @@ require __DIR__ . '/_vars.php';
                 <a class="card card--news" href="<?= h($n['url']) ?>"<?= $rel . $target ?>>
                     <span class="card__src"><?php $fav = $n['favicon']; $host = $n['host']; require __DIR__ . '/_fav.php'; ?><?= h($n['source'] ?: $n['host']) ?></span>
                     <span class="card__title"><?= smHl($n['title']) ?></span>
-<?php if ($n['thumb']): ?><img class="card__img" src="<?= h($n['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
+<?php if ($n['thumb'] && !empty($prefs['thumbs'])): ?><img class="card__img" src="<?= h($n['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
                     <span class="card__meta"><?= h($n['age'] !== '' ? $n['age'] : smAgeText((int)($n['ts'] ?? 0))) ?></span>
                 </a>
 <?php endforeach; ?>
@@ -80,10 +80,12 @@ require __DIR__ . '/_vars.php';
             <div class="cards">
 <?php foreach (array_slice($res['videos'], 0, 4) as $v): ?>
                 <a class="card card--video" href="<?= h($v['url']) ?>"<?= $rel . $target ?>>
+<?php if (!empty($prefs['thumbs_v'])): ?>
                     <span class="card__thumb"><?php if ($v['thumb']): ?><img src="<?= h($v['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
                         <span class="play" aria-hidden="true"></span><?php if ($v['duration']): ?><span class="dur"><?= h($v['duration']) ?></span><?php endif; ?></span>
+<?php endif; ?>
                     <span class="card__title"><?= smHl($v['title']) ?></span>
-                    <span class="card__meta"><?= h(implode(' · ', array_filter([$v['host'], $v['creator'], $v['age']]))) ?></span>
+                    <span class="card__meta"><?= h(implode(' · ', array_filter([$v['host'], $v['creator'], $v['age'], empty($prefs['thumbs_v']) ? $v['duration'] : '']))) ?></span>
                 </a>
 <?php endforeach; ?>
             </div>

@@ -2,7 +2,7 @@
 /** Kurzinfo am Rand (nur Seite 1 bei „Alle“), so wie Brave sie liefert */ ?>
 <?php if (!empty($res['infobox'])): $ib = $res['infobox']; ?>
     <aside class="kp" aria-label="<?= h(t('Kurzinfo')) ?>">
-<?php if ($ib['thumb']): ?><img class="kp__img" src="<?= h($ib['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
+<?php if ($ib['thumb'] && !empty($prefs['thumbs'])): ?><img class="kp__img" src="<?= h($ib['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
         <h2 class="kp__title"><?= h($ib['title']) ?></h2>
 <?php if ($ib['subtitle']): ?><p class="kp__sub"><?= h($ib['subtitle']) ?></p><?php endif; ?>
 <?php if ($ib['desc']): ?><p class="kp__desc" data-clamp><?= h($ib['desc']) ?>
