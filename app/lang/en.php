@@ -149,6 +149,7 @@ return [
     // Startseite, Grundgerüst
     'Tipp: <kbd>/</kbd> springt ins Suchfeld' => 'Tip: <kbd>/</kbd> jumps to the search box',
     'Zur Startseite' => 'Home',
+    'Die Suche dauert diesmal etwas länger, die Treffer kommen gleich …' => 'This search is taking a little longer, the results are on their way …',
     'Design umschalten' => 'Switch theme',
     'Design: automatisch' => 'Theme: automatic',
     'Design: hell' => 'Theme: light',

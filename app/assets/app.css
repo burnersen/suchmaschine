@@ -361,6 +361,37 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .serp__error { max-width: var(--main, 652px); }
 .serp__cached { font-size: 12px; color: var(--text-3); margin: 20px 0 0; max-width: var(--main, 652px); }
 
+/* ---------- Platzhalter beim Suchen (app.js: skeleton), bis die neue Seite da ist ---------- */
+.is-skel main.serp, .is-skel .home__hint, .is-skel .home__help, .is-skel .home__fb, .is-skel .home__brave, .is-skel .home__tab { display: none; }
+.skel { flex: 1; width: 100%; padding: 16px 16px 40px; }
+@media (min-width: 1000px) { .skel { padding-left: var(--gutter); padding-right: 24px; } }
+.home .skel { flex: none; width: min(var(--main, 652px), 100%); padding: 0; margin-top: 34px; text-align: left; }
+.skel__note { max-width: var(--main, 652px); margin: 0; max-height: 0; overflow: hidden; opacity: 0; color: var(--text-2); font-size: 14px; line-height: 1.45;
+    transition: opacity .4s, max-height .4s, margin .4s; }
+.skel.is-slow .skel__note { max-height: 5em; margin-bottom: 18px; opacity: 1; }
+.skel__res { display: flex; gap: 16px; max-width: var(--main, 652px); margin-bottom: calc(30px * var(--gap, 1)); }
+.skel__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+.skel__head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.skel__dot, .skel__bar, .skel__thumb, .skel__tile { background: var(--line-2); animation: skel 1.4s ease-in-out infinite alternate; }
+.skel__dot { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
+.skel__bar { display: block; height: 12px; border-radius: 6px; width: 92%; }
+.skel__bar--site { width: 32%; height: 10px; }
+.skel__bar--title { width: 68%; height: 18px; border-radius: 9px; margin-bottom: 3px; }
+.skel__bar--short { width: 54%; }
+.skel__res:nth-child(3n) .skel__bar--title { width: 52%; }
+.skel__res:nth-child(3n+1) .skel__bar--title { width: 76%; }
+.skel__res:nth-child(odd) .skel__bar--short { width: 38%; }
+.skel__thumb { width: 92px; height: 92px; border-radius: 10px; flex-shrink: 0; margin-top: 10px; }
+.skel--videos .skel__thumb { width: 160px; height: 90px; }
+.skel__grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.skel__tile { height: 180px; flex: 1 1 200px; border-radius: 12px; }
+.skel__tile:nth-child(3n) { flex-basis: 140px; }
+.skel__tile:nth-child(4n+1) { flex-basis: 260px; }
+/* Leicht versetzt, damit es nach Bewegung aussieht und nicht nach Blinken */
+.skel__res:nth-child(odd) .skel__bar, .skel__res:nth-child(odd) .skel__dot, .skel__tile:nth-child(odd) { animation-delay: -.7s; }
+@keyframes skel { from { opacity: 1; } to { opacity: .45; } }
+@media (max-width: 600px) { .skel--videos .skel__thumb { width: 120px; height: 68px; } .skel__tile { height: 140px; } }
+
 .fav {
     position: relative; display: inline-grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
     background: var(--surface-2); border: 1px solid var(--line-2); overflow: hidden;
