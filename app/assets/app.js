@@ -1660,10 +1660,82 @@
         var vpClose = function () {
             if (vp.hidden) return;
             vp.hidden = true;
+            if (vpWatch) { clearInterval(vpWatch.t); vpWatch = null; }
+            clearTimeout(vpFallT);
             vpFrame.textContent = '';   // Rahmen weg, damit nichts weiterläuft
             body.style.overflow = '';
         };
         var vpCloseBtn = function () { vpClose(); layerClosed(vpClose); };
+
+        /* Viele Kanäle (Musik, Sport, Sender) verbieten das Abspielen auf fremden Seiten. YouTube zeigt dann im Rahmen nur
+           „Video nicht verfügbar“ mit einem Link, der zu YouTube führt (am Handy in die App). Der Player meldet das per
+           postMessage (enablejsapi=1): Dann erscheint ein eigener Hinweis mit Knopf, und das Video wird im Browser gemerkt,
+           damit es beim nächsten Mal gleich als „nur auf YouTube“ dasteht und direkt dort öffnet. */
+        var YKEY = 'sm.ytonly', vpWatch = null, vpFallT = 0;
+        var ytId = function (src) { var m = /youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})/.exec(src || ''); return m ? m[1] : ''; };
+        var ytOnly = function () { try { var l = JSON.parse(localStorage.getItem(YKEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+        var ytMark = function (el) {
+            el.removeAttribute('data-embed');
+            el.classList.add('is-ytonly');
+            var where = $('.video__meta, .card__meta', el) || $('.video__title, .card__title', el);
+            if (where && !$('.ytonly', el)) {
+                var b = document.createElement('span');
+                b.className = 'ytonly';
+                b.textContent = vp.getAttribute('data-label-ytonly');
+                where.appendChild(b);
+            }
+        };
+        var ytScan = function () {
+            var l = ytOnly();
+            if (!l.length) return;
+            $$('[data-embed]').forEach(function (el) { if (l.indexOf(ytId(el.getAttribute('data-embed'))) >= 0) ytMark(el); });
+        };
+        ytScan();
+        // Endlos-Scrollen hängt neue Videos an: die auch prüfen
+        if (window.MutationObserver) new MutationObserver(function () { ytScan(); }).observe(body, { childList: true, subtree: true });
+        var vpBlocked = function (code, el, href) {
+            var id = ytId(el.getAttribute('data-embed') || '');
+            if ((code === 101 || code === 150) && id) {
+                var l = ytOnly().filter(function (x) { return x !== id; });
+                l.unshift(id);
+                try { localStorage.setItem(YKEY, JSON.stringify(l.slice(0, 500))); } catch (e) {}
+            }
+            var box = document.createElement('div');
+            box.className = 'vplayer__blocked';
+            var p = document.createElement('p');
+            p.textContent = vp.getAttribute(code === 100 ? 'data-label-gone' : (code === 101 || code === 150 ? 'data-label-blocked' : 'data-label-error')).replace('%s', String(code));
+            var go = document.createElement('a');
+            go.className = 'btn btn--primary';
+            go.href = href;
+            go.rel = 'noopener noreferrer';
+            go.textContent = vp.getAttribute('data-label-go');
+            box.appendChild(p);
+            if (code !== 100) box.appendChild(go);
+            vpFrame.textContent = '';
+            vpFrame.appendChild(box);
+            if (code === 101 || code === 150) ytMark(el);
+            if (code === 100) return;
+            // Weiter zum normalen YouTube (am Handy je nach Einstellung die App). Ersetzt den Verlaufseintrag des Players,
+            // die Zurück-Taste führt also wieder zu den Treffern. Schließt man vorher, bleibt man hier.
+            vpFallT = setTimeout(function () {
+                if (vp.hidden) return;
+                vp.hidden = true;
+                vpFrame.textContent = '';
+                body.style.overflow = '';
+                var li = layers.indexOf(vpClose);
+                if (li >= 0) layers.splice(li, 1);
+                location.replace(href);
+            }, 1800);
+        };
+        window.addEventListener('message', function (ev) {
+            if (!vpWatch || !/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(ev.origin)) return;
+            var d;
+            try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
+            if (!d || typeof d !== 'object') return;
+            vpWatch.heard = true;
+            if (d.event === 'onError') { var w = vpWatch; vpWatch = null; clearInterval(w.t); vpBlocked(parseInt(d.info, 10) || 0, w.el, w.href); }
+            else if (d.event === 'onReady' || (d.event === 'infoDelivery' && d.info && d.info.playerState === 1)) { /* läuft */ }
+        });
         document.addEventListener('click', function (ev) {
             var el = ev.target.closest ? ev.target.closest('[data-embed]') : null;
             if (!el || !plainClick(ev) || ev.target.closest('.resmenu, [data-resmenu]')) return;
@@ -1672,8 +1744,24 @@
             if (!a || !a.contains(ev.target)) return;
             ev.preventDefault();
             var f = document.createElement('iframe');
-            f.src = el.getAttribute('data-embed');
+            var src = el.getAttribute('data-embed');
+            var yt = ytId(src) !== '';
+            // YouTube: Rückmeldungen des Players (Fehler) an diese Seite, am iPhone im Rahmen abspielen statt sofort im Vollbild
+            if (yt) src += '&enablejsapi=1&playsinline=1&origin=' + encodeURIComponent(location.origin);
+            f.src = src;
             f.title = el.getAttribute('data-embed-title') || '';
+            if (vpWatch) clearInterval(vpWatch.t);
+            vpWatch = null;
+            if (yt) {
+                var w = vpWatch = { el: el, href: a.href, heard: false, n: 0, t: 0 };
+                // Der Player hört erst zu, wenn man sich meldet. Bis er antwortet, kurz hintereinander anklopfen.
+                var knock = function () {
+                    if (w.heard || ++w.n > 40 || !f.contentWindow) { clearInterval(w.t); return; }
+                    try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), 'https://' + new URL(f.src).host); } catch (e) {}
+                };
+                f.addEventListener('load', knock);
+                w.t = setInterval(knock, 250);
+            }
             f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
             f.setAttribute('allowfullscreen', '');
             f.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -1693,6 +1781,8 @@
         };
         $('[data-vp-close]', vp).addEventListener('click', vpCloseBtn);
         $('[data-vp-full]', vp).addEventListener('click', vpFull);
+        // iPhone kennt kein Vollbild für Seitenteile: Knopf weg, Vollbild gibt es dort über den Knopf im Player von YouTube
+        if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('[data-vp-full]', vp).hidden = true;
         vp.addEventListener('click', function (ev) { if (ev.target === vp) vpCloseBtn(); });
         document.addEventListener('keydown', function (ev) {
             if (vp.hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
