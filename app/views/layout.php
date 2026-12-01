@@ -48,7 +48,7 @@ $offKey = $offcopy || !empty($offline) ? '' : smOfflineKey($me);
 <?php endforeach; ?>
 </head>
 <?php $tick = false; try { $tick = !$offcopy && smHasUsersSafe() && smBangDue(); } catch (Throwable $e) {} ?>
-<body class="<?= $home ? 'is-home' : ($bare ? 'is-bare' : 'is-page') ?>"<?= smPrefs($me ?? null)['newtab'] ? ' data-newtab' : '' ?><?= $tick ? ' data-tick="' . h(smUrl(['a' => 'bangtick'])) . '"' : '' ?><?= empty($offline) ? ' data-sw="' . h(smUrl(['a' => 'sw'])) . '"' : '' ?><?= $offKey !== '' ? ' data-offkey="' . h($offKey) . '" data-offpack="' . h(smUrl(['a' => 'tools', 'offpack' => 1])) . '"' : '' ?>>
+<body class="<?= $home ? 'is-home' : ($bare ? 'is-bare' : 'is-page') ?>"<?= smPrefs($me ?? null)['newtab'] ? ' data-newtab' : '' ?><?= $me && !$bare && !$offcopy ? ' data-skel="' . h(t('Die Suche dauert diesmal etwas länger, die Treffer kommen gleich …')) . '"' : '' ?><?= $tick ? ' data-tick="' . h(smUrl(['a' => 'bangtick'])) . '"' : '' ?><?= empty($offline) ? ' data-sw="' . h(smUrl(['a' => 'sw'])) . '"' : '' ?><?= $offKey !== '' ? ' data-offkey="' . h($offKey) . '" data-offpack="' . h(smUrl(['a' => 'tools', 'offpack' => 1])) . '"' : '' ?>>
 <div class="progress" aria-hidden="true"></div>
 <?php if (!$bare): ?>
 <header class="top<?= isset($q) ? ' top--results' : '' ?>">

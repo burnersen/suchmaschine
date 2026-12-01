@@ -51,6 +51,99 @@
         a.addEventListener('click', function (ev) { if (plainClick(ev)) loading(true); });
     });
 
+    /* ---------- Platzhalter beim Suchen: Manche Dienste brauchen live mehrere Sekunden (DataForSEO fragt Google in dem Moment ab).
+       Bis die neue Seite da ist, zeigt die alte sofort graue Platzhalter statt der alten Treffer, nach ein paar Sekunden mit einem Hinweis.
+       Nur für Konten (data-skel): Gäste werden ohnehin gleich zu ihrer Suchmaschine weitergeschickt. ---------- */
+    var skelText = body.getAttribute('data-skel'), skelT = 0;
+    // Führt die Adresse zu einer Trefferseite hier? Bangs und eingefügte Adressen gehen woandershin, Aktionen (?a=…) auch.
+    function skelUrl(href) {
+        var u;
+        try { u = new URL(href, location.href); } catch (e) { return null; }
+        if (u.origin !== location.origin || u.searchParams.has('a') || u.searchParams.has('part')) return null;
+        var q = (u.searchParams.get('q') || '').trim();
+        if (!q || /(^|\s)![^\s!]/.test(q) || /^https?:\/\//i.test(q) || /^[^\s\/]+\.[a-z]{2,}(\/\S*)?$/i.test(q)) return null;
+        return u;
+    }
+    function skelBar(cls) { var s = document.createElement('span'); s.className = 'skel__bar' + (cls ? ' skel__bar--' + cls : ''); return s; }
+    function skelDiv(cls) { var d = document.createElement('div'); d.className = cls; return d; }
+    function skeleton(href) {
+        if (skelText === null || $('.skel')) return false;
+        var u = skelUrl(href);
+        if (!u) return false;
+        var serp = $('main.serp'), home = $('main.home');
+        if (!serp && !home) return false;
+        var kind = u.searchParams.get('t') || 'web';
+        if (['web', 'images', 'news', 'videos'].indexOf(kind) < 0) kind = 'web';
+        var box = skelDiv('skel skel--' + kind);
+        box.setAttribute('role', 'status');
+        box.setAttribute('aria-busy', 'true');
+        var note = document.createElement('p');
+        note.className = 'skel__note';
+        note.textContent = skelText;
+        box.appendChild(note);
+        if (kind === 'images') {
+            var grid = skelDiv('skel__grid');
+            for (var g = 0; g < 18; g++) grid.appendChild(skelDiv('skel__tile'));
+            box.appendChild(grid);
+        } else {
+            for (var i = 0; i < 6; i++) {
+                var row = skelDiv('skel__res'), text = skelDiv('skel__text'), head = skelDiv('skel__head');
+                head.appendChild(skelDiv('skel__dot'));
+                head.appendChild(skelBar('site'));
+                text.appendChild(head);
+                text.appendChild(skelBar('title'));
+                text.appendChild(skelBar());
+                text.appendChild(skelBar('short'));
+                row.appendChild(text);
+                if (kind !== 'web') row.appendChild(skelDiv('skel__thumb'));
+                box.appendChild(row);
+            }
+        }
+        if (serp) {
+            serp.parentNode.insertBefore(box, serp);
+            window.scrollTo(0, 0);
+        } else {
+            home.appendChild(box);
+        }
+        body.classList.add('is-skel');
+        // Der Hinweis kommt erst, wenn es dauert: bei schnellen Diensten sieht man ihn nie
+        skelT = setTimeout(function () { box.classList.add('is-slow'); }, 2500);
+        return true;
+    }
+    function skelOff() {
+        clearTimeout(skelT);
+        var s = $('.skel');
+        if (s) s.parentNode.removeChild(s);
+        body.classList.remove('is-skel');
+    }
+    // Zurück-Taste: Der Browser zeigt die Seite aus seinem Speicher wieder, dann ohne Platzhalter
+    window.addEventListener('pageshow', skelOff);
+    // Ausgefüllte Adresse eines Formulars mit GET (Suchfeld, Filter)
+    function formUrl(f, btn) {
+        if (!f || (f.method || 'get').toLowerCase() !== 'get' || !window.URLSearchParams || !window.FormData) return '';
+        var p = new URLSearchParams();
+        new FormData(f).forEach(function (v, k) { if (typeof v === 'string') p.append(k, v); });
+        if (btn && btn.name) p.append(btn.name, btn.value);
+        var u = new URL(f.action || location.href, location.href);
+        u.search = p.toString();
+        return u.href;
+    }
+    if (skelText !== null) {
+        // Läuft nach den Handlern der Formulare und Links: Was die schon abgefangen haben (leeres Feld, doppelt abgeschickt), bleibt, wie es ist
+        document.addEventListener('submit', function (ev) {
+            if (!ev.defaultPrevented) skeleton(formUrl(ev.target, ev.submitter));
+        });
+        document.addEventListener('click', function (ev) {
+            if (ev.defaultPrevented || !plainClick(ev)) return;
+            var a = ev.target.closest && ev.target.closest('a[href]');
+            if (!a || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+            if (skeleton(a.href) && a.classList.contains('tabs__tab')) {
+                $$('.tabs__tab.is-active').forEach(function (t) { t.classList.remove('is-active'); });
+                a.classList.add('is-active');
+            }
+        });
+    }
+
     // „Links in neuem Tab öffnen“: gilt für jeden Link nach draußen, egal wo er steht (Treffer, Wetter, Kurzinfo, Hilfe …).
     // Läuft vor allen anderen Klick-Handlern, damit niemand den Link vorher im selben Tab öffnet.
     var newTab = body.hasAttribute('data-newtab');
@@ -505,12 +598,12 @@
 
     // Filter in der Trefferliste ohne OK-Knopf: Auswahl wirkt sofort, ein Zeitraum, sobald beide Tage stehen (oder einer, mit Enter)
     $$('.tools__form select').forEach(function (s) {
-        s.addEventListener('change', function () { loading(true); s.form.submit(); });
+        s.addEventListener('change', function () { loading(true); skeleton(formUrl(s.form)); s.form.submit(); });
     });
     $$('.tools__form--range').forEach(function (f) {
         var d = $$('input[type="date"]', f);
         d.forEach(function (i) {
-            i.addEventListener('change', function () { if (d.every(function (x) { return x.value; })) { loading(true); f.submit(); } });
+            i.addEventListener('change', function () { if (d.every(function (x) { return x.value; })) { loading(true); skeleton(formUrl(f)); f.submit(); } });
         });
     });
 
@@ -1127,7 +1220,7 @@
         }
         else if (k === 'ArrowRight' || k === 'ArrowLeft') {
             var p = $(k === 'ArrowRight' ? '.pager a[rel="next"]' : '.pager a[rel="prev"]');
-            if (p) { ev.preventDefault(); loading(true); location.href = p.href; }
+            if (p) { ev.preventDefault(); loading(true); skeleton(p.href); location.href = p.href; }
         }
     });
     // Mit der Maus gewählt: dort weitermachen
