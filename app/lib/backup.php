@@ -39,6 +39,12 @@ function smBackupData(): array
         'shortlinks' => smQ('SELECT code, url, user_id, created, hits, title, expires, max_hits, pass, active, updated, note, last_hit FROM shortlinks ORDER BY created')->fetchAll(),
         'short_days' => smQ('SELECT code, day, n FROM short_days ORDER BY day')->fetchAll(),
         'usage'      => smQ('SELECT day, provider, kind, user_id, credits, req FROM usage_log ORDER BY day')->fetchAll(),
+        // Eigene Playlists (ab 4.10): Ordner, Playlists, Titel
+        'playlists'  => [
+            'folders' => smQ('SELECT id, user_id, parent, name, created FROM pl_folders ORDER BY id')->fetchAll(),
+            'lists'   => smQ('SELECT id, user_id, folder, name, created, updated FROM pl_lists ORDER BY id')->fetchAll(),
+            'items'   => smQ('SELECT list_id, pos, url, title, author, added FROM pl_items ORDER BY list_id, pos, id')->fetchAll(),
+        ],
         'files'      => $files,
     ];
 }
@@ -175,6 +181,36 @@ function smBackupRestore(array $d): string
             if (!preg_match('/^[a-z]{1,10}$/', (string)($r['kind'] ?? ''))) continue;
             smQ('INSERT OR IGNORE INTO usage_log (day, provider, kind, user_id, credits, req) VALUES (?, ?, ?, ?, ?, ?)',
                 [$r['day'], $r['provider'], $r['kind'], max(-1, (int)($r['user_id'] ?? 0)), max(0.0, (float)($r['credits'] ?? 0)), max(0, (int)($r['req'] ?? 0))]);
+        }
+        // Playlists: nur, wenn die Sicherung welche kennt (ältere Sicherungen lassen die vorhandenen stehen)
+        if (is_array($d['playlists'] ?? null)) {
+            $pl = $d['playlists'];
+            foreach (['pl_items', 'pl_lists', 'pl_folders'] as $tb) $db->exec('DELETE FROM ' . $tb);
+            $fids = [];
+            foreach ((array)($pl['folders'] ?? []) as $r) {
+                if (!is_array($r) || (int)($r['id'] ?? 0) < 1 || !isset($users[(int)($r['user_id'] ?? 0)]) || smPlName($r['name'] ?? '') === '') continue;
+                $fids[(int)$r['id']] = (int)$r['user_id'];
+            }
+            foreach ((array)($pl['folders'] ?? []) as $r) {
+                if (!isset($fids[(int)($r['id'] ?? 0)])) continue;
+                $parent = (int)($r['parent'] ?? 0);
+                if (($fids[$parent] ?? 0) !== (int)$r['user_id']) $parent = 0;
+                smQ('INSERT OR IGNORE INTO pl_folders (id, user_id, parent, name, created) VALUES (?, ?, ?, ?, ?)', [(int)$r['id'], (int)$r['user_id'], $parent, smPlName($r['name']), max(0, (int)($r['created'] ?? 0))]);
+            }
+            $lids = [];
+            foreach ((array)($pl['lists'] ?? []) as $r) {
+                if (!is_array($r) || (int)($r['id'] ?? 0) < 1 || !isset($users[(int)($r['user_id'] ?? 0)]) || smPlName($r['name'] ?? '') === '') continue;
+                $folder = (int)($r['folder'] ?? 0);
+                if (($fids[$folder] ?? 0) !== (int)$r['user_id']) $folder = 0;
+                $lids[(int)$r['id']] = true;
+                smQ('INSERT OR IGNORE INTO pl_lists (id, user_id, folder, name, created, updated) VALUES (?, ?, ?, ?, ?, ?)',
+                    [(int)$r['id'], (int)$r['user_id'], $folder, smPlName($r['name']), max(0, (int)($r['created'] ?? 0)), max(0, (int)($r['updated'] ?? 0))]);
+            }
+            foreach ((array)($pl['items'] ?? []) as $r) {
+                if (!is_array($r) || !isset($lids[(int)($r['list_id'] ?? 0)]) || !smWatchParse((string)($r['url'] ?? ''))) continue;
+                smQ('INSERT INTO pl_items (list_id, pos, url, title, author, added) VALUES (?, ?, ?, ?, ?, ?)', [(int)$r['list_id'], (int)($r['pos'] ?? 0), (string)$r['url'],
+                    mb_substr(smPlain((string)($r['title'] ?? '')), 0, 200), mb_substr(smPlain((string)($r['author'] ?? '')), 0, 120), max(0, (int)($r['added'] ?? 0))]);
+            }
         }
         $db->exec('DELETE FROM cache');
         $db->exec('DELETE FROM pstat');

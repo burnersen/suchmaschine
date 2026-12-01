@@ -1797,9 +1797,83 @@
        Befehlen wie bei der IFrame-API von YouTube (playVideoAt, nextVideo, setShuffle …), ohne fremdes Skript auf dieser Seite.
        Gesperrte Videos in einer Playlist werden übersprungen, Zufall und Wiederholen bleiben gemerkt, ebenso die Stelle in der Playlist. */
     var wt = $('[data-watch]');
+
+    /* ----- Eigene Playlist, gemischt (data-own-step): ein Titel pro Seite. Weiter geht es, wenn der Player das Ende meldet
+       (YouTube über das Ereignis „smwatch“ aus dem Block darunter, Vimeo über seine postMessage-Schnittstelle), sonst mit „Weiter“.
+       Zufall und Wiederholen teilen sich die Einstellung mit dem YouTube-Player (sm.watch). ----- */
+    if (wt && wt.hasAttribute('data-own-step')) (function () {
+        var base = wt.getAttribute('data-own-base'), i = parseInt(wt.getAttribute('data-own-i'), 10) || 0, n = parseInt(wt.getAttribute('data-own-n'), 10) || 1;
+        var PREF = 'sm.watch', pref = { shuffle: false, loop: false };
+        try { pref = JSON.parse(localStorage.getItem(PREF) || '') || pref; } catch (e) { /* nichts gemerkt */ }
+        // Übersprungene hintereinander (nicht abspielbar): zählt mit, damit eine Liste voller gesperrter Titel nicht endlos kreist
+        var skips = parseInt(new URL(location.href).searchParams.get('skip') || '0', 10) || 0;
+        function url(k, skip) { return base + (k ? '&i=' + k : '') + (skip ? '&skip=' + skip : ''); }
+        function nextIndex() {
+            if (n < 2) return pref.loop ? 0 : -1;
+            if (pref.shuffle) { var r = Math.floor(Math.random() * (n - 1)); return r >= i ? r + 1 : r; }
+            return i + 1 < n ? i + 1 : (pref.loop ? 0 : -1);
+        }
+        function go(k, skip) { if (k >= 0) location.href = url(k, skip); }
+        function next(skip) { go(nextIndex(), skip); }
+        function prev() { go(i > 0 ? i - 1 : (pref.loop ? n - 1 : 0)); }
+        var nextA = $('[data-own-go="next"]', wt), prevA = $('[data-own-go="prev"]', wt);
+        if (nextA) nextA.addEventListener('click', function (ev) { ev.preventDefault(); next(); });
+        if (prevA) prevA.addEventListener('click', function (ev) { ev.preventDefault(); prev(); });
+        $$('[data-own-toggle]', wt).forEach(function (b) {
+            var k = b.getAttribute('data-own-toggle');
+            b.setAttribute('aria-pressed', pref[k] ? 'true' : 'false');
+            b.addEventListener('click', function () {
+                pref[k] = !pref[k];
+                b.setAttribute('aria-pressed', pref[k] ? 'true' : 'false');
+                try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) {}
+            });
+        });
+        wt.addEventListener('smwatch', function (ev) {
+            if (ev.detail === 'end') next();
+            else if (ev.detail === 'skip' && skips + 1 < n) next(skips + 1);
+        });
+        // Vimeo meldet das Ende, wenn man sich dafür anmeldet
+        var fr = $('[data-watch-frame] iframe', wt), VIMEO = 'https://player.vimeo.com';
+        if (fr && wt.getAttribute('data-own-svc') === 'vimeo') {
+            var hello = function () { try { fr.contentWindow.postMessage(JSON.stringify({ method: 'addEventListener', value: 'finish' }), VIMEO); } catch (e) {} };
+            fr.addEventListener('load', hello);
+            window.addEventListener('message', function (ev) {
+                if (ev.origin !== VIMEO || ev.source !== fr.contentWindow) return;
+                var d;
+                try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
+                if (d && d.event === 'ready') hello();
+                if (d && d.event === 'finish') next();
+            });
+        }
+        // N und P: nächster und voriger Titel der eigenen Playlist (vor den Tasten des YouTube-Players, außer in einer YouTube-Playlist als Titel)
+        var sub = wt.getAttribute('data-own-sub') === '1';
+        window.addEventListener('keydown', function (ev) {
+            var t = ev.target, k = ev.key;
+            if (sub || ev.altKey || ev.metaKey || ev.ctrlKey || (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) return;
+            if (k === 'n' || k === 'N') next();
+            else if (k === 'p' || k === 'P') prev();
+            else return;
+            ev.preventDefault();
+            ev.stopPropagation();
+        }, true);
+        // Suche in der Liste
+        var find = $('[data-own-find]', wt), items = $('[data-own-items]', wt);
+        if (find && items) {
+            find.addEventListener('input', function () {
+                var q = find.value.trim().toLowerCase();
+                $$('li', items).forEach(function (li) { li.hidden = q !== '' && li.textContent.toLowerCase().indexOf(q) < 0; });
+            });
+            var cur = $('.is-current', items);
+            if (cur) items.scrollTop = cur.offsetTop - items.offsetTop - items.clientHeight / 3;
+        }
+    })();
+
     if (wt && wt.hasAttribute('data-api')) (function () {
         var f = $('[data-watch-frame] iframe', wt), itemsEl = $('[data-watch-items]', wt), YT = 'https://www.youtube-nocookie.com';
         var listId = wt.getAttribute('data-list'), PREF = 'sm.watch', SPOT = 'sm.watchpos';
+        // Eigene Playlist (data-own): merken unter ihrer Nummer, Start an der gewählten Stelle (data-start)
+        var spotKey = listId || wt.getAttribute('data-own') || '', startAt = parseInt(wt.getAttribute('data-start') || '0', 10) || 0;
+        var ownStep = wt.hasAttribute('data-own-step');
         var st = { list: [], index: -1, id: '', heard: false, n: 0, errs: 0, applied: false };
         var info = {}, asked = {};
         var lab = function (k) { return wt.getAttribute('data-label-' + k) || ''; };
@@ -1809,6 +1883,8 @@
         // Was der Server schon kennt (die ersten 15 aus dem Feed von YouTube)
         if (itemsEl) $$('[data-id]', itemsEl).forEach(function (b) {
             var img = $('img', b);
+            // Ohne Titel (eigene Playlist, Titel beim Hinzufügen nicht bekommen): später beim eigenen Server nachfragen
+            if (!$('.witem__title', b).textContent) return;
             info[b.getAttribute('data-id')] = { title: $('.witem__title', b).textContent, author: $('.witem__by', b).textContent, thumb: img ? img.getAttribute('src') : '' };
         });
         function send(func, args) {
@@ -1902,6 +1978,13 @@
             $('[data-watch-page]', wt).href = page;
             var cp = $('[data-watch-copy]', wt);
             if (cp) cp.setAttribute('data-copy-text', page);
+            // „Zur Playlist“ nimmt immer das Video, das gerade läuft
+            var pu = $('[data-pl-u]', wt);
+            if (pu && !ownStep) {
+                pu.value = 'https://www.youtube.com/watch?v=' + st.id;
+                $('[data-pl-t]', wt).value = d.title || '';
+                $('[data-pl-au]', wt).value = d.author || '';
+            }
         }
         function apply() {
             if (st.applied || !st.list.length) return;
@@ -1909,8 +1992,10 @@
             if (pref.shuffle) send('setShuffle', [true]);
             if (pref.loop) send('setLoop', [true]);
             $$('[data-watch-toggle]', wt).forEach(function (b) { b.setAttribute('aria-pressed', pref[b.getAttribute('data-watch-toggle')] ? 'true' : 'false'); });
+            // Eigene Playlist ab einer bestimmten Stelle
+            if (startAt > 0 && startAt < st.list.length) { send('playVideoAt', [startAt]); startAt = 0; return; }
             // Nur Playlist ohne bestimmtes Video geöffnet: anbieten, wo es beim letzten Mal war
-            var spot = load(SPOT, {})[listId];
+            var spot = load(SPOT, {})[spotKey];
             var rb = $('[data-watch-resume]', wt);
             if (rb && spot && !wt.getAttribute('data-vid') && spot.i > 0 && spot.i < st.list.length && st.index <= 0) {
                 st.resume = spot.i;
@@ -1927,9 +2012,9 @@
             rb.textContent = '▶ ' + lab('resume').replace('%s', String(st.resume + 1)) + (d && d.title ? ': ' + d.title : '');
         }
         function remember() {
-            if (!listId || st.index < 0) return;
+            if (!spotKey || st.index < 0) return;
             var all = load(SPOT, {});
-            all[listId] = { i: st.index, id: st.id, t: Date.now() };
+            all[spotKey] = { i: st.index, id: st.id, t: Date.now() };
             var keys = Object.keys(all).sort(function (a, b) { return all[b].t - all[a].t; });
             keys.slice(50).forEach(function (k) { delete all[k]; });
             save(SPOT, all);
@@ -1941,6 +2026,8 @@
                 b.classList.add('is-blocked');
                 if (ytOnly && !$('.ytonly', b)) { var s = document.createElement('span'); s.className = 'ytonly'; s.textContent = lab('ytonly'); $('.witem__text', b).appendChild(s); }
             }
+            // Eigene gemischte Playlist: der nächste Titel kommt auf einer neuen Seite
+            if (ownStep) { toast(lab('skip')); setTimeout(function () { wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'skip' })); }, 900); return; }
             // In einer Playlist einfach weiter, solange nicht alles hintereinander scheitert
             if (st.list.length > 1 && ++st.errs < 4) {
                 toast(lab('skip'));
@@ -2006,8 +2093,12 @@
             if (typeof i.playbackRate === 'number') st.rate = i.playbackRate;
             if (typeof i.playerState === 'number') {
                 if (i.playerState !== st.state && st.state === 1) { st.time = now(); st.at = Date.now(); }
+                // Zu Ende: Schlaftimer „am Ende des Titels“ hält an, sonst darf eine eigene Playlist weiter
+                if (i.playerState === 0 && st.state !== 0) {
+                    if (sleep.end) sleepNow();
+                    else wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'end' }));
+                }
                 st.state = i.playerState;
-                if (i.playerState === 0 && sleep.end) sleepNow();
             }
             // Schlaftimer „Ende des Titels“: in einer Playlist beginnt gleich der nächste, den anhalten
             if (changed && sleep.end && sleep.id && st.id !== sleep.id) sleepNow();

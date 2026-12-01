@@ -102,7 +102,7 @@ $pages = [
     '', '?a=help', '?a=tools', '?a=settings', '?a=admin', '?q=2%2B3*4', '?q=10+km+in+meilen', '?q=feiertage+2026', '?q=w%C3%BCrfel', '?q=passwort',
     '?q=timer+5+min', '?q=stoppuhr', '?q=kw', '?q=m%C3%BCnze', '?q=qr+hallo', '?a=asset&f=app.css', '?a=asset&f=app.js', '?a=manifest', '?a=sw', '?a=offline', '?a=opensearch', '?a=pics&u=https%3A%2F%2Fexample.invalid%2F',
     '?a=appicon&s=192', '?a=qr&d=hallo', '?a=export',
-    '?a=watch&u=https%3A%2F%2Fwww.twitch.tv%2Fvideos%2F123456789', '?a=watch&u=https%3A%2F%2Ftube.example.org%2Fw%2Fp%2F9c9de5e8-0a1b-484a-b099-e80766180a6d', '?a=watch&titles=1&titles=',
+    '?a=watch&u=https%3A%2F%2Fwww.twitch.tv%2Fvideos%2F123456789', '?a=watch&u=https%3A%2F%2Ftube.example.org%2Fw%2Fp%2F9c9de5e8-0a1b-484a-b099-e80766180a6d', '?a=watch&titles=1&titles=', '?a=playlists', '?a=playlists&add=x',
 ];
 foreach (array_keys(smokeSettingsTabs()) as $t) $pages[] = '?a=settings&tab=' . $t;
 foreach (['users', 'providers', 'usage', 'look', 'bangs', 'tools', 'config', 'backup', 'update'] as $t) $pages[] = '?a=admin&tab=' . $t;
@@ -252,6 +252,37 @@ check('Standard für alle: Administrator sieht ihn sofort', preg_match('/a=look&
 check('Einstellungen speichern', $st === 303, 'HTTP ' . $st);
 [$st, , $loc] = req($base . '?a=tools&tool=kurzlinks', ['csrf' => csrf($html), 'do' => 'short_add', 'url' => 'https://example.org/ein/langer/pfad']);
 check('Kurzlink anlegen', $st === 303 && strpos($loc, 'tool=kurzlinks') !== false, 'HTTP ' . $st . ' ' . $loc);
+
+// Eigene Playlists: Ordner, Playlist, Titel, abspielen, Link einfügen zeigt das Menü mit „Abspielen“
+[, $html] = req($base . '?a=playlists');
+check('Playlists: Übersicht', strpos($html, 'pl__new') !== false);
+[$st, , $loc] = req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'newfolder', 'f' => '0', 'name' => 'Arbeit']);
+check('Playlists: Ordner anlegen', $st === 303 && preg_match('/[?&]f=(\d+)/', $loc, $fm), 'HTTP ' . $st . ' ' . $loc);
+[$st, , $loc] = req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'newlist', 'f' => $fm[1] ?? '0', 'name' => 'Sitztanz']);
+check('Playlists: Playlist im Ordner anlegen', $st === 303 && preg_match('/[?&]id=(\d+)/', $loc, $lm), 'HTTP ' . $st . ' ' . $loc);
+$plid = $lm[1] ?? '0';
+foreach (['https://www.youtube.com/watch?v=6B6z9Ue8ifo', 'https://youtu.be/abcdefghijk'] as $k => $u) {
+    req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'add', 'id' => $plid, 'u' => $u, 't' => 'Lied ' . ($k + 1), 'au' => 'Kanal']);
+}
+[$st, $pg] = req($base . '?a=playlists&id=' . $plid);
+check('Playlists: Seite mit zwei Titeln', $st === 200 && substr_count($pg, 'class="pl__item"') === 2 && strpos($pg, 'Lied 2') !== false);
+[$st, $pg] = req($base . '?a=watch&pl=' . $plid . '&i=1');
+check('Playlists: nur YouTube, ein Player mit der ganzen Liste ab Titel 2', $st === 200 && strpos($pg, 'embed/6B6z9Ue8ifo?') !== false && strpos($pg, 'playlist=abcdefghijk') !== false
+    && strpos($pg, 'data-start="1"') !== false && substr_count($pg, 'class="witem"') === 2);
+req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'add', 'id' => $plid, 'u' => 'https://vimeo.com/76979871', 't' => 'Vimeo-Film']);
+[$st, $pg] = req($base . '?a=watch&pl=' . $plid . '&i=2');
+check('Playlists: gemischt, ein Titel pro Seite mit Liste daneben', $st === 200 && strpos($pg, 'data-own-step') !== false && strpos($pg, 'player.vimeo.com/video/76979871') !== false
+    && substr_count($pg, '<a class="witem') === 3 && substr_count($pg, 'aria-current="true"') === 1, 'HTTP ' . $st);
+[$st, $pg] = req($base . '?a=watch&pl=999999');
+check('Playlists: fremde oder fehlende Playlist', $st === 303, 'HTTP ' . $st);
+[$st, $pg] = req($base . '?q=' . rawurlencode('https://youtu.be/abcdefghijk'));
+check('Link eingefügt: Menü mit „Abspielen“ ganz oben und „Zur Playlist“', $st === 200 && strpos($pg, 'a=watch&amp;u=https%3A%2F%2Fyoutu.be%2Fabcdefghijk') !== false
+    && strpos($pg, 'a=playlists&amp;add=') !== false && strpos($pg, 'a=watch') < strpos($pg, 'a=read'), 'HTTP ' . $st);
+[$st, $pg] = req($base . '?a=playlists&add=' . rawurlencode('https://youtu.be/abcdefghijk') . '&t=Hallo&back=' . rawurlencode('?a=help'));
+check('Playlists: „Zu welcher Playlist?“ mit Auswahl und neuer Playlist', $st === 200 && strpos($pg, 'name="newname"') !== false && strpos($pg, 'Arbeit › Sitztanz') !== false);
+req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'delfolder', 'id' => $fm[1] ?? '0']);
+[, $pg] = req($base . '?a=playlists');
+check('Playlists: Ordner gelöscht, Playlist bleibt (eine Ebene höher)', strpos($pg, 'Sitztanz') !== false && strpos($pg, '>Arbeit<') === false);
 
 // Schnittstelle der Werkzeug-Apps (ohne Netz): Kurzlinks, Schnipsel, .htpasswd, unbekannte Aktion
 $api = function (string $action, array $data) use ($base, $html): array {

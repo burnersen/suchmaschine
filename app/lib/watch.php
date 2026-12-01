@@ -180,6 +180,10 @@ function smServeWatchTitles(?array $me): void
 function smPageWatch(?array $me): void
 {
     if (isset($_GET['titles'])) smServeWatchTitles($me);
+    if (isset($_GET['pl']) && $me) {
+        smPageWatchList($me);
+        return;
+    }
     $u = trim((string)($_GET['u'] ?? ''));
     $w = smWatchParse($u);
     if ($w === null) smRedirect($u !== '' ? smUrl(['q' => $u, 'web' => '1']) : smBase());
@@ -194,5 +198,54 @@ function smPageWatch(?array $me): void
     $name = smWatchNames()[$w['svc']] ?? $w['svc'];
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     smRender('watch', ['me' => $me, 'prefs' => smPrefs($me), 'w' => $w, 'info' => $info, 'items' => $items, 'listTitle' => $listTitle, 'svcName' => $name,
+                       'own' => null, 'plPick' => $me ? smPlPicker((int)$me['id']) : null,
                        'title' => ($info['title'] !== '' ? $info['title'] : $name) . ' – ' . smSiteName()]);
+}
+
+/**
+ * Eigene Playlist abspielen: ?a=watch&pl=<Nummer>[&i=<Stelle ab 0>]
+ * Nur YouTube-Videos (bis 200): ein einziger YouTube-Player mit der ganzen Liste, wie bei einer Playlist von YouTube
+ * (Vor, Zurück, Zufall, Wiederholen, gesperrte überspringen, ohne neu zu laden).
+ * Gemischt (Vimeo, SoundCloud, YouTube-Playlists …): ein Titel pro Seite, die Liste daneben, am Ende geht es von selbst weiter,
+ * wo der Player das meldet (YouTube, Vimeo), sonst mit „Weiter“.
+ */
+function smPageWatchList(array $me): void
+{
+    $uid = (int)$me['id'];
+    $pl = smPlList($uid, (int)$_GET['pl']);
+    if (!$pl) {
+        smFlash('error', t('Diese Playlist gibt es nicht (mehr).'));
+        smRedirect(smUrl(['a' => 'playlists']));
+    }
+    $items = [];
+    foreach (smPlItems($pl['id']) as $r) {
+        $w = smWatchParse($r['url']);
+        if ($w) $items[] = $r + ['w' => $w, 'thumb' => $w['api'] && $w['id'] !== '' ? smWatchThumb($w['id']) : ''];
+    }
+    if (!$items) {
+        smFlash('error', t('Die Playlist ist noch leer.'));
+        smRedirect(smUrl(['a' => 'playlists', 'id' => $pl['id']]));
+    }
+    $n = count($items);
+    $i = max(0, min($n - 1, (int)($_GET['i'] ?? 0)));
+    $native = $n <= 200 && !array_filter($items, function ($it) { return !$it['w']['api'] || $it['w']['id'] === '' || $it['w']['list'] !== ''; });
+    if ($native) {
+        // Ein Player für alles: erstes Video in der Adresse, die übrigen als playlist=… (so beschreibt es YouTube)
+        $ids = array_map(function ($it) { return $it['w']['id']; }, $items);
+        $qs = ['autoplay' => $i === 0 ? 1 : 0, 'rel' => 0, 'playsinline' => 1, 'enablejsapi' => 1, 'playlist' => $n > 1 ? implode(',', array_slice($ids, 1)) : null];
+        $w = ['embed' => 'https://www.youtube-nocookie.com/embed/' . $ids[0] . '?' . http_build_query(array_filter($qs, function ($v) { return $v !== null; })),
+              'id' => $i > 0 ? $ids[$i] : '', 'list' => '', 'start' => 0, 'page' => 'https://www.youtube.com/watch?v=' . $ids[$i]] + $items[0]['w'];
+    } else {
+        $w = $items[$i]['w'];
+    }
+    $cur = $items[$i];
+    $info = ['title' => $cur['title'], 'author' => $cur['author']];
+    if ($info['title'] === '') $info = smWatchOembed($cur['w']);
+    $GLOBALS['sm_csp_frames'] = [$w['frame']];
+    $name = smWatchNames()[$cur['w']['svc']] ?? $cur['w']['svc'];
+    $own = ['id' => $pl['id'], 'name' => $pl['name'], 'native' => $native, 'i' => $i, 'n' => $n, 'items' => $items,
+            'base' => smUrl(['a' => 'watch', 'pl' => $pl['id']]), 'path' => smPlFolderLabel(smPlFolders($uid), $pl['folder'])];
+    header('X-Robots-Tag: noindex, nofollow, noarchive');
+    smRender('watch', ['me' => $me, 'prefs' => smPrefs($me), 'w' => $w, 'info' => $info, 'items' => [], 'listTitle' => $pl['name'], 'svcName' => $name,
+                       'own' => $own, 'plPick' => smPlPicker($uid), 'title' => ($info['title'] !== '' ? $info['title'] : $pl['name']) . ' – ' . smSiteName()]);
 }
