@@ -164,7 +164,11 @@ require __DIR__ . '/_vars.php';
     </div>
 <?php endif; ?>
 <?php if (!empty($prefs['embed'])): ?>
-    <div class="vplayer" data-vplayer hidden role="dialog" aria-modal="true" aria-label="<?= h(t('Video')) ?>">
+    <div class="vplayer" data-vplayer hidden role="dialog" aria-modal="true" aria-label="<?= h(t('Video')) ?>"
+         data-label-blocked="<?= h(t('Dieses Video lässt sich nur bei YouTube abspielen, der Kanal hat es auf anderen Seiten gesperrt. Es geht gleich bei YouTube weiter …')) ?>"
+         data-label-gone="<?= h(t('Dieses Video gibt es nicht mehr oder es ist privat.')) ?>"
+         data-label-error="<?= h(t('YouTube hat das Video hier nicht geladen (Fehler %s). Es geht gleich bei YouTube weiter …')) ?>"
+         data-label-go="<?= h(t('Bei YouTube ansehen')) ?> ↗" data-label-ytonly="<?= h(t('nur auf YouTube')) ?>">
         <div class="vplayer__box">
             <div class="vplayer__frame" data-vp-frame></div>
             <p class="vplayer__bar"><span class="vplayer__title" data-vp-title></span>
