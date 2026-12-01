@@ -15,7 +15,7 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
       data-label-error="<?= h(t('YouTube hat das Video hier nicht geladen (Fehler %s).')) ?>"
       data-label-skip="<?= h(t('Nicht abspielbar, weiter mit dem nächsten …')) ?>"
       data-label-ytonly="<?= h(t('nur auf YouTube')) ?>" data-label-video="<?= h(t('Video %s')) ?>"
-      data-label-go="<?= h(t('Bei YouTube ansehen')) ?> ↗" data-label-resume="<?= h(t('Weiter bei Nr. %s')) ?>">
+      data-label-go="<?= h(t('Bei YouTube ansehen')) ?> ↗" data-label-resume="<?= h(t('Weiter bei Nr. %s')) ?>" data-label-spot="<?= h(t('Weiter bei %s')) ?>">
     <div class="watch__main">
         <div class="watch__frame" data-watch-frame>
             <iframe src="<?= h($src) ?>" title="<?= h($heading) ?>" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
@@ -28,7 +28,36 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
                 <a class="btn btn--small" href="<?= h($w['page']) ?>" target="_blank" rel="noopener noreferrer" data-watch-page><?= h(t('Bei %s ansehen', $svcName)) ?> ↗</a>
                 <button type="button" class="btn btn--small" data-copy-text="<?= h($w['page']) ?>" data-done="<?= h(t('Kopiert')) ?>" data-watch-copy><?= h(t('Link kopieren')) ?></button>
                 <a class="btn btn--small" href="<?= h(smBase()) ?>" data-load><?= h(t('Neue Suche')) ?></a>
+<?php if ($yt): ?>
+                <label class="watch__sleep" title="<?= h(t('Schlaftimer')) ?>"><span aria-hidden="true">🌙</span><span class="sr"><?= h(t('Schlaftimer')) ?></span>
+                    <select data-watch-sleep>
+                        <option value=""><?= h(t('Schlaftimer aus')) ?></option>
+<?php foreach ([15, 30, 45, 60, 90] as $m): ?>
+                        <option value="<?= $m ?>"><?= h(t('in %s Minuten', (string)$m)) ?></option>
+<?php endforeach; ?>
+                        <option value="end"><?= h(t('am Ende des Titels')) ?></option>
+                    </select></label>
+<?php endif; ?>
             </div>
+<?php if ($yt): ?>
+            <button type="button" class="btn btn--small watch__spot" data-watch-spot hidden></button>
+            <details class="watch__keys" data-watch-keys>
+                <summary><?= h(t('Tasten')) ?> <kbd>?</kbd></summary>
+                <dl>
+                    <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd><?= h(t('30 Sekunden zurück und vor')) ?></dd>
+                    <dt><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd><?= h(t('10 Sekunden')) ?></dd>
+                    <dt><kbd>Strg</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd><?= h(t('5 Sekunden')) ?></dd>
+                    <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd><?= h(t('lauter und leiser (mit Shift in kleinen Schritten)')) ?></dd>
+                    <dt><kbd>Leertaste</kbd> <kbd>K</kbd></dt><dd><?= h(t('Pause und weiter')) ?></dd>
+                    <dt><kbd>M</kbd></dt><dd><?= h(t('stumm')) ?></dd>
+                    <dt><kbd>N</kbd> <kbd>P</kbd></dt><dd><?= h(t('nächstes und vorheriges Video')) ?></dd>
+                    <dt><kbd>0</kbd> … <kbd>9</kbd></dt><dd><?= h(t('an die Stelle 0 % bis 90 %')) ?></dd>
+                    <dt><kbd>&lt;</kbd> <kbd>&gt;</kbd></dt><dd><?= h(t('langsamer und schneller')) ?></dd>
+                    <dt><kbd>F</kbd></dt><dd><?= h(t('Vollbild')) ?></dd>
+                </dl>
+                <p class="muted small"><?= h(t('Nach einem Klick ins Video gelten die Tasten von YouTube. Ein Klick neben das Video, und diese hier gelten wieder.')) ?></p>
+            </details>
+<?php endif; ?>
 <?php if ($w['svc'] === 'spotify'): ?>
             <p class="muted small"><?= h(t('Spotify spielt ganze Titel nur, wenn du in diesem Browser bei Spotify angemeldet bist, sonst 30 Sekunden.')) ?></p>
 <?php endif; ?>
@@ -46,6 +75,7 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
                 <button type="button" class="iconbtn" data-watch-toggle="loop" aria-pressed="false" title="<?= h(t('Playlist wiederholen')) ?>" aria-label="<?= h(t('Playlist wiederholen')) ?>"><?= $ico('M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1') ?></button>
             </div>
         </div>
+        <input type="search" class="watch__find" data-watch-find placeholder="<?= h(t('In der Playlist suchen')) ?>" aria-label="<?= h(t('In der Playlist suchen')) ?>" autocomplete="off">
         <button type="button" class="btn btn--small watch__resume" data-watch-resume hidden></button>
         <ol class="watch__items" data-watch-items>
 <?php foreach ($items as $i => $it): ?>
