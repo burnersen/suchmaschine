@@ -134,6 +134,8 @@ function smRun(): void
         $shared = trim((string)($_GET['share_url'] ?? '') !== '' ? (string)$_GET['share_url'] : (string)($_GET['share_text'] ?? ''));
         // Geteilte Adresse: fragen, was damit passieren soll (lesen und drucken, Kurzlink, Seite öffnen)
         if (preg_match('~https?://\S+~', $shared, $sm) && ($su = smLink($sm[0])) !== '') {
+            // Video oder Musik (YouTube, Vimeo, SoundCloud …): gleich hier abspielen
+            if ($me && smWatchParse($su)) smRedirect(smUrl(['a' => 'watch', 'u' => $su]));
             smRender('share', ['me' => $me, 'prefs' => smPrefs($me), 'u' => $su, 'title' => t('Geteilter Link') . ' – ' . smSiteName()]);
             return;
         }
@@ -196,6 +198,9 @@ function smRun(): void
             return;
         case 'go':
             smServeGo($me);
+            return;
+        case 'watch':
+            smPageWatch($me);
             return;
         case 'read':
             smPageRead($me, $post);

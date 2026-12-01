@@ -24,7 +24,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 date_default_timezone_set('Europe/Berlin');
 
-define('SM_VERSION', '4.8.5');
+define('SM_VERSION', '4.9.0');
 define('SM_ROOT', __DIR__);
 define('SM_APP', SM_ROOT . '/app');
 defined('SM_DATA_DIR') || define('SM_DATA_DIR', SM_ROOT . '/data');   // die Tests nehmen einen eigenen Ordner
@@ -42,7 +42,7 @@ if (PHP_VERSION_ID < 80000) {
 foreach ([
     'lang', 'util', 'db', 'auth',                          // Grundlagen: Sprache, Helfer, Datenbank, Konten
     'search', 'providers', 'fallback', 'extras', 'plans', 'filters', 'domains', 'bangs',   // Suchen: Grundlagen, Suchdienste (Limit, Zähler, Zustand), Ausweich-Suchmaschine, Vorschläge/Rechtschreibung/KI-Antwort, Filter, Domain-Listen, Bangs und Linsen
-    'dates', 'qr', 'imgproxy', 'reader', 'pics',                // Datum und Feiertage, QR-Codes, Bild-Proxy, Lesemodus, freie Bildquellen und Sammlungen
+    'dates', 'qr', 'imgproxy', 'reader', 'pics', 'watch',      // Datum und Feiertage, QR-Codes, Bild-Proxy, Lesemodus, freie Bildquellen und Sammlungen, Videos abspielen
     'modules', 'net', 'shortlinks', 'tools_api',           // Werkzeuge: Module (app/modules/), sicherer Abruf, Kurzlinks und Schnipsel, gemeinsame Schnittstelle
     'prefs', 'look', 'branding', 'backup', 'update',       // Einstellungen, Aussehen, Logo, Sicherung, Update
     'serve', 'router',                                     // Dateien ausliefern, Ablauf
