@@ -1667,7 +1667,8 @@
         document.addEventListener('click', function (ev) {
             var el = ev.target.closest ? ev.target.closest('[data-embed]') : null;
             if (!el || !plainClick(ev) || ev.target.closest('.resmenu, [data-resmenu]')) return;
-            var a = el.matches('a') ? el : $('a[href]', el);
+            // Der Link des Videos selbst, nicht der erste im Eintrag (davor steht das Menü mit eigenen Links)
+            var a = el.matches('a') ? el : ($('a[data-res-link]', el) || $('a[href]', el));
             if (!a || !a.contains(ev.target)) return;
             ev.preventDefault();
             var f = document.createElement('iframe');
