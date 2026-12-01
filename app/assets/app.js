@@ -1792,6 +1792,245 @@
         });
     }
 
+    /* ---------- Videos und Musik hier abspielen (?a=watch): YouTube über die offizielle Schnittstelle des eingebetteten Players ----------
+       Der Player meldet per postMessage (enablejsapi=1) die Playlist, das aktuelle Video und Fehler. Gesteuert wird mit denselben
+       Befehlen wie bei der IFrame-API von YouTube (playVideoAt, nextVideo, setShuffle …), ohne fremdes Skript auf dieser Seite.
+       Gesperrte Videos in einer Playlist werden übersprungen, Zufall und Wiederholen bleiben gemerkt, ebenso die Stelle in der Playlist. */
+    var wt = $('[data-watch]');
+    if (wt && wt.hasAttribute('data-api')) (function () {
+        var f = $('[data-watch-frame] iframe', wt), itemsEl = $('[data-watch-items]', wt), YT = 'https://www.youtube-nocookie.com';
+        var listId = wt.getAttribute('data-list'), PREF = 'sm.watch', SPOT = 'sm.watchpos';
+        var st = { list: [], index: -1, id: '', heard: false, n: 0, errs: 0, applied: false };
+        var info = {}, asked = {};
+        var lab = function (k) { return wt.getAttribute('data-label-' + k) || ''; };
+        var load = function (k, d) { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (e) { return d; } };
+        var save = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+        var pref = load(PREF, { shuffle: false, loop: false });
+        // Was der Server schon kennt (die ersten 15 aus dem Feed von YouTube)
+        if (itemsEl) $$('[data-id]', itemsEl).forEach(function (b) {
+            var img = $('img', b);
+            info[b.getAttribute('data-id')] = { title: $('.witem__title', b).textContent, author: $('.witem__by', b).textContent, thumb: img ? img.getAttribute('src') : '' };
+        });
+        function send(func, args) {
+            try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' }), YT); } catch (e) {}
+        }
+        // Der Player hört erst zu, wenn man sich meldet: kurz hintereinander anklopfen, bis er antwortet
+        var knock = function () {
+            if (st.heard || ++st.n > 60) { clearInterval(knockT); return; }
+            try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT); } catch (e) {}
+        };
+        var knockT = setInterval(knock, 250);
+        f.addEventListener('load', knock);
+
+        function itemHtml(id, i) {
+            var d = info[id] || {};
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'witem';
+            b.setAttribute('data-i', String(i));
+            b.setAttribute('data-id', id);
+            b.innerHTML = '<span class="witem__n"></span><span class="witem__thumb"></span><span class="witem__text"><span class="witem__title"></span><span class="witem__by"></span></span>';
+            $('.witem__n', b).textContent = String(i + 1);
+            fill(b, d, i);
+            var li = document.createElement('li');
+            li.appendChild(b);
+            return li;
+        }
+        function fill(b, d, i) {
+            $('.witem__title', b).textContent = d.title || lab('video').replace('%s', String(i + 1));
+            $('.witem__by', b).textContent = d.author || '';
+            var th = $('.witem__thumb', b);
+            if (d.thumb && !$('img', th)) {
+                var img = document.createElement('img');
+                img.alt = '';
+                img.loading = 'lazy';
+                img.referrerPolicy = 'no-referrer';
+                img.src = d.thumb;
+                th.appendChild(img);
+            }
+            if (d.ok === false) b.classList.add('is-blocked');
+        }
+        function render() {
+            if (!itemsEl) return;
+            var wait = $('[data-watch-wait]', wt);
+            if (wait) wait.remove();
+            itemsEl.textContent = '';
+            st.list.forEach(function (id, i) { itemsEl.appendChild(itemHtml(id, i)); });
+            mark(true);
+            titles();
+        }
+        // Fehlende Titel in Päckchen zu 25 beim eigenen Server holen (der fragt YouTube und merkt sich die Antwort)
+        function titles() {
+            var need = st.list.filter(function (id) { return !info[id] && !asked[id]; }).slice(0, 25);
+            if (!need.length) return;
+            need.forEach(function (id) { asked[id] = 1; });
+            fetch(wt.getAttribute('data-titles') + '&titles=' + need.join(','), { credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.json() : {}; })
+                .then(function (d) {
+                    Object.keys(d || {}).forEach(function (id) {
+                        info[id] = d[id];
+                        $$('[data-id="' + id + '"]', itemsEl).forEach(function (b) { fill(b, d[id], parseInt(b.getAttribute('data-i'), 10)); });
+                    });
+                    if (st.id && info[st.id]) head();
+                    resumeText();
+                    setTimeout(titles, 150);
+                })
+                .catch(function () {});
+        }
+        function mark(scroll) {
+            if (!itemsEl) return;
+            var cur = null;
+            $$('.witem', itemsEl).forEach(function (b) {
+                var on = parseInt(b.getAttribute('data-i'), 10) === st.index;
+                b.classList.toggle('is-current', on);
+                if (on) { b.setAttribute('aria-current', 'true'); cur = b; } else b.removeAttribute('aria-current');
+            });
+            // Nur die Liste scrollen, nie die ganze Seite
+            if (cur && scroll !== false) itemsEl.scrollTop = cur.offsetTop - itemsEl.offsetTop - itemsEl.clientHeight / 3;
+            var pos = $('[data-watch-pos]', wt);
+            if (pos && st.list.length) pos.textContent = (st.index + 1) + ' / ' + st.list.length;
+        }
+        function head() {
+            var d = info[st.id] || {};
+            if (d.title) {
+                $('[data-watch-title]', wt).textContent = d.title;
+                document.title = d.title + ' – ' + document.title.split(' – ').pop();
+            }
+            $('[data-watch-author]', wt).textContent = d.author || '';
+            var page = 'https://www.youtube.com/watch?v=' + st.id + (listId ? '&list=' + listId : '');
+            if (/music\.youtube\.com/.test(wt.getAttribute('data-page'))) page = page.replace('www.youtube.com', 'music.youtube.com');
+            $('[data-watch-page]', wt).href = page;
+            var cp = $('[data-watch-copy]', wt);
+            if (cp) cp.setAttribute('data-copy-text', page);
+        }
+        function apply() {
+            if (st.applied || !st.list.length) return;
+            st.applied = true;
+            if (pref.shuffle) send('setShuffle', [true]);
+            if (pref.loop) send('setLoop', [true]);
+            $$('[data-watch-toggle]', wt).forEach(function (b) { b.setAttribute('aria-pressed', pref[b.getAttribute('data-watch-toggle')] ? 'true' : 'false'); });
+            // Nur Playlist ohne bestimmtes Video geöffnet: anbieten, wo es beim letzten Mal war
+            var spot = load(SPOT, {})[listId];
+            var rb = $('[data-watch-resume]', wt);
+            if (rb && spot && !wt.getAttribute('data-vid') && spot.i > 0 && spot.i < st.list.length && st.index <= 0) {
+                st.resume = spot.i;
+                resumeText();
+                rb.hidden = false;
+                rb.addEventListener('click', function () { send('playVideoAt', [spot.i]); rb.hidden = true; });
+            }
+        }
+        // „Weiter bei Nr. 6: Titel“, der Titel kommt evtl. erst mit dem nächsten Päckchen
+        function resumeText() {
+            var rb = $('[data-watch-resume]', wt);
+            if (!rb || st.resume === undefined) return;
+            var d = info[st.list[st.resume]];
+            rb.textContent = '▶ ' + lab('resume').replace('%s', String(st.resume + 1)) + (d && d.title ? ': ' + d.title : '');
+        }
+        function remember() {
+            if (!listId || st.index < 0) return;
+            var all = load(SPOT, {});
+            all[listId] = { i: st.index, id: st.id, t: Date.now() };
+            var keys = Object.keys(all).sort(function (a, b) { return all[b].t - all[a].t; });
+            keys.slice(50).forEach(function (k) { delete all[k]; });
+            save(SPOT, all);
+        }
+        function blocked(code) {
+            var ytOnly = code === 101 || code === 150;
+            var b = itemsEl && $('.witem[data-i="' + st.index + '"]', itemsEl);
+            if (b) {
+                b.classList.add('is-blocked');
+                if (ytOnly && !$('.ytonly', b)) { var s = document.createElement('span'); s.className = 'ytonly'; s.textContent = lab('ytonly'); $('.witem__text', b).appendChild(s); }
+            }
+            // In einer Playlist einfach weiter, solange nicht alles hintereinander scheitert
+            if (st.list.length > 1 && ++st.errs < 4) {
+                toast(lab('skip'));
+                setTimeout(function () { send('nextVideo'); }, 900);
+                return;
+            }
+            var box = document.createElement('div');
+            box.className = 'watch__blocked';
+            var p = document.createElement('p');
+            p.textContent = lab(code === 100 ? 'gone' : (ytOnly ? 'blocked' : 'error')).replace('%s', String(code));
+            box.appendChild(p);
+            if (code !== 100) {
+                var go = document.createElement('a');
+                go.className = 'btn btn--primary';
+                go.href = $('[data-watch-page]', wt).href;
+                go.rel = 'noopener noreferrer';
+                go.textContent = lab('go');
+                box.appendChild(go);
+            }
+            var old = $('.watch__blocked', wt);
+            if (old) old.remove();
+            $('[data-watch-frame]', wt).appendChild(box);
+        }
+        var toastT = 0;
+        function toast(msg) {
+            var t = $('.watch__toast', wt);
+            if (!t) { t = document.createElement('p'); t.className = 'muted small watch__toast'; $('.watch__info', wt).appendChild(t); }
+            t.textContent = msg;
+            clearTimeout(toastT);
+            toastT = setTimeout(function () { t.remove(); }, 3500);
+        }
+        window.addEventListener('message', function (ev) {
+            if (ev.origin !== YT || ev.source !== f.contentWindow) return;
+            var d;
+            try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
+            if (!d || typeof d !== 'object') return;
+            st.heard = true;
+            if (d.event === 'onError') { blocked(parseInt(d.info, 10) || 0); return; }
+            var i = d.info;
+            if (!i || typeof i !== 'object') return;
+            if (Array.isArray(i.playlist) && i.playlist.length && i.playlist.join(',') !== st.list.join(',')) {
+                st.list = i.playlist.filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); }).slice(0, 500);
+                render();
+                apply();
+            }
+            var changed = false;
+            if (typeof i.playlistIndex === 'number' && i.playlistIndex >= 0 && i.playlistIndex !== st.index) { st.index = i.playlistIndex; changed = true; }
+            var vd = i.videoData;
+            if (vd && typeof vd.video_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(vd.video_id) && vd.video_id !== st.id) {
+                st.id = vd.video_id;
+                if (vd.title) info[st.id] = { title: vd.title, author: vd.author || '', thumb: (info[st.id] || {}).thumb || '' };
+                changed = true;
+                var old = $('.watch__blocked', wt);
+                if (old) old.remove();
+            }
+            // Läuft (Zustand 1): Fehlerzähler zurück
+            if (i.playerState === 1) st.errs = 0;
+            if (changed) { head(); mark(); remember(); }
+        });
+        if (itemsEl) itemsEl.addEventListener('click', function (ev) {
+            var b = ev.target.closest('.witem');
+            if (!b) return;
+            var n = parseInt(b.getAttribute('data-i'), 10);
+            st.errs = 0;
+            if (st.heard && st.list.length) { send('playVideoAt', [n]); return; }
+            // Player antwortet (noch) nicht: das Video mit der Playlist neu laden
+            var u = new URL(f.src);
+            u.pathname = '/embed/' + b.getAttribute('data-id');
+            u.searchParams.set('index', String(n));
+            u.searchParams.delete('start');
+            f.src = u.toString();
+        });
+        $$('[data-watch-cmd]', wt).forEach(function (b) { b.addEventListener('click', function () { st.errs = 0; send(b.getAttribute('data-watch-cmd')); }); });
+        $$('[data-watch-toggle]', wt).forEach(function (b) {
+            b.addEventListener('click', function () {
+                var k = b.getAttribute('data-watch-toggle');
+                pref[k] = !pref[k];
+                b.setAttribute('aria-pressed', pref[k] ? 'true' : 'false');
+                send(k === 'shuffle' ? 'setShuffle' : 'setLoop', [pref[k]]);
+                save(PREF, pref);
+            });
+        });
+        document.addEventListener('keydown', function (ev) {
+            if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || '')) return;
+            if (ev.key === 'n' || ev.key === 'N') send('nextVideo');
+            else if (ev.key === 'p' || ev.key === 'P') send('previousVideo');
+            else if (ev.key === 'f' || ev.key === 'F') { var fr = $('[data-watch-frame]', wt), go = fr.requestFullscreen || fr.webkitRequestFullscreen; if (go) go.call(fr); }
+        });
+    })();
+
     /* ---------- Google-Umleitungen (nur DataForSEO): Treffer, die noch über ?a=go laufen, im Hintergrund auflösen ----------
        Google bremst pro Trefferseite. Darum einer nach dem anderen, von oben nach unten. Was noch nicht geht, kommt später
        noch einmal dran (nach 20, 45 und 90 Sekunden). Ist das Ziel da, bekommen alle Links und Knöpfe des Treffers die echte Adresse. */

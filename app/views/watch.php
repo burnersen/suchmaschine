@@ -1,0 +1,64 @@
+<?php defined('SM_VERSION') || exit;
+/** Video oder Musik hier abspielen: Player des Dienstes, bei YouTube-Playlists eine eigene Liste zum Auswählen (gesteuert in app.js) */
+$yt = $w['api'];
+$hasList = $yt && $w['list'] !== '';
+$origin = (string)preg_replace('~^(https?://[^/]+).*$~', '$1', smOrigin());
+$src = $w['embed'] . ($yt ? '&origin=' . rawurlencode($origin) : '');
+$heading = $info['title'] !== '' ? $info['title'] : $svcName;
+$ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg>'; };
+?>
+<main class="watch<?= $hasList ? ' watch--list' : '' ?><?= $w['audio'] ? ' watch--audio' : '' ?>" data-watch<?= $yt ? ' data-api' : '' ?>
+      data-list="<?= h($hasList ? $w['list'] : '') ?>" data-vid="<?= h($w['id']) ?>" data-page="<?= h($w['page']) ?>"
+      data-titles="<?= h(smUrl(['a' => 'watch', 'titles' => '1'])) ?>"
+      data-label-blocked="<?= h(t('Dieses Video lässt sich nur bei YouTube abspielen, der Kanal hat es auf anderen Seiten gesperrt.')) ?>"
+      data-label-gone="<?= h(t('Dieses Video gibt es nicht mehr oder es ist privat.')) ?>"
+      data-label-error="<?= h(t('YouTube hat das Video hier nicht geladen (Fehler %s).')) ?>"
+      data-label-skip="<?= h(t('Nicht abspielbar, weiter mit dem nächsten …')) ?>"
+      data-label-ytonly="<?= h(t('nur auf YouTube')) ?>" data-label-video="<?= h(t('Video %s')) ?>"
+      data-label-go="<?= h(t('Bei YouTube ansehen')) ?> ↗" data-label-resume="<?= h(t('Weiter bei Nr. %s')) ?>">
+    <div class="watch__main">
+        <div class="watch__frame" data-watch-frame>
+            <iframe src="<?= h($src) ?>" title="<?= h($heading) ?>" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
+                    allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        <div class="watch__info">
+            <h1 class="watch__title" data-watch-title><?= h($heading) ?></h1>
+            <p class="watch__meta"><span data-watch-author><?= h($info['author']) ?></span><span class="watch__svc"><?= h($svcName) ?></span></p>
+            <div class="watch__acts">
+                <a class="btn btn--small" href="<?= h($w['page']) ?>" target="_blank" rel="noopener noreferrer" data-watch-page><?= h(t('Bei %s ansehen', $svcName)) ?> ↗</a>
+                <button type="button" class="btn btn--small" data-copy-text="<?= h($w['page']) ?>" data-done="<?= h(t('Kopiert')) ?>" data-watch-copy><?= h(t('Link kopieren')) ?></button>
+                <a class="btn btn--small" href="<?= h(smBase()) ?>" data-load><?= h(t('Neue Suche')) ?></a>
+            </div>
+<?php if ($w['svc'] === 'spotify'): ?>
+            <p class="muted small"><?= h(t('Spotify spielt ganze Titel nur, wenn du in diesem Browser bei Spotify angemeldet bist, sonst 30 Sekunden.')) ?></p>
+<?php endif; ?>
+        </div>
+    </div>
+<?php if ($hasList): ?>
+    <aside class="watch__side" aria-label="<?= h(t('Playlist')) ?>">
+        <div class="watch__head">
+            <div class="watch__htext"><strong><?= h($listTitle !== '' ? $listTitle : t('Playlist')) ?></strong>
+                <span class="muted small" data-watch-pos><?= $items ? h(t('%s Videos', (string)count($items))) : '' ?></span></div>
+            <div class="watch__ctl">
+                <button type="button" class="iconbtn" data-watch-cmd="previousVideo" title="<?= h(t('Zurück (Taste P)')) ?>" aria-label="<?= h(t('Zurück (Taste P)')) ?>"><?= $ico('M6 5v14M19 5 9 12l10 7z') ?></button>
+                <button type="button" class="iconbtn" data-watch-cmd="nextVideo" title="<?= h(t('Weiter (Taste N)')) ?>" aria-label="<?= h(t('Weiter (Taste N)')) ?>"><?= $ico('M18 5v14M5 5l10 7-10 7z') ?></button>
+                <button type="button" class="iconbtn" data-watch-toggle="shuffle" aria-pressed="false" title="<?= h(t('Zufällige Reihenfolge')) ?>" aria-label="<?= h(t('Zufällige Reihenfolge')) ?>"><?= $ico('M4 7h3c5 0 5 10 10 10h3M4 17h3c2 0 3-1.5 4-3.5M13 9.5C14 8 15 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3') ?></button>
+                <button type="button" class="iconbtn" data-watch-toggle="loop" aria-pressed="false" title="<?= h(t('Playlist wiederholen')) ?>" aria-label="<?= h(t('Playlist wiederholen')) ?>"><?= $ico('M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1') ?></button>
+            </div>
+        </div>
+        <button type="button" class="btn btn--small watch__resume" data-watch-resume hidden></button>
+        <ol class="watch__items" data-watch-items>
+<?php foreach ($items as $i => $it): ?>
+            <li><button type="button" class="witem" data-i="<?= $i ?>" data-id="<?= h($it['id']) ?>">
+                <span class="witem__n"><?= $i + 1 ?></span>
+                <span class="witem__thumb"><?php if ($it['thumb'] !== ''): ?><img src="<?= h($it['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?></span>
+                <span class="witem__text"><span class="witem__title"><?= h($it['title']) ?></span><span class="witem__by"><?= h($it['author']) ?></span></span>
+            </button></li>
+<?php endforeach; ?>
+        </ol>
+<?php if (!$items): ?>
+        <p class="muted small watch__wait" data-watch-wait><?= h(t('Die Liste kommt, sobald der Player geladen ist …')) ?></p>
+<?php endif; ?>
+    </aside>
+<?php endif; ?>
+</main>

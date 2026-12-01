@@ -406,6 +406,33 @@ smProvSet('dataforseo', 'key', '');
 smProvSetEnabled(['brave']);
 putenv('SM_DFS_NORESOLVE');
 
+/* ---------- Videos und Musik hier abspielen (?a=watch) ---------- */
+$wp = function (string $u) { $w = smWatchParse($u); return $w ? [$w['svc'], $w['id'], $w['list'], $w['embed']] : null; };
+same('YouTube: Video aus Playlist, startet dort und spielt die Liste weiter', ['youtube', 'iXupmtWXNsY', 'PLS5trNoLrShc', 'https://www.youtube-nocookie.com/embed/iXupmtWXNsY?autoplay=1&rel=0&playsinline=1&enablejsapi=1&list=PLS5trNoLrShc'],
+    $wp('https://www.youtube.com/watch?v=iXupmtWXNsY&list=PLS5trNoLrShc&index=2'));
+same('YouTube: nur Playlist', ['youtube', '', 'PLS5trNoLrShc', 'https://www.youtube-nocookie.com/embed/videoseries?autoplay=1&rel=0&playsinline=1&enablejsapi=1&list=PLS5trNoLrShc'],
+    $wp('https://www.youtube.com/playlist?list=PLS5trNoLrShc'));
+same('YouTube Music mit Mix', ['ytmusic', 'fcnDmrtj6Sk', 'RDCLAK5uy_ne5edDvuwxh-mYfP7Yn0psRzFOvDd_Igw'], array_slice($wp('https://music.youtube.com/watch?v=fcnDmrtj6Sk&list=RDCLAK5uy_ne5edDvuwxh-mYfP7Yn0psRzFOvDd_Igw') ?? [], 0, 3));
+same('YouTube: Kurzlink mit Zeit, Shorts, Startzeit 1m30s', [90, 'abcdefghijk', 90],
+    [smWatchParse('https://youtu.be/abcdefghijk?t=90')['start'], smWatchParse('https://m.youtube.com/shorts/abcdefghijk')['id'], smWatchParse('https://youtu.be/abcdefghijk?t=1m30s')['start']]);
+same('YouTube Music: Seite beim Anbieter bleibt Music', 'https://music.youtube.com/watch?v=fcnDmrtj6Sk', smWatchParse('https://music.youtube.com/watch?v=fcnDmrtj6Sk')['page']);
+same('Vimeo, Dailymotion, Spotify, SoundCloud, Arte, PeerTube', [
+    'https://player.vimeo.com/video/76979871?dnt=1&autoplay=1', 'https://player.vimeo.com/video/123456?h=abcdef12&dnt=1&autoplay=1',
+    'https://geo.dailymotion.com/player.html?video=x8j5d1k', 'https://geo.dailymotion.com/player.html?playlist=x6hynp',
+    'https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M', 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fforss%2Fsets%2Fsoulhack&auto_play=true&visual=true&show_comments=false',
+    'https://www.arte.tv/embeds/de/110342-000-A?autoplay=true', 'https://tube.example.org/videos/embed/9c9de5e8-0a1b-484a-b099-e80766180a6d?autoplay=1'],
+    [smWatchParse('https://vimeo.com/76979871')['embed'], smWatchParse('https://vimeo.com/123456/abcdef12')['embed'],
+     smWatchParse('https://www.dailymotion.com/video/x8j5d1k')['embed'], smWatchParse('https://www.dailymotion.com/playlist/x6hynp')['embed'],
+     smWatchParse('https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc')['embed'], smWatchParse('https://soundcloud.com/forss/sets/soulhack')['embed'],
+     smWatchParse('https://www.arte.tv/de/videos/110342-000-A/die-doku/')['embed'], smWatchParse('https://tube.example.org/w/9c9de5e8-0a1b-484a-b099-e80766180a6d')['embed']]);
+check('Twitch: Kanal und Video mit eigener Seite als parent', strpos(smWatchParse('https://www.twitch.tv/somechannel')['embed'], 'channel=somechannel&parent=localhost') !== false
+    && strpos(smWatchParse('https://www.twitch.tv/videos/123456789')['embed'], 'video=v123456789') !== false);
+same('Kein Video: normale Seiten, YouTube ohne Video, Twitch-Menüs, Wikipedia, Unsinn', [null, null, null, null, null],
+    [smWatchParse('https://www.chefkoch.de/rezepte/123/kuchen.html'), smWatchParse('https://www.youtube.com/feed/subscriptions'), smWatchParse('https://www.twitch.tv/directory'),
+     smWatchParse('https://de.wikipedia.org/w/index.php'), smWatchParse('https://www.youtube.com/watch?v=<script>')]);
+check('Spotify und SoundCloud-Titel: niedriger Player für Ton', smWatchParse('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC')['audio'] && smWatchParse('https://soundcloud.com/forss/flickermood')['audio']);
+same('Zeitangaben', [0, 75, 3723, 42], [smWatchTime('x'), smWatchTime('1m15s'), smWatchTime('1h2m3s'), smWatchTime('42')]);
+
 /* ---------- Adresse im Suchfeld ---------- */
 same('Adresse mit https: Lesemodus', ['https://www.chefkoch.de/rezepte/123/kuchen.html', true], smQueryUrl('https://www.chefkoch.de/rezepte/123/kuchen.html'));
 same('Adresse ohne https, mit Pfad', ['https://chefkoch.de/rezepte/123', true], smQueryUrl('chefkoch.de/rezepte/123'));
