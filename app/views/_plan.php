@@ -1,9 +1,11 @@
 <?php defined('SM_VERSION') || exit;
 /**
- * Karte eines Brave-Plans, aufgebaut wie im Brave-Dashboard. $pid = Plan, $planEdit = true: mit API-Key, Limit, An/Aus
+ * Karte eines Plans, aufgebaut wie im Dashboard des Dienstes (z. B. Brave). $pid = Plan, $planEdit = true: mit API-Key, Limit, An/Aus
  * (Verwaltung → Suchdienste), false: nur Zahlen und „Requests laut Dashboard“ (Verwaltung → Verbrauch).
  */
 $pl = smPlans()[$pid];
+$pd = smProviders()[$pl['provider']];
+$pSearch = smPlanIsSearch($pid);
 $pk = smPlanKey($pid);
 $ps = smPlanStats($pid);
 $pon = smPlanOn($pid);
@@ -12,24 +14,30 @@ $money = function (float $v) { return '$' . number_format($v, 2, smLang() === 'd
 ?>
         <section class="panel plan" id="p-<?= h($pid) ?>">
             <div class="plan__head">
-                <h2><?= h($pl['plan']) ?> <small class="muted"><?= h($pl['name']) ?></small></h2>
+                <h2><?= h($pl['plan']) ?> <small class="muted"><?= h($pl['name']) ?> · <?= h($pd['badge']) ?></small></h2>
 <?php if ($pk !== ''): ?>
                 <span class="pill <?= !$pon ? 'pill--off' : ($ps['stop'] || $pp ? 'pill--warn' : 'pill--ok') ?>"><?= h(!$pon ? t('ausgeschaltet') : ($ps['stop'] ? t('Limit erreicht') : ($pp ? t('pausiert bis %s', date('H:i', $pp)) : t('aktiv')))) ?></span>
 <?php else: ?>
                 <span class="pill pill--off"><?= h(t('kein Key')) ?></span>
 <?php endif; ?>
-                <a class="btn btn--ghost btn--small plan__dash" href="https://api-dashboard.search.brave.com" target="_blank" rel="noopener noreferrer"><?= h(t('Dashboard')) ?> ↗</a>
+<?php if ($pd['site'] !== ''): ?>
+                <a class="btn btn--ghost btn--small plan__dash" href="<?= h($pd['site']) ?>" target="_blank" rel="noopener noreferrer"><?= h(t('Dashboard')) ?> ↗</a>
+<?php endif; ?>
             </div>
-<?php if ($planEdit): ?>            <p class="muted small"><?= h($pl['desc']) ?></p>
+<?php if ($planEdit && $pl['desc'] !== ''): ?>            <p class="muted small"><?= h($pl['desc']) ?></p>
 <?php endif; ?>
 <?php if ($pk !== ''): ?>
             <dl class="plan__stats">
                 <div class="plan__row"><dt><?= h(t('Requests')) ?></dt><dd><span class="plan__num"><?= h(smNumF($ps['requests'])) ?></span></dd>
                     <progress class="meter<?= $ps['stop'] ? ' meter--warn' : '' ?>" max="<?= max(1, $ps['limit']) ?>" value="<?= $ps['limit'] > 0 ? min($ps['requests'], $ps['limit']) : 0 ?>"></progress>
                     <small class="muted"><?= h($ps['limit'] > 0 ? t('Bremse bei %s Requests, noch %s', smNumF($ps['limit']), smNumF($ps['left'])) : t('ohne Bremse')) ?></small></div>
+<?php if ($ps['credit'] > 0): ?>
                 <div class="plan__row"><dt><?= h(t('Credits remaining')) ?></dt><dd><span class="plan__num"><?= h($money($ps['remaining'])) ?></span></dd></div>
-                <div class="plan__row"><dt><?= h(t('Credits used this month')) ?></dt><dd><span class="plan__pct"><?= (int)$ps['pct'] ?> %</span> <span class="plan__num"><?= h($money($ps['used'])) ?> / <?= h($money(SM_PLAN_CREDIT)) ?></span></dd>
+                <div class="plan__row"><dt><?= h(t('Credits used this month')) ?></dt><dd><span class="plan__pct"><?= (int)$ps['pct'] ?> %</span> <span class="plan__num"><?= h($money($ps['used'])) ?> / <?= h($money($ps['credit'])) ?></span></dd>
                     <progress class="meter<?= $ps['pct'] >= 90 ? ' meter--warn' : '' ?>" max="100" value="<?= (int)$ps['pct'] ?>"></progress></div>
+<?php else: ?>
+                <div class="plan__row"><dt><?= h(t('Kosten diesen Monat')) ?></dt><dd><span class="plan__num"><?= h($money($ps['used'])) ?></span></dd></div>
+<?php endif; ?>
             </dl>
             <p class="plan__outlook small"><span><?= h(t('Burn rate')) ?> <strong><?= h($money($ps['burn'])) ?><?= h(t('/Tag')) ?></strong></span>
                 <span><?= h(t('Runway')) ?> <strong><?= $ps['runway'] === null ? '–' : h(t('~%d Tage', min(999, $ps['runway']))) ?></strong></span>
@@ -48,12 +56,12 @@ $money = function (float $v) { return '$' . number_format($v, 2, smLang() === 'd
 <?php if ($planEdit): ?>
             <div class="form__row">
                 <label class="field"><span><?= h(t('API-Key für %s', $pl['plan'])) ?><?= $pk !== '' ? ' <small class="muted">(' . h(mb_substr($pk, 0, 4) . '…' . mb_substr($pk, -4)) . ')</small>' : '' ?></span>
-                    <input type="password" name="pkey[<?= h($pid) ?>]" autocomplete="off" spellcheck="false" placeholder="<?= h($pk !== '' ? t('neuer Key, leer = behalten') : 'BSA…') ?>" data-reveal>
-                    <small class="muted"><?= h(t('Im Brave-Dashboard den Plan „%s“ wählen und dort einen Key anlegen. Er wird vor dem Speichern geprüft.', $pl['plan'])) ?></small></label>
-<?php if ($pid === 'brave'): ?>
-                <label class="field field--short"><span><?= h(t('Zwischenspeicher (Minuten)')) ?></span>
-                    <input type="number" name="cache[brave]" min="0" max="60" value="<?= (int)smProvGet('brave', 'cache') ?>">
-                    <small class="muted"><?= h(t('Gleiche Suchen in dieser Zeit kosten nichts. Brave erlaubt höchstens 60.')) ?></small></label>
+                    <input type="password" name="pkey[<?= h($pid) ?>]" autocomplete="off" spellcheck="false" placeholder="<?= h($pk !== '' ? t('neuer Key, leer = behalten') : ($pd['key_hint'] !== '' ? $pd['key_hint'] : '')) ?>" data-reveal>
+                    <small class="muted"><?= h(t('Im Dashboard von %s den Plan „%s“ wählen und dort einen Key anlegen. Er wird vor dem Speichern geprüft.', $pd['badge'], $pl['plan'])) ?></small></label>
+<?php if ($pSearch): $cMax = (int)($pd['cache_minutes'] ?? 0); ?>
+                <label class="field field--short"><span><?= h($cMax > 0 ? t('Zwischenspeicher (Minuten)') : t('Zwischenspeicher (Stunden)')) ?></span>
+                    <input type="number" name="cache[<?= h($pid) ?>]" min="0" max="<?= $cMax > 0 ? $cMax : 168 ?>" value="<?= (int)smProvGet($pid, 'cache') ?>">
+                    <small class="muted"><?= h($cMax > 0 ? t('Gleiche Suchen in dieser Zeit kosten nichts. %s erlaubt höchstens %d.', $pd['badge'], $cMax) : t('Gleiche Suchen in dieser Zeit kosten nichts.')) ?></small></label>
 <?php endif; ?>
             </div>
 <?php if ($pk !== ''): ?>

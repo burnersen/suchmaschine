@@ -4,16 +4,19 @@ defined('SM_VERSION') || exit;
 
 function smAdminTabs(): array
 {
-    return ['users' => t('Konten'), 'providers' => t('Suchdienste'), 'usage' => t('Verbrauch'), 'tools' => t('Werkzeuge'), 'config' => t('Einstellungen'),
-            'backup' => t('Sicherung'), 'update' => t('Update')];
+    return ['users' => t('Konten'), 'providers' => t('Suchdienste'), 'usage' => t('Verbrauch'), 'look' => t('Aussehen'), 'bangs' => t('Bangs'),
+            'tools' => t('Werkzeuge'), 'config' => t('Einstellungen'), 'backup' => t('Sicherung'), 'update' => t('Update')];
 }
 
 function smPageAdmin(array $me, bool $post): void
 {
     $tab = (string)($_GET['tab'] ?? 'users');
-    // Aussehen für alle gibt es seit 2.1 nur noch an einer Stelle: Einstellungen → Aussehen → Standard für alle
-    if ($tab === 'look' && !$post) smRedirect(smUrl(['a' => 'settings', 'tab' => 'look', 'for' => 'all']));
     if (!isset(smAdminTabs()[$tab])) $tab = 'users';
+    // Aussehen und Bangs für alle: dieselbe Bearbeitung wie unter Einstellungen, nur für den Standard der Installation
+    if ($tab === 'look' || $tab === 'bangs') {
+        smPageSettings($me, $post, $tab);
+        return;
+    }
 
     if ($post) {
         $do = (string)($_POST['do'] ?? '');
@@ -197,9 +200,16 @@ function smParseAmount(string $v): ?float
     return is_numeric($raw) ? (float)$raw : null;
 }
 
-/** Verwaltung → Suchdienste speichern: die vier Brave-Pläne, Ausweich-Suchmaschine, Warnschwelle */
+/** Verwaltung → Suchdienste speichern: freigeschaltete Dienste und Standard, ihre Pläne, Ausweich-Suchmaschine, Warnschwelle */
 function smSaveProviders(): string
 {
+    if (!empty($_POST['prov_form'])) {
+        $on = array_values(array_filter((array)($_POST['prov_on'] ?? []), 'is_string'));
+        smProvSetEnabled($on);
+        $def = (string)($_POST['prov_default'] ?? '');
+        if (in_array($def, smProvEnabled(), true)) smSetSetting('prov_default', $def);
+    }
+    // Pläne: es zählen nur Felder, die im Formular standen (ein frisch freigeschalteter Dienst hatte noch keine)
     $err = smSavePlans();
     [$fb, $fberr] = smFallbackFromPost();
     if ($fberr !== '') { if ($err === '') $err = $fberr; }

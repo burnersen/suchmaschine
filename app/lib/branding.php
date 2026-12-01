@@ -97,7 +97,7 @@ function smAppIconFromRaster(string $bin): bool
  */
 function smBraveBadgeHtml(?array $me): string
 {
-    if (!$me || smSetting('brave_badge') !== '1') return '';
+    if (!$me || smSetting('brave_badge') !== '1' || smProvFor($me) !== 'brave') return '';
     return '<p class="home__brave"><a href="https://search.brave.com/" rel="noopener noreferrer" target="_blank" aria-label="Powered by Brave"><span>Powered by</span>'
         . '<img class="home__bravelogo home__bravelogo--light" src="' . h(smAsset('brave-light.png')) . '" alt="Brave" width="71" height="22">'
         . '<img class="home__bravelogo home__bravelogo--dark" src="' . h(smAsset('brave-dark.png')) . '" alt="Brave" width="71" height="22"></a></p>';

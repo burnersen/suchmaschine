@@ -181,6 +181,12 @@ function smCleanBangOff($in): array
 }
 
 /** Was der Administrator für alle festgelegt hat: ['own' => eigene/geänderte, 'off' => gelöschte] */
+/** Wo die Bangs bearbeitet werden: eigene unter Einstellungen, die für alle in der Verwaltung (Adress-Parameter) */
+function smBangPage(bool $all): array
+{
+    return $all ? ['a' => 'admin', 'tab' => 'bangs'] : ['a' => 'settings', 'tab' => 'bangs'];
+}
+
 function smBangGlobal(): array
 {
     $g = json_decode(smSetting('bang_global'), true);

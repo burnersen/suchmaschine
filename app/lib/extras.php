@@ -1,22 +1,31 @@
 <?php
-/* Suchmaschine – Zusatzdienste von Brave mit eigenem Plan und Key: Suchvorschläge (Autosuggest), Rechtschreibhilfe (Spellcheck)
-   und KI-Antwort (Answers). Jeder hat ein eigenes Monatslimit und bremst sich selbst, bevor Kosten entstehen: Ist das Limit
+/* Suchmaschine – Zusatzdienste eines Suchdienstes mit eigenem Plan und Key (bei Brave: Suchvorschläge/Autosuggest,
+   Rechtschreibhilfe/Spellcheck und KI-Antwort/Answers). Welche es gibt, sagt der Dienst in app/providers/<id>.php (extras). Jeder hat ein eigenes Monatslimit und bremst sich selbst, bevor Kosten entstehen: Ist das Limit
    erreicht, fällt die Funktion einfach weg, die Suche läuft weiter. Nur für angemeldete Konten, jedes Konto kann sie abschalten. */
 defined('SM_VERSION') || exit;
 
 /**
- * Die Zusatzdienste. limit = Standardlimit pro Kalendermonat (Brave rechnet diese Pläne pro Monat ab),
+ * Die Zusatzdienste aller Suchdienste: id => name, plan, limit (Standardlimit pro Kalendermonat), desc, provider.
+ * Die Ids suggest, spell und answer kennt die Oberfläche (Vorschläge, „Meintest du“, KI-Antwort).
  */
 function smExtras(): array
 {
-    return [
-        'suggest' => ['name' => t('Suchvorschläge'), 'plan' => 'Autosuggest', 'limit' => 9950,
-                      'desc' => t('Vorschläge beim Tippen. Das Monatsguthaben reicht für etwa 10.000 Anfragen, jeder Vorschlag bleibt eine Stunde im Zwischenspeicher.')],
-        'spell'   => ['name' => t('Rechtschreibhilfe'), 'plan' => 'Spellcheck', 'limit' => 9950,
-                      'desc' => t('„Meintest du …?“ über den Treffern. Brave korrigiert Tippfehler meist schon selbst, darum fragt die Suchmaschine nur, wenn nicht: bei „Wortgenau“ und wenn kaum etwas gefunden wurde. Etwa 10.000 Anfragen im Monat.')],
-        'answer'  => ['name' => t('KI-Antwort'), 'plan' => 'Answers', 'limit' => 70,
-                      'desc' => t('Kurze Antwort über den Treffern, auf Knopfdruck oder automatisch.')],
-    ];
+    $out = [];
+    foreach (smProviders() as $pid => $d) foreach ($d['extras'] as $id => $x) $out[$id] = $x + ['provider' => $pid];
+    return $out;
+}
+
+/** Der Suchdienst, zu dem ein Zusatzdienst gehört ('' = gibt es nicht) */
+function smExProvider(string $id): string
+{
+    return (string)(smExtras()[$id]['provider'] ?? '');
+}
+
+/** Gibt es den Zusatzdienst überhaupt (sein Dienst ist freigeschaltet)? Dann zeigt die Oberfläche seine Einstellungen. */
+function smExAvailable(string $id): bool
+{
+    $p = smExProvider($id);
+    return $p !== '' && in_array($p, smProvEnabled(), true);
 }
 
 /** Einstellung eines Zusatzdienstes: key, on, limit, pause */
@@ -40,7 +49,7 @@ function smExSettingKeys(): array
 
 function smExActive(string $id): bool
 {
-    return isset(smExtras()[$id]) && trim(smExGet($id, 'key')) !== '' && smExGet($id, 'on') !== '0';
+    return smExAvailable($id) && trim(smExGet($id, 'key')) !== '' && smExGet($id, 'on') !== '0';
 }
 
 /** Monatslimit in Requests, 0 = ohne Grenze */
@@ -79,10 +88,16 @@ function smExRequests(string $id): int
     return (int)smQ("SELECT COALESCE(SUM(req), 0) FROM usage_log WHERE provider = ? AND day >= ?", ['x_' . $id, date('Y-m-01')])->fetchColumn();
 }
 
+/** Gibt es den Zusatzdienst für dieses Konto? Nur beim Suchdienst, bei dem das Konto sucht (Einstellungen zeigen nur dann seine Schalter). */
+function smExFor(string $id, ?array $me): bool
+{
+    return $me !== null && smExActive($id) && smExProvider($id) === smProvFor($me);
+}
+
 /** Darf der Dienst jetzt für dieses Konto fragen? $est = was die Anfrage voraussichtlich kostet */
 function smExCan(string $id, ?array $me, float $est = 1.0): bool
 {
-    if (!$me || !smExActive($id) || (int)smExGet($id, 'pause') > time()) return false;
+    if (!$me || !smExFor($id, $me) || (int)smExGet($id, 'pause') > time()) return false;
     $pref = smPrefs($me)['x_' . $id] ?? 'on';
     if ($pref === 'off') return false;
     $lim = smExLimit($id);
@@ -98,29 +113,30 @@ function smExBook(string $id, int $uid, float $amount, int $req = 1): void
 /** Bei Key-, Guthaben- oder Serverfehlern eine Weile nicht fragen. Die Suche selbst läuft ja weiter. */
 function smExFailed(string $id, array $r): void
 {
-    error_log('Suchmaschine: Brave ' . $id . ' HTTP ' . $r['status'] . ' ' . substr((string)$r['body'], 0, 200));
+    error_log('Suchmaschine: ' . smProvName(smExProvider($id), 'badge') . ' ' . $id . ' HTTP ' . $r['status'] . ' ' . substr((string)$r['body'], 0, 200));
     if (in_array($r['status'], [401, 402, 403, 429], true) || $r['status'] >= 500 || $r['status'] === 0) smExSet($id, 'pause', (string)(time() + 300));
 }
 
-/** Anfrage an einen Zusatzdienst */
+/** Anfrage an einen Zusatzdienst: baut der Suchdienst, zu dem er gehört (ex_request) */
 function smExRequest(string $id, string $q, string $key, ?array $prefs = null): array
 {
-    $prefs = $prefs ?? smPrefs(null);
-    $c = (string)($prefs['country'] ?? 'ALL');
-    $base = smProvBase('extras', 'https://api.search.brave.com/res/v1/');
-    $loc = ['country' => $c !== '' ? $c : 'ALL', 'lang' => (string)($prefs['search_lang'] ?? 'en')];
-    if ($id === 'answer') {
-        return ['url' => $base . 'chat/completions', 'method' => 'POST',
-                'headers' => ['Content-Type: application/json', 'Accept: application/json', 'X-Subscription-Token: ' . $key],
-                'body' => json_encode(['model' => 'brave', 'stream' => false, 'country' => strtolower($loc['country'] !== 'ALL' ? $loc['country'] : 'us'),
-                    'language' => $loc['lang'], 'messages' => [['role' => 'user', 'content' => $q]]], JSON_UNESCAPED_UNICODE)];
-    }
-    $path = $id === 'suggest' ? 'suggest/search' : 'spellcheck/search';
-    return ['url' => $base . $path . '?' . http_build_query(['q' => $q, 'count' => 8] + $loc), 'method' => 'GET',
-            'headers' => ['Accept: application/json', 'X-Subscription-Token: ' . $key]];
+    $f = smProviders()[smExProvider($id)]['ex_request'] ?? null;
+    if (!$f) throw new SmSearchError('unknown extra');
+    return $f($id, $q, $key, $prefs ?? smPrefs(null));
 }
 
-/** Preis einer Anfrage laut Brave (Dollar, Kopfzeile x-request-total-cost), sonst der Richtwert des Plans */
+/**
+ * Antwort eines Zusatzdienstes auslesen (ex_parse des Dienstes): suggest => Liste von Vorschlägen,
+ * spell => korrigierte Suche oder '', answer => Text oder null (keine brauchbare Antwort)
+ */
+function smExParse(string $id, array $d)
+{
+    $f = smProviders()[smExProvider($id)]['ex_parse'] ?? null;
+    if (!$f) return $id === 'suggest' ? [] : ($id === 'answer' ? null : '');
+    return $f($id, $d);
+}
+
+/** Preis einer Anfrage laut Dienst (Dollar, Kopfzeile x-request-total-cost), sonst der Richtwert des Plans */
 function smExCost(string $id, array $r): float
 {
     $c = $r['headers']['x-request-total-cost'] ?? '';
@@ -137,14 +153,15 @@ function smExTest(string $id, string $key): string
         smExBook($id, 0, 1);
         return '';
     }
-    $msg = smProvErrorText('brave', $r, is_array($d) ? $d : null)[0];
-    return str_replace('Brave Search', 'Brave ' . smExtras()[$id]['plan'], $msg);
+    $msg = smProvErrorText(smExProvider($id), $r, is_array($d) ? $d : null)[0];
+    $pv = smExProvider($id);
+    return str_replace(smProvName($pv), smProvName($pv, 'badge') . ' ' . smExtras()[$id]['plan'], $msg);
 }
 
 /* ---------- Suchvorschläge ---------- */
 
 /**
- * ?a=suggest&q=…: Vorschläge fürs Suchfeld (JSON), nur für angemeldete Konten. Der eigene Server fragt Brave,
+ * ?a=suggest&q=…: Vorschläge fürs Suchfeld (JSON), nur für angemeldete Konten. Der eigene Server fragt den Dienst,
  * jeder Vorschlag bleibt eine Stunde im Zwischenspeicher. Ist das Limit erreicht, kommt einfach eine leere Liste.
  */
 function smServeSuggest(?array $me): void
@@ -161,9 +178,9 @@ function smServeSuggest(?array $me): void
             smExBook('suggest', (int)$me['id'], 1);
             $r = smHttpMulti(['x' => smExRequest('suggest', $q, trim(smExGet('suggest', 'key')), $prefs)], 3)['x'];
             $d = json_decode($r['body'], true);
-            if ($r['status'] === 200 && is_array($d) && is_array($d['results'] ?? null)) {
-                foreach ($d['results'] as $s) {
-                    $s = is_array($s) ? trim(smPlain((string)($s['query'] ?? ''))) : '';
+            if ($r['status'] === 200 && is_array($d)) {
+                foreach ((array)smExParse('suggest', $d) as $s) {
+                    $s = is_string($s) ? trim(smPlain($s)) : '';
                     if ($s !== '' && mb_strlen($s) <= 120) $out[] = $s;
                     if (count($out) >= 8) break;
                 }
@@ -183,7 +200,7 @@ function smServeSuggest(?array $me): void
 
 /* ---------- Rechtschreibhilfe ---------- */
 
-/** „Meintest du …?“: korrigierte Schreibweise von Brave oder '' (bleibt einen Tag im Zwischenspeicher) */
+/** „Meintest du …?“: korrigierte Schreibweise vom Dienst oder '' (bleibt einen Tag im Zwischenspeicher) */
 function smSpellcheck(string $q, ?array $me): string
 {
     if (!$me || mb_strlen($q) < 3 || mb_strlen($q) > 100 || strpbrk($q, ':"') !== false) return '';
@@ -202,7 +219,7 @@ function smSpellcheck(string $q, ?array $me): string
             smExFailed('spell', $r);
             return '';
         }
-        $s = trim(smPlain((string)($d['results'][0]['query'] ?? '')));
+        $s = trim(smPlain((string)smExParse('spell', $d)));
         smCacheSet($ck, ['s' => $s], 86400);
     }
     return $s !== '' && mb_strtolower($s) !== mb_strtolower($q) ? $s : '';
@@ -211,7 +228,7 @@ function smSpellcheck(string $q, ?array $me): string
 /* ---------- KI-Antwort ---------- */
 
 /**
- * ?a=answer&q=…: KI-Antwort von Brave als HTML-Stück (für den Knopf über den Treffern oder automatisch).
+ * ?a=answer&q=…: KI-Antwort des Dienstes als HTML-Stück (für den Knopf über den Treffern oder automatisch).
  * Antworten bleiben eine Stunde im Zwischenspeicher. Ist das Limit (in Requests) erreicht, gibt es nur einen Hinweis.
  */
 function smServeAnswer(?array $me): void
@@ -219,7 +236,7 @@ function smServeAnswer(?array $me): void
     $q = trim(mb_substr(is_string($_GET['q'] ?? null) ? $_GET['q'] : '', 0, 400));
     $html = '';
     $status = 200;
-    if (!$me || $q === '' || !smExActive('answer')) {
+    if (!$me || $q === '' || !smExFor('answer', $me)) {
         $status = 204;
     } else {
         $prefs = smPrefs($me);
@@ -233,13 +250,14 @@ function smServeAnswer(?array $me): void
                 smExBook('answer', (int)$me['id'], 1);
                 $r = smHttpMulti(['x' => smExRequest('answer', $q, trim(smExGet('answer', 'key')), $prefs)], 45)['x'];
                 $d = json_decode($r['body'], true);
-                $text = $r['status'] === 200 && is_array($d) ? trim((string)($d['choices'][0]['message']['content'] ?? '')) : null;
+                $text = $r['status'] === 200 && is_array($d) ? smExParse('answer', $d) : null;
+                if ($text !== null) $text = trim((string)$text);
                 // Gezählt wird in Requests wie im Dashboard. Der echte Preis fließt in den Dollar-Durchschnitt, Fehler werden gutgeschrieben.
                 if ($text !== null) smPlanAddCost('answer', smExCost('answer', $r));
                 else smExBook('answer', (int)$me['id'], -1, -1);
                 if ($text === null) {
                     smExFailed('answer', $r);
-                    $html = '<p class="muted small">' . h(t('Brave konnte gerade keine Antwort liefern.')) . '</p>';
+                    $html = '<p class="muted small">' . h(t('%s konnte gerade keine Antwort liefern.', smProvName(smExProvider('answer'), 'badge'))) . '</p>';
                 } else {
                     smCacheSet($ck, ['t' => $text], 3600);
                 }

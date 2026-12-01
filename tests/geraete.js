@@ -38,7 +38,7 @@ const SHOTS = !!process.env.SHOTS;
     await Promise.all([pg.waitForNavigation(), pg.click('button[type=submit]')]);
     let pages = ['', '?a=help', '?a=tools', '?q=2%2B3*4', '?q=wetter+berlin', '?a=settings', '?a=admin'];
     for (const t of ['look', 'domains', 'bangs', 'lenses', 'browser', 'account']) pages.push('?a=settings&tab=' + t);
-    pages.push('?a=settings&tab=look&for=all', '?a=settings&tab=bangs&bq=wiki');
+    pages.push('?a=admin&tab=look', '?a=settings&tab=bangs&bq=wiki');
     for (const t of ['users', 'providers', 'usage', 'config', 'backup', 'update']) pages.push('?a=admin&tab=' + t);
     await pg.goto(B + '?a=tools');
     const tools = await pg.$$eval('[data-tool]', l => [...new Set(l.map(x => x.getAttribute('data-tool')))]);

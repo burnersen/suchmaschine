@@ -47,10 +47,10 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
 <?php endforeach; ?>
         </ul>
     </section>
-<?php if (smProvOrder()): ?>
+<?php if (smProvEnabled()): ?>
     <section class="panel">
         <h2><?= h(t('Kontingente')) ?></h2>
-        <p class="muted small"><?= h(t('Pro Konto lässt sich festlegen, ob es Brave nutzen darf und wie viele Suchen es pro Abrechnungszeitraum bekommt (Knopf „Kontingent“ in der Liste oben). Ist ein Kontingent aufgebraucht, gehen die Suchen des Kontos zu seiner Ausweich-Suchmaschine.')) ?></p>
+        <p class="muted small"><?= h(t('Pro Konto lässt sich festlegen, welche Suchdienste es nutzen darf und wie viele Suchen es pro Abrechnungszeitraum bekommt (Knopf „Kontingent“ in der Liste oben). Ist ein Kontingent aufgebraucht, gehen die Suchen des Kontos zu seiner Ausweich-Suchmaschine.')) ?></p>
         <form method="post" action="<?= h($aurl('users')) ?>" class="form" data-confirm="<?= h(t('Kontingente aller Konten neu setzen?')) ?>">
             <?= smCsrfField($me) ?><input type="hidden" name="do" value="fair">
             <label class="check"><input type="checkbox" name="skip_admins" value="1" checked> <?= h(t('Administratoren ausnehmen (ohne Grenze)')) ?></label>
@@ -93,7 +93,7 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
                 </div>
             </div>
             <p class="field"><span><?= h(t('Farben, Schrift und Größen')) ?></span>
-                <a class="btn btn--small" href="<?= h(smUrl(['a' => 'settings', 'tab' => 'look', 'for' => 'all'])) ?>"><?= h(t('Aussehen für alle festlegen')) ?> →</a>
+                <a class="btn btn--small" href="<?= h($aurl('look')) ?>"><?= h(t('Aussehen für alle festlegen')) ?> →</a>
                 <small class="muted"><?= h(t('Designs, eigene Farben, Schrift und Abstände. Gilt für alle Konten, die nichts Eigenes eingestellt haben, und für Besucher.')) ?></small></p>
         </section>
         <section class="panel">
@@ -155,6 +155,15 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
         <div class="form__actions form__actions--sticky"><button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button></div>
     </form>
 <?php elseif ($tab === 'providers'): require __DIR__ . '/_providers.php'; ?>
+
+<?php elseif ($tab === 'look'): $for = 'all'; $isDefault = true; $look = smLook(null); $lookUrl = $aurl('look'); ?>
+    <p class="muted small"><?= h(t('Das Aussehen für alle Konten ohne eigenes Aussehen und für Besucher ohne Anmeldung. Dein eigenes Aussehen stellst du unter Einstellungen → Aussehen ein.')) ?></p>
+    <link rel="stylesheet" href="<?= h(smLookUrl($look, true)) ?>">
+<?php require __DIR__ . '/_look.php'; ?>
+
+<?php elseif ($tab === 'bangs'): $for = 'all'; ?>
+    <p class="muted small"><?= h(t('Die Bangs für alle Konten. Jedes Konto kann darüber hinaus unter Einstellungen → Bangs eigene anlegen, ändern oder löschen, das sehen andere Konten nicht.')) ?></p>
+<?php require __DIR__ . '/_bangs.php'; ?>
 
 <?php elseif ($tab === 'tools'): require __DIR__ . '/_toolaccess.php'; ?>
 

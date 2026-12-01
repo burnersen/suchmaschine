@@ -4,9 +4,7 @@ $lists = smDomainLists($me);
 ?>
 <main class="page">
     <h1 class="page__title"><?= h(t('Einstellungen')) ?></h1>
-<?php if (($for ?? '') !== 'all'): ?>
-    <p class="muted small page__lead"><?= h(t('Alles hier gilt nur für dein Konto. Andere Konten sehen deine Listen, Bangs und Linsen nicht.')) ?></p>
-<?php endif; ?>
+    <p class="muted small page__lead"><?= h(t('Alles hier gilt nur für dein Konto. Andere Konten sehen deine Listen, Bangs und Linsen nicht.')) ?><?php if ($me['is_admin']): ?> <?= h(t('Den Standard für alle legst du in der Verwaltung fest.')) ?><?php endif; ?></p>
 
     <nav class="subnav">
 <?php foreach (smSettingsTabs() as $k => $v): ?>
@@ -19,6 +17,16 @@ $lists = smDomainLists($me);
         <h2><?= h(t('Suche')) ?></h2>
         <form method="post" action="<?= h($surl('search')) ?>" class="form" data-busy>
             <?= smCsrfField($me) ?><input type="hidden" name="do" value="prefs">
+<?php $pvChoices = smProvChoices((int)$me['id']); if (count($pvChoices) > 1): $pvNow = smProvFor($me); ?>
+            <fieldset class="field"><legend><?= h(t('Suchdienst')) ?></legend>
+                <div class="seg">
+<?php foreach ($pvChoices as $k): ?>
+                    <label><input type="radio" name="provider" value="<?= h($k) ?>"<?= $k === $pvNow ? ' checked' : '' ?>><span><?= h(smProvName($k)) ?></span></label>
+<?php endforeach; ?>
+                </div>
+                <small class="muted"><?= h(t('Bei welchem Dienst du suchst. Was er kann (Reiter wie Bilder oder News, Vorschläge, KI-Antwort), zeigt die Suche dann passend an. Standard ist %s.', smProvName(smProvDefault()))) ?></small>
+            </fieldset>
+<?php endif; ?>
             <div class="form__row">
                 <label class="field"><span><?= h(t('Region')) ?></span>
                     <select name="country"><?php foreach (smCountries() as $k => $v): ?><option value="<?= h($k) ?>"<?= $k === $prefs['country'] ? ' selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
@@ -41,17 +49,17 @@ $lists = smDomainLists($me);
             </fieldset>
             <div id="sort"></div>
 <?php $sp = $prefs; require __DIR__ . '/_sortprefs.php'; ?>
-<?php if (smExActive('suggest') || smExActive('spell') || smExActive('answer')): ?>
+<?php if (smExFor('suggest', $me) || smExFor('spell', $me) || smExFor('answer', $me)): ?>
             <h3 class="form__sub" id="extras"><?= h(t('Hilfen von Brave')) ?></h3>
-<?php if (smExActive('suggest')): ?>
+<?php if (smExFor('suggest', $me)): ?>
             <label class="switch"><input type="checkbox" name="x_suggest" value="1"<?= $prefs['x_suggest'] !== 'off' ? ' checked' : '' ?>><span class="switch__ui"></span>
                 <span><?= h(t('Suchvorschläge beim Tippen')) ?><br><small class="muted"><?= h(t('Brave schlägt passende Suchen vor, unter deinen eigenen letzten Suchen.')) ?></small></span></label>
 <?php else: ?><input type="hidden" name="x_suggest" value="<?= $prefs['x_suggest'] !== 'off' ? '1' : '' ?>"><?php endif; ?>
-<?php if (smExActive('spell')): ?>
+<?php if (smExFor('spell', $me)): ?>
             <label class="switch"><input type="checkbox" name="x_spell" value="1"<?= $prefs['x_spell'] !== 'off' ? ' checked' : '' ?>><span class="switch__ui"></span>
                 <span><?= h(t('Rechtschreibhilfe („Meintest du …?“)')) ?><br><small class="muted"><?= h(t('Zeigt über den Treffern eine korrigierte Schreibweise, wenn du dich vertippt hast.')) ?></small></span></label>
 <?php else: ?><input type="hidden" name="x_spell" value="<?= $prefs['x_spell'] !== 'off' ? '1' : '' ?>"><?php endif; ?>
-<?php if (smExActive('answer')): ?>
+<?php if (smExFor('answer', $me)): ?>
             <fieldset class="field"><legend><?= h(t('KI-Antwort von Brave')) ?></legend>
                 <div class="seg">
 <?php foreach (['off' => t('Aus'), 'button' => t('Auf Knopfdruck'), 'auto' => t('Automatisch')] as $k => $v): ?>
@@ -64,7 +72,7 @@ $lists = smDomainLists($me);
 <?php else: ?>
             <input type="hidden" name="x_suggest" value="<?= $prefs['x_suggest'] !== 'off' ? '1' : '' ?>"><input type="hidden" name="x_spell" value="<?= $prefs['x_spell'] !== 'off' ? '1' : '' ?>"><input type="hidden" name="x_answer" value="<?= h($prefs['x_answer']) ?>">
 <?php endif; ?>
-            <h3 class="form__sub" id="fallback"><?= h(t('Wenn Brave nicht kann')) ?></h3>
+            <h3 class="form__sub" id="fallback"><?= h(t('Wenn der Suchdienst nicht kann')) ?></h3>
 <?php $fbCur = $prefs['fallback']; $fbDefault = true; require __DIR__ . '/_fallback.php'; ?>
 <?php if (smToolInfo('wetter')): ?>
             <h3 class="form__sub"><?= h(t('Wetter')) ?></h3>
@@ -87,11 +95,10 @@ $lists = smDomainLists($me);
     </section>
 
 <?php elseif ($tab === 'look'):
-    $isDefault = $for === 'all';
-    $look = $isDefault ? smLook(null) : smLook($me);
-    $lookUrl = $surl('look', $isDefault ? ['for' => 'all'] : []); ?>
+    $isDefault = false;
+    $look = smLook($me);
+    $lookUrl = $surl('look'); ?>
     <link rel="stylesheet" href="<?= h(smLookUrl($look, true)) ?>">
-<?php if ($me['is_admin']) require __DIR__ . '/_scope.php'; ?>
 <?php require __DIR__ . '/_look.php'; ?>
 
 <?php elseif ($tab === 'domains'): ?>
@@ -111,8 +118,7 @@ $lists = smDomainLists($me);
         </form>
     </section>
 
-<?php elseif ($tab === 'bangs'): ?>
-<?php if ($me['is_admin']) require __DIR__ . '/_scope.php'; ?>
+<?php elseif ($tab === 'bangs'): $for = ''; ?>
 <?php require __DIR__ . '/_bangs.php'; ?>
 
 <?php elseif ($tab === 'lenses'): $own = smCleanLenses($me['prefs']['lenses'] ?? []); $off = array_flip((array)($me['prefs']['lens_off'] ?? [])); ?>

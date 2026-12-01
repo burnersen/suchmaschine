@@ -1,42 +1,115 @@
 <?php
-/* Suchmaschine – der Suchdienst: Brave Search.
+/* Suchmaschine – die Suchdienste (APIs), für alle gleich: welche es gibt und welche freigeschaltet sind,
    Key, Monatslimit, Zähler, Prognose, Zwischenspeicher und Zustand (ein gestörter Dienst pausiert kurz),
-   dazu Kontingente pro Konto. Geht Brave nicht, leitet die Suche zur Ausweich-Suchmaschine weiter (smFallback…). */
+   dazu Kontingente pro Konto. Jeder Dienst ist eine Datei in app/providers/ (Anleitung dort in README.md).
+   Kann der Dienst nicht, leitet die Suche zur Ausweich-Suchmaschine weiter (smFallback…). */
 defined('SM_VERSION') || exit;
 
-/** Wenn Brave nicht kann: kein Key, Limit erreicht, gestört oder für das Konto nicht erlaubt */
+/** Wenn der Suchdienst nicht kann: kein Key, Limit erreicht, gestört oder für das Konto nicht erlaubt */
 class SmSearchExhausted extends SmSearchError
 {
 }
 
 /**
- * Der Suchdienst (eine Liste, damit Verbrauch, Kontingente und Verwaltung einheitlich bleiben).
- * free = Freikontingent pro Monat, limit = Standardlimit (50 Suchen Puffer), cost = Credits pro Suche,
- * unit = worin gezählt wird, kinds = welche Reiter der Dienst kann.
+ * Alle bekannten Suchdienste: jede Datei app/providers/<id>.php mit einer Funktion smProvider_<id>().
+ * Felder: siehe app/providers/README.md (name, badge, kinds, request, normalize, plans …).
  */
 function smProviders(): array
 {
-    return [
-        'brave' => [
-            'name' => 'Brave Search', 'badge' => 'Brave', 'free' => 1000, 'limit' => 950, 'cost' => 1, 'unit' => t('Suchen'),
-            'kinds' => ['web', 'images', 'news', 'videos'],
-            'site' => 'https://api-dashboard.search.brave.com', 'key_hint' => 'BSA…',
-        ],
-    ];
+    static $cache = [];
+    $lang = smLang();
+    if (isset($cache[$lang])) return $cache[$lang];
+    $out = [];
+    foreach (smProvIds() as $id) {
+        $d = ('smProvider_' . $id)();
+        if (!is_array($d) || empty($d['request']) || empty($d['normalize'])) continue;
+        $out[$id] = $d + ['free' => 0, 'limit' => 0, 'cost' => 1, 'unit' => t('Suchen'), 'kinds' => ['web'], 'site' => '', 'key_hint' => '',
+                          'plans' => [], 'extras' => [], 'legacy' => []];
+    }
+    return $cache[$lang] = $out;
+}
+
+/** Ids der Dateien in app/providers/ (Kleinbuchstaben, Ziffern, _), deren Funktion es gibt */
+function smProvIds(): array
+{
+    $ids = [];
+    foreach ((array)glob(SM_APP . '/providers/*.php') as $f) {
+        $id = basename((string)$f, '.php');
+        if (preg_match('/^[a-z][a-z0-9_]{1,30}$/', $id) && function_exists('smProvider_' . $id)) $ids[] = $id;
+    }
+    sort($ids);
+    // Brave zuerst: war lange der einzige Dienst
+    usort($ids, function ($a, $b) { return ($b === 'brave') <=> ($a === 'brave'); });
+    return $ids;
+}
+
+/** Name eines Dienstes (oder die Id, wenn es ihn nicht mehr gibt) */
+function smProvName(string $id, string $field = 'name'): string
+{
+    return (string)(smProviders()[$id][$field] ?? $id);
+}
+
+/* ---------- Freigeschaltet und gewählt ---------- */
+
+/**
+ * Vom Administrator freigeschaltete Dienste (Verwaltung → Suchdienste). Nur diese werden angezeigt, gezählt und genutzt.
+ * Ohne Eintrag (alte Installationen): Brave. '-' = keiner.
+ */
+function smProvEnabled(): array
+{
+    $v = smSetting('prov_on');
+    $ids = $v === '-' ? [] : array_filter(explode(',', $v));
+    return array_values(array_intersect(array_keys(smProviders()), $ids));
+}
+
+function smProvSetEnabled(array $ids): void
+{
+    $ids = array_values(array_intersect(array_keys(smProviders()), $ids));
+    smSetSetting('prov_on', $ids ? implode(',', $ids) : '-');
+    if (!in_array(smSetting('prov_default'), $ids, true)) smSetSetting('prov_default', $ids[0] ?? '');
+}
+
+/** Standard-Dienst der Installation ('' = keiner, dann sucht jeder bei der Ausweich-Suchmaschine) */
+function smProvDefault(): string
+{
+    $on = smProvEnabled();
+    $d = smSetting('prov_default');
+    return in_array($d, $on, true) ? $d : ($on[0] ?? '');
+}
+
+/** Dienste, zwischen denen ein Konto wählen darf: freigeschaltet und für das Konto erlaubt */
+function smProvChoices(int $userId): array
+{
+    if ($userId <= 0) return [];
+    $q = smQuotaOf($userId);
+    return array_values(array_filter(smProvEnabled(), function ($id) use ($q) { return $q['allow'] === null || in_array($id, $q['allow'], true); }));
+}
+
+/** Der Dienst, bei dem dieses Konto sucht: eigene Wahl (wenn erlaubt), sonst der Standard */
+function smProvFor(?array $me): string
+{
+    if (!$me) return '';
+    $own = (string)($me['prefs']['provider'] ?? '');
+    if ($own !== '' && in_array($own, smProvChoices((int)$me['id']), true)) return $own;
+    return smProvDefault();
+}
+
+/** Was ein Dienst kann (Reiter): ohne Dienst alles, das übernimmt dann die Ausweich-Suchmaschine */
+function smProvKinds(string $id): array
+{
+    return $id !== '' && isset(smProviders()[$id]) ? smProviders()[$id]['kinds'] : ['web', 'images', 'news', 'videos'];
 }
 
 /* ---------- Einstellungen pro Dienst ---------- */
 
 /**
- * Einstellung eines Dienstes. Brave nutzt aus Kompatibilität die alten Namen (api_key, monthly_limit, cache_min).
- * Felder: key, start (Stichtag Y-m-d), limit, cost, cache (Brave: Minuten, sonst Stunden), on
+ * Einstellung eines Dienstes. Manche Dienste nutzen aus Kompatibilität alte Namen (legacy, z. B. Brave: api_key).
+ * Felder: key, start (Stichtag Y-m-d), limit, cost, cache (mit cache_minutes: Minuten, sonst Stunden), on
  */
 function smProvGet(string $id, string $field): string
 {
-    if ($id === 'brave') {
-        $legacy = ['key' => 'api_key', 'limit' => 'monthly_limit', 'cache' => 'cache_min'];
-        if (isset($legacy[$field])) return smSetting($legacy[$field]);
-    }
+    $legacy = smProviders()[$id]['legacy'] ?? [];
+    if (isset($legacy[$field])) return smSetting($legacy[$field]);
     $v = smSetting('p_' . $id . '_' . $field);
     if ($v !== '') return $v;
     $p = smProviders()[$id] ?? [];
@@ -51,10 +124,8 @@ function smProvGet(string $id, string $field): string
 
 function smProvSet(string $id, string $field, string $v): void
 {
-    if ($id === 'brave') {
-        $legacy = ['key' => 'api_key', 'limit' => 'monthly_limit', 'cache' => 'cache_min'];
-        if (isset($legacy[$field])) { smSetSetting($legacy[$field], $v); return; }
-    }
+    $legacy = smProviders()[$id]['legacy'] ?? [];
+    if (isset($legacy[$field])) { smSetSetting($legacy[$field], $v); return; }
     smSetSetting('p_' . $id . '_' . $field, $v);
 }
 
@@ -62,19 +133,19 @@ function smProvSet(string $id, string $field, string $v): void
 function smProvSettingKeys(): array
 {
     $k = [];
-    foreach (array_keys(smProviders()) as $id) {
+    foreach (smProviders() as $id => $d) {
         foreach (['key', 'start', 'limit', 'cost', 'cache', 'on'] as $f) {
-            if ($id === 'brave' && in_array($f, ['key', 'limit', 'cache'], true)) continue;
+            if (isset($d['legacy'][$f])) continue;
             $k[] = 'p_' . $id . '_' . $f;
         }
     }
     return $k;
 }
 
-/** Hat der Dienst einen Key und ist eingeschaltet? */
+/** Ist der Dienst freigeschaltet, hat einen Key und ist eingeschaltet? */
 function smProvActive(string $id): bool
 {
-    return isset(smProviders()[$id]) && trim(smProvGet($id, 'key')) !== '' && smProvGet($id, 'on') !== '0';
+    return in_array($id, smProvEnabled(), true) && trim(smProvGet($id, 'key')) !== '' && smProvGet($id, 'on') !== '0';
 }
 
 /** Eingerichtete Dienste (mit Key und eingeschaltet), mit $activeOnly = false alle bekannten */
@@ -84,10 +155,10 @@ function smProvOrder(bool $activeOnly = true): array
     return $activeOnly ? array_values(array_filter($all, 'smProvActive')) : $all;
 }
 
-/** Zwischenspeicher in Sekunden. Brave erlaubt nur kurzes Speichern (höchstens 60 Minuten). */
+/** Zwischenspeicher in Sekunden. Manche Dienste erlauben nur kurzes Speichern (cache_minutes, Brave: höchstens 60 Minuten). */
 function smProvTtl(string $id): int
 {
-    if ($id === 'brave') return max(0, min(60, (int)smProvGet('brave', 'cache'))) * 60;
+    if (isset(smProviders()[$id]['cache_minutes'])) return max(0, min((int)smProviders()[$id]['cache_minutes'], (int)smProvGet($id, 'cache'))) * 60;
     return max(0, min(168, (int)smProvGet($id, 'cache'))) * 3600;
 }
 
@@ -166,37 +237,6 @@ function smProvSetUsed(string $id, float $used): void
     smProvSet($id, 'usedset', (string)time());
 }
 
-/** Brave schickt in jeder Antwort mit, wann das Monatskontingent neu startet (X-RateLimit-Reset, Sekunden) */
-function smProvBraveHeaders(array $h): void
-{
-    $reset = array_map('trim', explode(',', (string)($h['x-ratelimit-reset'] ?? '')));
-    $policy = array_map('trim', explode(',', (string)($h['x-ratelimit-policy'] ?? '')));
-    $limit = array_map('trim', explode(',', (string)($h['x-ratelimit-limit'] ?? '')));
-    $remain = array_map('trim', explode(',', (string)($h['x-ratelimit-remaining'] ?? '')));
-    // Das Fenster mit der längsten Laufzeit ist das Monatskontingent (das erste ist das pro Sekunde)
-    $best = -1;
-    $win = 0;
-    foreach ($policy as $i => $p) {
-        if (preg_match('/w=(\d+)/', $p, $m) && (int)$m[1] > $win) { $win = (int)$m[1]; $best = $i; }
-    }
-    if ($best < 0 && count($reset) > 1) $best = count($reset) - 1;
-    if ($best < 0 || $win < 86400 && $win !== 0 || !isset($reset[$best]) || !ctype_digit($reset[$best])) return;
-    $secs = (int)$reset[$best];
-    if ($secs <= 0 || $secs > 32 * 86400) return;
-    $a = ['end' => time() + $secs];
-    // Monatliches Limit nur, wenn es eins gibt (0 = ohne Grenze, z. B. beim Guthaben-Plan)
-    if (isset($limit[$best], $remain[$best]) && ctype_digit($limit[$best]) && (int)$limit[$best] > 0 && ctype_digit($remain[$best])) {
-        $a['left'] = (float)$remain[$best];
-    }
-    $old = smProvApi('brave');
-    // Nicht bei jeder Suche schreiben: nur wenn sich etwas ändert oder die letzte Bestätigung über eine Stunde her ist
-    if ($old && abs((int)($old['end'] ?? 0) - $a['end']) < 600 && !isset($a['left']) && !isset($old['left']) && (int)$old['at'] > time() - 3600) return;
-    $cyc = smProvCycleFor($a['end']);
-    $a['from'] = $cyc;
-    $a['base'] = smUsageSum('brave', $cyc);
-    smProvApiSave('brave', $a);
-}
-
 /** Beginn (Y-m-d) des Zeitraums, der zu einem Reset-Zeitpunkt gehört (ein Monat davor, gleicher Tag) */
 function smProvCycleFor(int $end): string
 {
@@ -261,7 +301,7 @@ function smProvForecast(string $id): array
 
 /* ---------- Kontingente pro Konto ---------- */
 
-/** Kontingent eines Kontos: ['allow' => [Dienste] oder null = alle, 'lim' => [Dienst => Credits]]. Gäste suchen nie bei Brave. */
+/** Kontingent eines Kontos: ['allow' => [Dienste] oder null = alle, 'lim' => [Dienst => Credits]]. Gäste suchen nie bei einem Suchdienst. */
 function smQuotaOf(int $userId): array
 {
     if ($userId <= 0) return ['allow' => [], 'lim' => []];
@@ -358,7 +398,7 @@ function smBlockText(string $id, string $why): string
 
 /* ---------- Die eigentliche Suche ---------- */
 
-/** Schlüssel für den Zwischenspeicher: alles, was die Anfrage an Brave beeinflusst (Filter danach gehören nicht dazu) */
+/** Schlüssel für den Zwischenspeicher: alles, was die Anfrage an den Dienst beeinflusst (Filter danach gehören nicht dazu) */
 function smSearchParams(string $kind, string $q, array $o): array
 {
     return [
@@ -373,27 +413,29 @@ function smSearchParams(string $kind, string $q, array $o): array
 }
 
 /**
- * Sucht bei Brave (oder im Zwischenspeicher).
- * $o: country, search_lang, safesearch, page, freshness, exact, endless, from, to, verb, lr
- * Kann Brave gerade nicht (kein Key, Limit, Kontingent, Störung), kommt SmSearchExhausted: dann geht es zur Ausweich-Suchmaschine.
+ * Sucht beim Dienst des Kontos (oder im Zwischenspeicher).
+ * $o: provider (Id, sonst der Standard), country, search_lang, safesearch, page, freshness, exact, endless, from, to, verb, lr
+ * Kann der Dienst gerade nicht (kein Key, Limit, Kontingent, Störung), kommt SmSearchExhausted: dann geht es zur Ausweich-Suchmaschine.
  */
 function smSearch(string $kind, string $q, array $o, int $userId = 0): array
 {
+    $id = isset($o['provider']) && is_string($o['provider']) ? $o['provider'] : smProvDefault();
+    if ($id === '') throw new SmSearchExhausted(smExhaustedText('off', ''));
     $params = smSearchParams($kind, $q, $o);
-    $ck = 'brave|' . json_encode($params);
+    $ck = $id . '|' . json_encode($params);
     if ($hit = smCacheGet($ck)) {
         $hit['cached'] = true;
         return $hit;
     }
-    $why = smProvBlock('brave', $kind, $userId);
-    if ($why !== '') throw new SmSearchExhausted(smExhaustedText($why));
+    $why = smProvBlock($id, $kind, $userId);
+    if ($why !== '') throw new SmSearchExhausted(smExhaustedText($why, $id));
     try {
-        $out = smProvRun('brave', $params, $userId);
+        $out = smProvRun($id, $params, $userId);
     } catch (SmSearchError $e) {
         throw new SmSearchExhausted($e->getMessage());
     }
-    $out['source'] = 'brave';
-    $ttl = smProvTtl('brave');
+    $out['source'] = $id;
+    $ttl = smProvTtl($id);
     // News und Treffer der letzten Stunde/24 Stunden veralten schnell
     if ($kind === 'news' || in_array($params['fresh'], ['ph', 'pd'], true)) $ttl = min($ttl, 1800);
     smCacheSet($ck, $out, $ttl);
@@ -401,11 +443,11 @@ function smSearch(string $kind, string $q, array $o, int $userId = 0): array
     return $out;
 }
 
-/** Warum Brave gerade nicht sucht, als Satz */
-function smExhaustedText(string $why): string
+/** Warum der Dienst gerade nicht sucht, als Satz */
+function smExhaustedText(string $why, string $id = ''): string
 {
-    if ($why === 'off') return t('Es ist noch kein Suchdienst eingerichtet. Ein Administrator kann unter Verwaltung → Suchdienste einen API-Key hinterlegen.');
-    return t('Brave Search: %s.', smBlockText('brave', $why));
+    if ($why === 'off' || $id === '') return t('Es ist noch kein Suchdienst eingerichtet. Ein Administrator kann unter Verwaltung → Suchdienste einen API-Key hinterlegen.');
+    return smProvName($id) . ': ' . smBlockText($id, $why) . '.';
 }
 
 /** Bucht Credits vorab, falls Limit und Kontingent es erlauben (gleichzeitige Suchen zählen sauber mit) */
@@ -452,13 +494,13 @@ function smProvHandle(string $id, array $r, array $params, int $userId, float $c
         return ['error' => $msg];
     }
     smProvOk($id, $r['ms']);
-    if ($id === 'brave') smProvBraveHeaders($r['headers']);
+    smProvHeaders($id, $r['headers']);
     return smProvNormalize($id, $params, $data);
 }
 
 /* ---------- HTTP: Anfragen (auch mehrere gleichzeitig) ---------- */
 
-/** Ein curl-Griff für eine Anfrage. Kopfzeilen zum Kontingent und zu den Kosten (Brave: X-RateLimit-…, X-Request-…) landen in $hdr. */
+/** Ein curl-Griff für eine Anfrage. Kopfzeilen zum Kontingent und zu den Kosten (z. B. X-RateLimit-…, X-Request-…) landen in $hdr. */
 function smCurlNew(array $r, int $timeout, array &$hdr)
 {
     $ch = curl_init($r['url']);
@@ -522,51 +564,25 @@ function smHttpMulti(array $reqs, int $timeout): array
     return $out;
 }
 
-/** Basisadresse eines Dienstes. Nur zum Testen per Umgebungsvariable umlenkbar (SM_API_BASE). */
+/** Basisadresse eines Dienstes. Nur zum Testen per Umgebungsvariable umlenkbar (SM_API_BASE_<ID>). */
 function smProvBase(string $id, string $default): string
 {
-    $env = getenv('SM_API_BASE_' . strtoupper($id));
-    if ($id === 'brave' && !$env) $env = getenv('SM_API_BASE');
-    return $env ?: $default;
+    return getenv('SM_API_BASE_' . strtoupper($id)) ?: $default;
 }
 
-/** Baut die Anfrage für einen Dienst */
+/** Baut die Anfrage für einen Dienst: ['url', 'method', 'headers', 'body'] */
 function smProvRequest(string $id, array $p, string $key): array
 {
-    if ($id !== 'brave') throw new SmSearchError('unknown provider');
-    $country = $p['country'] !== 'ALL' && $p['country'] !== '' ? $p['country'] : '';
-    $lang = ($p['lr'] ?? '') !== '' && isset(smSearchLangs()[$p['lr']]) ? $p['lr'] : $p['lang'];
-    $q = ['q' => $p['q'], 'country' => $country ?: 'ALL', 'search_lang' => $lang, 'ui_lang' => $p['ui'] === 'de' ? 'de-DE' : 'en-US', 'safesearch' => $p['safe']];
-    switch ($p['kind']) {
-        case 'images':
-            $path = 'images/search';
-            $q['count'] = 200;   // mehr gibt Brave nicht, Blättern kann die Bildersuche nicht
-            $q['safesearch'] = $p['safe'] === 'off' ? 'off' : 'strict';   // Bilder kennen nur off/strict
-            unset($q['ui_lang']);
-            break;
-        case 'news':
-        case 'videos':
-            $path = $p['kind'] . '/search';
-            // News: 50 auf einmal, das ist meist alles vom Tag in einer einzigen Anfrage
-            $q['count'] = $p['kind'] === 'news' ? 50 : 20;
-            $q['offset'] = $p['page'] - 1;
-            break;
-        default:
-            $path = 'web/search';
-            $q['count'] = $p['count'];
-            $q['offset'] = $p['page'] - 1;
-            if ($p['exact'] || !empty($p['verb'])) $q['spellcheck'] = '0';
-    }
-    if ($p['kind'] !== 'images') {
-        // Eigener Zeitraum: Brave versteht 2026-01-01to2026-03-31. Die letzte Stunde gibt es nicht, dann der letzte Tag (wird danach gefiltert).
-        if (($p['from'] ?? '') !== '' || ($p['to'] ?? '') !== '') {
-            $q['freshness'] = ($p['from'] !== '' ? $p['from'] : '1990-01-01') . 'to' . ($p['to'] !== '' ? $p['to'] : date('Y-m-d'));
-        } elseif ($p['fresh'] !== '') {
-            $q['freshness'] = $p['fresh'] === 'ph' ? 'pd' : $p['fresh'];
-        }
-    }
-    return ['url' => smProvBase('brave', SM_API) . $path . '?' . http_build_query($q), 'method' => 'GET',
-            'headers' => ['Accept: application/json', 'X-Subscription-Token: ' . $key]];
+    $d = smProviders()[$id] ?? null;
+    if (!$d) throw new SmSearchError('unknown provider');
+    return $d['request']($p, $key);
+}
+
+/** Kopfzeilen der Antwort auswerten (z. B. Kontingent und Reset-Datum), falls der Dienst das kann */
+function smProvHeaders(string $id, array $h): void
+{
+    $f = smProviders()[$id]['headers'] ?? null;
+    if ($f) $f($h);
 }
 
 /** Verständliche Fehlermeldung und Pause in Sekunden */
@@ -574,7 +590,7 @@ function smProvErrorText(string $id, array $r, ?array $data): array
 {
     $name = smProviders()[$id]['name'];
     $st = $r['status'];
-    // Kurze Pausen: Brave ist meist schnell wieder da, und bis dahin übernimmt die Ausweich-Suchmaschine
+    // Kurze Pausen: Dienste sind meist schnell wieder da, und bis dahin übernimmt die Ausweich-Suchmaschine
     if ($st === 0) {
         return [$r['errno'] === CURLE_OPERATION_TIMEDOUT ? t('%s hat zu lange gebraucht.', $name) : t('%s ist gerade nicht erreichbar.', $name), 120];
     }
@@ -605,7 +621,7 @@ function smProvTest(string $id, string $key): string
     if ($r['status'] === 200 && is_array($data)) {
         // Auch der Test kostet beim Dienst eine Suche: mitzählen
         smUsageAdd($id, 'test', 0, (float)smProvGet($id, 'cost'));
-        if ($id === 'brave') smProvBraveHeaders($r['headers']);   // der getestete Key wird gleich gespeichert
+        smProvHeaders($id, $r['headers']);   // der getestete Key wird gleich gespeichert
         return '';
     }
     return smProvErrorText($id, $r, is_array($data) ? $data : null)[0];
@@ -613,12 +629,8 @@ function smProvTest(string $id, string $key): string
 
 /* ---------- Antworten vereinheitlichen ---------- */
 
+/** Antwort ins einheitliche Format: ['results' => [...], 'more' => bool, …] (siehe app/providers/README.md) */
 function smProvNormalize(string $id, array $p, array $d): array
 {
-    switch ($p['kind']) {
-        case 'images': return smNormImages($d);
-        case 'news':   return smNormNews($d);
-        case 'videos': return smNormVideos($d);
-    }
-    return smNormWeb($d);
+    return smProviders()[$id]['normalize']($p, $d);
 }

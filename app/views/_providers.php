@@ -1,14 +1,38 @@
 <?php defined('SM_VERSION') || exit;
-/** Verwaltung → Suchdienste: die vier Brave-Pläne (gleich aufgebaut wie im Brave-Dashboard) und die Ausweich-Suchmaschine */
+/** Verwaltung → Suchdienste: welche Dienste freigeschaltet sind, ihre Pläne (wie im Dashboard des Dienstes) und die Ausweich-Suchmaschine */
 $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
+$provAll = smProviders();
+$provOn = smProvEnabled();
+$provDef = smProvDefault();
 ?>
     <form method="post" action="<?= h($aurl('providers')) ?>" class="form" data-busy>
         <?= smCsrfField($me) ?><input type="hidden" name="do" value="providers">
         <button type="submit" class="sr" tabindex="-1" aria-hidden="true"><?= h(t('Speichern')) ?></button>
-<?php if (smPlanKey('brave') === ''): ?>
-        <div class="alert"><?= h(t('Noch kein Key für Brave Search. Das geht auch so: Jede Suche landet dann direkt bei der Ausweich-Suchmaschine unten. Einen Key bekommst du bei api-dashboard.search.brave.com (Plan „Search“, automatisches Aufladen ausgeschaltet lassen).')) ?></div>
+        <section class="panel">
+            <h2><?= h(t('Suchdienste auswählen')) ?></h2>
+            <p class="muted small"><?= h(t('Nur freigeschaltete Dienste werden genutzt und unter Suchdienste und Verbrauch angezeigt. Gezählt wird für jeden Dienst getrennt, die Zahlen bleiben auch beim Abschalten erhalten. Sind mehrere freigeschaltet, sucht jedes Konto beim Standard und kann in seinen Einstellungen einen anderen wählen. Ist keiner freigeschaltet oder kann der Dienst gerade nicht, geht die Suche zur Ausweich-Suchmaschine unten.')) ?></p>
+            <input type="hidden" name="prov_form" value="1">
+            <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th><?= h(t('Dienst')) ?></th><th><?= h(t('Freigeschaltet')) ?></th><th><?= h(t('Standard')) ?></th><th><?= h(t('Kann')) ?></th></tr></thead>
+                <tbody>
+<?php foreach ($provAll as $sid => $pd): ?>
+                <tr><td><?= h($pd['name']) ?><?php if ($pd['site'] !== ''): ?> <a class="muted small" href="<?= h($pd['site']) ?>" target="_blank" rel="noopener noreferrer">↗</a><?php endif; ?></td>
+                    <td><input type="checkbox" name="prov_on[]" value="<?= h($sid) ?>"<?= in_array($sid, $provOn, true) ? ' checked' : '' ?> aria-label="<?= h(t('%s freigeschaltet', $pd['name'])) ?>"></td>
+                    <td><input type="radio" name="prov_default" value="<?= h($sid) ?>"<?= $sid === $provDef ? ' checked' : '' ?> aria-label="<?= h(t('%s als Standard', $pd['name'])) ?>"></td>
+                    <td class="small"><?= h(implode(', ', array_map(function ($k) { return smTabs()[$k] ?? $k; }, $pd['kinds']))) ?></td></tr>
+<?php endforeach; ?>
+                </tbody>
+            </table>
+            </div>
+        </section>
+<?php if (!$provOn): ?>
+        <div class="alert"><?= h(t('Kein Suchdienst freigeschaltet: Jede Suche landet direkt bei der Ausweich-Suchmaschine unten.')) ?></div>
 <?php endif; ?>
-<?php foreach (array_keys(smPlans()) as $pid): $planEdit = true; require __DIR__ . '/_plan.php'; endforeach; ?>
+<?php foreach ($provOn as $sid): if (smPlanKey($sid) !== '') continue; ?>
+        <div class="alert"><?= h(t('Noch kein Key für %s. Bis dahin landet jede Suche direkt bei der Ausweich-Suchmaschine unten.', $provAll[$sid]['name'])) ?><?php if ($provAll[$sid]['site'] !== ''): ?> <?= h(t('Einen Key bekommst du hier:')) ?> <a href="<?= h($provAll[$sid]['site']) ?>" target="_blank" rel="noopener noreferrer"><?= h(parse_url($provAll[$sid]['site'], PHP_URL_HOST)) ?></a><?php endif; ?></div>
+<?php endforeach; ?>
+<?php foreach (array_keys(smPlansShown()) as $pid): $planEdit = true; require __DIR__ . '/_plan.php'; endforeach; ?>
         <section class="panel">
             <h2><?= h(t('Ausweich-Suchmaschine')) ?></h2>
 <?php $fbCur = smSetting('fallback_url'); $fbDefault = false; require __DIR__ . '/_fallback.php'; ?>
@@ -16,4 +40,3 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
         </section>
         <div class="form__actions form__actions--sticky"><button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button></div>
     </form>
-

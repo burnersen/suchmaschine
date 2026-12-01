@@ -104,10 +104,10 @@ $pages = [
     '?a=appicon&s=192', '?a=qr&d=hallo', '?a=export',
 ];
 foreach (array_keys(smokeSettingsTabs()) as $t) $pages[] = '?a=settings&tab=' . $t;
-foreach (['users', 'providers', 'usage', 'config', 'backup', 'update'] as $t) $pages[] = '?a=admin&tab=' . $t;
-// Aussehen und Bangs: eigene Sicht, Sicht „für alle“, Bang-Suche, Teilliste, Vorschläge fürs Suchfeld
-foreach (['?a=settings&tab=look&for=all', '?a=settings&tab=bangs&for=all', '?a=settings&tab=bangs&bq=wiki', '?a=settings&tab=bangs&bf=off',
-          '?a=settings&tab=bangs&bf=dead&for=all', '?a=settings&tab=bangs&bq=yt&frag=1', '?a=settings&tab=bangs&edit=w', '?a=bangs&q=w', '?a=bangs&q=', '?a=settings&tab=bangs&bf=all&bl=xx&bp=2', '?a=settings&tab=bangs&bl=deen&frag=1', '?a=printcss&s=A6&m=0'] as $p) $pages[] = $p;
+foreach (['users', 'providers', 'usage', 'look', 'bangs', 'tools', 'config', 'backup', 'update'] as $t) $pages[] = '?a=admin&tab=' . $t;
+// Aussehen und Bangs: eigene Sicht, Sicht „für alle“ (Verwaltung), Bang-Suche, Teilliste, Vorschläge fürs Suchfeld
+foreach (['?a=admin&tab=bangs&bq=wiki', '?a=admin&tab=bangs&bq=yt&frag=1', '?a=settings&tab=bangs&bq=wiki', '?a=settings&tab=bangs&bf=off',
+          '?a=admin&tab=bangs&bf=dead', '?a=settings&tab=bangs&bq=yt&frag=1', '?a=settings&tab=bangs&edit=w', '?a=bangs&q=w', '?a=bangs&q=', '?a=settings&tab=bangs&bf=all&bl=xx&bp=2', '?a=settings&tab=bangs&bl=deen&frag=1', '?a=printcss&s=A6&m=0'] as $p) $pages[] = $p;
 // Jedes Werkzeug aus der Übersicht, dazu jede Datei, die eine Werkzeugseite lädt (Bausteine, Apps, Stylesheet)
 [, $overview] = req($base . '?a=tools');
 preg_match_all('/data-tool="([a-z]+)"/', $overview, $tm);
@@ -160,9 +160,19 @@ foreach ($pages as $p) {
     if ($p === '?a=admin&tab=config') $admin = $html;
 }
 
-// Verwaltung → Aussehen gibt es nur noch unter Einstellungen
-[$st, , $loc] = req($base . '?a=admin&tab=look');
-check('Verwaltung → Aussehen leitet weiter', $st === 303 && strpos($loc, 'tab=look') !== false && strpos($loc, 'for=all') !== false, 'HTTP ' . $st . ' ' . $loc);
+// Standard für alle gibt es seit 4.7 nur in der Verwaltung: alte Adressen leiten weiter
+foreach (['?a=settings&tab=look&for=all' => 'tab=look', '?a=settings&tab=look&default=1' => 'tab=look', '?a=settings&tab=bangs&for=all&bq=wiki' => 'tab=bangs'] as $old => $want) {
+    [$st, , $loc] = req($base . $old);
+    check('Alte Adresse ' . $old . ' führt in die Verwaltung', $st === 303 && strpos($loc, 'a=admin') !== false && strpos($loc, $want) !== false, 'HTTP ' . $st . ' ' . $loc);
+}
+[, $sh] = req($base . '?a=settings&tab=look');
+check('Einstellungen → Aussehen: nur noch das eigene', strpos($sh, 'name="scope"') === false && strpos($sh, 'Mein Aussehen') === false);
+[, $ah] = req($base . '?a=admin&tab=look');
+check('Verwaltung → Aussehen: Standard für alle', strpos($ah, 'name="scope" value="default"') !== false);
+[, $ah] = req($base . '?a=admin&tab=bangs');
+check('Verwaltung → Bangs: Liste und Erreichbarkeit', strpos($ah, 'bang_refresh') !== false && strpos($ah, 'name="a" value="admin"') !== false);
+[, $ah] = req($base . '?a=admin&tab=providers');
+check('Verwaltung → Suchdienste: Auswahl der Dienste', strpos($ah, 'name="prov_on[]" value="brave"') !== false);
 
 // Bangs: Vorschläge, anlegen, löschen, Grundzustand, für alle
 $j = json_decode(req($base . '?a=bangs&q=yt')[1], true);
@@ -179,7 +189,7 @@ $go = function (string $q) use ($base): string {
     return (string)$loc;
 };
 $bang = function (array $post, string $for = '') use ($base, $html) {
-    return req($base . '?a=settings&tab=bangs' . ($for !== '' ? '&for=' . $for : ''), ['csrf' => csrf($html)] + $post);
+    return req($base . ($for === 'all' ? '?a=admin&tab=bangs' : '?a=settings&tab=bangs'), ['csrf' => csrf($html)] + $post);
 };
 $bang(['do' => 'bang_cfg', 'bang_auto' => '', 'bang_check' => ''], 'all');
 check('Hintergrund ohne Arbeit antwortet', req($base . '?a=bangtick')[0] === 200);
@@ -207,7 +217,7 @@ check('Bang für alle', $loc === 'https://example.net/?q=x', (string)$loc);
 $bang(['do' => 'bang_del', 't' => 'ddg'], 'all');
 $loc = $go('!ddg x');
 check('Für alle gelöscht', strpos((string)$loc, 'duckduckgo') === false, (string)$loc);
-[, $list] = req($base . '?a=settings&tab=bangs&bf=off&for=all');
+[, $list] = req($base . '?a=admin&tab=bangs&bf=off');
 check('Gelöschte für alle werden angezeigt', strpos($list, '!ddg') !== false);
 $bang(['do' => 'bang_restore'], 'all');
 $loc = $go('!ddg x');
@@ -219,7 +229,7 @@ $look = ['csrf' => csrf($html), 'do' => 'look', 'mode' => 'dark', 'pl' => 'papie
 req($base . '?a=settings&tab=look', $look);
 [, $page] = req($base);
 check('Eigenes Aussehen: größere Schrift im CSS', preg_match('/a=look&amp;l=([^&"]+)/', $page, $lm) && strpos((string)base64_decode(strtr($lm[1], '-_', '+/')), '"fs":130') !== false);
-req($base . '?a=settings&tab=look&for=all', ['scope' => 'default', 'fs' => '90'] + $look);
+req($base . '?a=admin&tab=look', ['scope' => 'default', 'fs' => '90'] + $look);
 [, $page] = req($base);
 check('Standard für alle: Administrator sieht ihn sofort', preg_match('/a=look&amp;l=([^&"]+)/', $page, $lm) && strpos((string)base64_decode(strtr($lm[1], '-_', '+/')), '"fs":90') !== false);
 

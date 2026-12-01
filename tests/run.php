@@ -256,6 +256,33 @@ $thrown = '';
 try { smSearch('web', 'test2', ['page' => 1], 1); } catch (SmSearchExhausted $e) { $thrown = $e->getMessage(); }
 check('Ohne Key: Ausweich-Suchmaschine', strpos($thrown, 'kein Suchdienst eingerichtet') !== false, $thrown);
 
+/* ---------- Suchdienste als Module: freischalten, Standard, Wahl des Kontos, Reiter ---------- */
+check('Brave kommt als Modul aus app/providers/', isset(smProviders()['brave']) && is_callable(smProviders()['brave']['request']));
+same('Ohne Eintrag ist Brave freigeschaltet (alte Installationen)', ['brave'], smProvEnabled());
+same('Standard ist Brave', 'brave', smProvDefault());
+same('Brave-Pläne werden angezeigt', ['brave', 'suggest', 'spell', 'answer'], array_keys(smPlansShown()));
+smProvSet('brave', 'key', 'BSAtest');
+$meT = ['id' => 1, 'is_admin' => 0, 'prefs' => []];
+same('Konto sucht bei Brave', 'brave', smProvFor($meT));
+same('Reiter wie Brave: alle vier', ['web', 'images', 'news', 'videos'], array_keys(smTabsFor($meT)));
+smProvSetEnabled([]);
+same('Alles abgeschaltet: kein Dienst', [], smProvEnabled());
+same('Alles abgeschaltet: kein Standard', '', smProvDefault());
+same('Alles abgeschaltet: Brave nicht aktiv, auch mit Key', [], smProvOrder());
+same('Alles abgeschaltet: keine Pläne mehr angezeigt', [], smPlansShown());
+same('Alles abgeschaltet: keine Zusatzdienste', false, smExAvailable('answer'));
+same('Alles abgeschaltet: Reiter für die Ausweich-Suchmaschine', ['web', 'images', 'news', 'videos'], array_keys(smTabsFor($meT)));
+$thrown = '';
+try { smSearch('web', 'test3', smPrefs($meT), 1); } catch (SmSearchExhausted $e) { $thrown = 'exhausted'; }
+same('Alles abgeschaltet: Suche geht zur Ausweich-Suchmaschine', 'exhausted', $thrown);
+same('Unbekannter Dienst wird beim Freischalten ignoriert', [], (function () { smProvSetEnabled(['gibtsnicht']); return smProvEnabled(); })());
+smProvSetEnabled(['brave']);
+same('Wieder freigeschaltet: Brave ist Standard', 'brave', smProvDefault());
+same('Eigene Wahl eines unbekannten Dienstes zählt nicht', 'brave', smProvFor(['id' => 1, 'is_admin' => 0, 'prefs' => ['provider' => 'gibtsnicht']]));
+same('Gäste haben keinen Suchdienst', '', smProvFor(null));
+same('Zählername: Suche und Zusatzdienst', ['brave', 'x_answer'], [smPlanCol('brave'), smPlanCol('answer')]);
+smProvSet('brave', 'key', '');
+
 /* ---------- Adresse im Suchfeld ---------- */
 same('Adresse mit https: Lesemodus', ['https://www.chefkoch.de/rezepte/123/kuchen.html', true], smQueryUrl('https://www.chefkoch.de/rezepte/123/kuchen.html'));
 same('Adresse ohne https, mit Pfad', ['https://chefkoch.de/rezepte/123', true], smQueryUrl('chefkoch.de/rezepte/123'));
@@ -368,7 +395,7 @@ check('Übersetzung: es gibt englische Texte', count($en) > 500);
 // Jeder t('…')-Text im Code sollte eine englische Fassung haben (sonst sehen englische Besucher Deutsch)
 $missing = [];
 $code = '';
-foreach (array_merge(glob(SM_APP . '/lib/*.php'), glob(SM_APP . '/views/*.php')) as $f) $code .= file_get_contents($f);
+foreach (array_merge(glob(SM_APP . '/lib/*.php'), glob(SM_APP . '/views/*.php'), glob(SM_APP . '/providers/*.php')) as $f) $code .= file_get_contents($f);
 preg_match_all("~\\bt\\('((?:[^'\\\\]|\\\\.)*)'~", $code, $m);
 foreach (array_unique($m[1]) as $s) {
     $s = stripslashes($s);

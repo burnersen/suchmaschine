@@ -115,7 +115,7 @@ $offKey = $offcopy || !empty($offline) ? '' : smOfflineKey($me);
 <?= $content ?>
 <footer class="foot">
     <span><?= h(t('Ohne Werbung, ohne Tracking')) ?></span>
-<?php $provs = smHasUsersSafe() && $me && !$offcopy ? smProvOrder() : []; ?>
+<?php $provs = smHasUsersSafe() && $me && !$offcopy && ($pv = smProvFor($me)) !== '' && smProvActive($pv) ? [$pv] : []; ?>
 <?php if ($provs): ?>
     <span class="foot__sep">·</span>
     <span><?= h(t('Ergebnisse von %s', implode(', ', array_map(function ($i) { return smProviders()[$i]['name']; }, $provs)))) ?></span>

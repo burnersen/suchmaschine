@@ -243,12 +243,14 @@ function smDefaults(): array
         'search_lang'   => smLang() === 'de' ? 'de' : 'en',
         'safesearch'    => 'moderate',
         'per_page'      => '10',
-        'public'        => '1',     // Seite ohne Anmeldung nutzbar? (Gäste suchen nie bei Brave, sondern bei der Ausweich-Suchmaschine)
+        'public'        => '1',     // Seite ohne Anmeldung nutzbar? (Gäste suchen nie bei einem Suchdienst, sondern bei der Ausweich-Suchmaschine)
         'auto_update'   => '0',
         'img_proxy'     => '1',     // große Bilder über den eigenen Server laden
-        // Ausweich-Suchmaschine: Standard für Gäste und für Konten ohne eigene Wahl, wenn Brave nicht kann
+        // Ausweich-Suchmaschine: Standard für Gäste und für Konten ohne eigene Wahl, wenn der Suchdienst nicht kann
         'fallback_url'  => 'https://www.startpage.com/do/search?q={q}',
         'warn_pct'      => '80',    // Warnhinweis für Administratoren ab diesem Verbrauch
+        'prov_on'       => 'brave', // freigeschaltete Suchdienste (Verwaltung → Suchdienste), '-' = keiner
+        'prov_default'  => 'brave', // Standard-Suchdienst für alle Konten
         'weather_src'   => 'brightsky',
         'shortener'     => '1',
         'brave_badge'   => '1',
