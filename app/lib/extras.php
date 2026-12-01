@@ -11,8 +11,28 @@ defined('SM_VERSION') || exit;
 function smExtras(): array
 {
     $out = [];
-    foreach (smProviders() as $pid => $d) foreach ($d['extras'] as $id => $x) $out[$id] = $x + ['provider' => $pid];
+    foreach (smProviders() as $pid => $d) foreach ($d['extras'] as $id => $x) $out[$id] = $x + ['provider' => $pid, 'use' => $id, 'shared_key' => false, 'default_off' => false];
     return $out;
+}
+
+/**
+ * Der Zusatzdienst für eine Aufgabe (use: suggest, spell, answer) beim Suchdienst dieses Kontos, oder ''.
+ * So kann jeder Suchdienst eigene Vorschläge mitbringen (Brave: suggest, DataForSEO: dfs_suggest).
+ */
+function smExId(string $use, ?array $me): string
+{
+    if (!$me) return '';
+    $prov = smProvFor($me);
+    foreach (smExtras() as $id => $x) if ($x['use'] === $use && $x['provider'] === $prov && smExActive($id)) return $id;
+    return '';
+}
+
+/** Key eines Zusatzdienstes: eigener oder (shared_key) der Zugang der Suche seines Dienstes */
+function smExKey(string $id): string
+{
+    $x = smExtras()[$id] ?? null;
+    if (!$x) return '';
+    return trim(!empty($x['shared_key']) ? smProvGet($x['provider'], 'key') : smExGet($id, 'key'));
 }
 
 /** Der Suchdienst, zu dem ein Zusatzdienst gehört ('' = gibt es nicht) */
@@ -49,7 +69,9 @@ function smExSettingKeys(): array
 
 function smExActive(string $id): bool
 {
-    return smExAvailable($id) && trim(smExGet($id, 'key')) !== '' && smExGet($id, 'on') !== '0';
+    if (!smExAvailable($id) || smExKey($id) === '') return false;
+    // Manche kosten pro Anfrage spürbar (default_off): erst, wenn der Administrator sie einschaltet
+    return !empty(smExtras()[$id]['default_off']) ? smExGet($id, 'on') === '1' : smExGet($id, 'on') !== '0';
 }
 
 /** Monatslimit in Requests, 0 = ohne Grenze */
@@ -98,7 +120,7 @@ function smExFor(string $id, ?array $me): bool
 function smExCan(string $id, ?array $me, float $est = 1.0): bool
 {
     if (!$me || !smExFor($id, $me) || (int)smExGet($id, 'pause') > time()) return false;
-    $pref = smPrefs($me)['x_' . $id] ?? 'on';
+    $pref = smPrefs($me)['x_' . smExtras()[$id]['use']] ?? 'on';
     if ($pref === 'off') return false;
     $lim = smExLimit($id);
     return $lim <= 0 || smExUsed($id) + $est <= $lim;
@@ -132,7 +154,8 @@ function smExRequest(string $id, string $q, string $key, ?array $prefs = null): 
 function smExParse(string $id, array $d)
 {
     $f = smProviders()[smExProvider($id)]['ex_parse'] ?? null;
-    if (!$f) return $id === 'suggest' ? [] : ($id === 'answer' ? null : '');
+    $use = smExtras()[$id]['use'] ?? $id;
+    if (!$f) return $use === 'suggest' ? [] : ($use === 'answer' ? null : '');
     return $f($id, $d);
 }
 
@@ -146,7 +169,7 @@ function smExCost(string $id, array $r): float
 /** Key prüfen. Liefert Fehlertext oder ''. Answers wird nicht getestet: jede Antwort kostet etwa 6 Cent. */
 function smExTest(string $id, string $key): string
 {
-    if ($id === 'answer') return '';
+    if ($id === 'answer' || !empty(smExtras()[$id]['shared_key'])) return '';
     $r = smHttpMulti(['x' => smExRequest($id, $id === 'answer' ? 'Antworte nur mit OK.' : 'wetter', trim($key))], $id === 'answer' ? 30 : 10)['x'];
     $d = json_decode($r['body'], true);
     if ($r['status'] === 200 && is_array($d)) {
@@ -168,26 +191,27 @@ function smServeSuggest(?array $me): void
 {
     $q = trim(mb_substr(is_string($_GET['q'] ?? null) ? $_GET['q'] : '', 0, 100));
     $out = [];
+    $x = smExId('suggest', $me) ?: 'suggest';
     if ($me && mb_strlen($q) >= 2 && $q[0] !== '!') {
         $prefs = smPrefs($me);
-        $ck = 'sugg|' . $prefs['country'] . '|' . $prefs['search_lang'] . '|' . mb_strtolower($q);
+        $ck = 'sugg|' . $x . '|' . $prefs['country'] . '|' . $prefs['search_lang'] . '|' . mb_strtolower($q);
         $hit = smCacheGet($ck);
         if ($hit !== null) {
             $out = (array)($hit['l'] ?? []);
-        } elseif (smExCan('suggest', $me)) {
-            smExBook('suggest', (int)$me['id'], 1);
-            $r = smHttpMulti(['x' => smExRequest('suggest', $q, trim(smExGet('suggest', 'key')), $prefs)], 3)['x'];
+        } elseif (smExCan($x, $me)) {
+            smExBook($x, (int)$me['id'], 1);
+            $r = smHttpMulti(['x' => smExRequest($x, $q, smExKey($x), $prefs)], 4)['x'];
             $d = json_decode($r['body'], true);
             if ($r['status'] === 200 && is_array($d)) {
-                foreach ((array)smExParse('suggest', $d) as $s) {
+                foreach ((array)smExParse($x, $d) as $s) {
                     $s = is_string($s) ? trim(smPlain($s)) : '';
                     if ($s !== '' && mb_strlen($s) <= 120) $out[] = $s;
                     if (count($out) >= 8) break;
                 }
                 smCacheSet($ck, ['l' => $out], 3600);
             } else {
-                smExBook('suggest', (int)$me['id'], -1, -1);
-                smExFailed('suggest', $r);
+                smExBook($x, (int)$me['id'], -1, -1);
+                smExFailed($x, $r);
             }
         }
     }
@@ -203,23 +227,24 @@ function smServeSuggest(?array $me): void
 /** „Meintest du …?“: korrigierte Schreibweise vom Dienst oder '' (bleibt einen Tag im Zwischenspeicher) */
 function smSpellcheck(string $q, ?array $me): string
 {
+    $x = smExId('spell', $me) ?: 'spell';
     if (!$me || mb_strlen($q) < 3 || mb_strlen($q) > 100 || strpbrk($q, ':"') !== false) return '';
     $prefs = smPrefs($me);
-    $ck = 'spell|' . $prefs['country'] . '|' . $prefs['search_lang'] . '|' . mb_strtolower($q);
+    $ck = 'spell|' . $x . '|' . $prefs['country'] . '|' . $prefs['search_lang'] . '|' . mb_strtolower($q);
     $hit = smCacheGet($ck);
     if ($hit !== null) {
         $s = (string)($hit['s'] ?? '');
     } else {
-        if (!smExCan('spell', $me)) return '';
-        smExBook('spell', (int)$me['id'], 1);
-        $r = smHttpMulti(['x' => smExRequest('spell', $q, trim(smExGet('spell', 'key')), $prefs)], 3)['x'];
+        if (!smExCan($x, $me)) return '';
+        smExBook($x, (int)$me['id'], 1);
+        $r = smHttpMulti(['x' => smExRequest($x, $q, smExKey($x), $prefs)], 3)['x'];
         $d = json_decode((string)$r['body'], true);
         if ($r['status'] !== 200 || !is_array($d)) {
-            smExBook('spell', (int)$me['id'], -1, -1);
-            smExFailed('spell', $r);
+            smExBook($x, (int)$me['id'], -1, -1);
+            smExFailed($x, $r);
             return '';
         }
-        $s = trim(smPlain((string)smExParse('spell', $d)));
+        $s = trim(smPlain((string)smExParse($x, $d)));
         smCacheSet($ck, ['s' => $s], 86400);
     }
     return $s !== '' && mb_strtolower($s) !== mb_strtolower($q) ? $s : '';

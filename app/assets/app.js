@@ -819,7 +819,17 @@
                 lb.classList.toggle('is-loading', playing);
                 var hi = new Image();
                 hi.onload = function () {
-                    if (cur === i && hi.naturalWidth > 1) { img.src = full; lb.classList.add('is-sharp'); }
+                    if (cur === i && hi.naturalWidth > 1) {
+                        img.src = full;
+                        lb.classList.add('is-sharp');
+                        // Manche Dienste nennen keine Maße (z. B. Google über DataForSEO): dann zeigt das geladene Original sie
+                        if (!a.getAttribute('data-size')) {
+                            a.setAttribute('data-size', hi.naturalWidth + ' × ' + hi.naturalHeight + ' px');
+                            $('[data-lb-size]', lb).textContent = a.getAttribute('data-size');
+                            var fpx = $('[data-fpx]', a);
+                            if (fpx) fpx.textContent = hi.naturalWidth + ' × ' + hi.naturalHeight;
+                        }
+                    }
                     ready();
                 };
                 hi.onerror = ready;
@@ -1549,6 +1559,54 @@
         });
         if (cancel) cancel.addEventListener('click', function (ev) { if (!plainClick(ev)) return; ev.preventDefault(); fill(null); });
     })();
+
+    /* ---------- Videos hier abspielen (Einstellung „Videos hier abspielen“): Player erst beim Klick, YouTube ohne Cookies ---------- */
+    var vp = $('[data-vplayer]');
+    if (vp) {
+        var vpFrame = $('[data-vp-frame]', vp);
+        var vpClose = function () {
+            if (vp.hidden) return;
+            vp.hidden = true;
+            vpFrame.textContent = '';   // Rahmen weg, damit nichts weiterläuft
+            body.style.overflow = '';
+        };
+        var vpCloseBtn = function () { vpClose(); layerClosed(vpClose); };
+        document.addEventListener('click', function (ev) {
+            var el = ev.target.closest ? ev.target.closest('[data-embed]') : null;
+            if (!el || !plainClick(ev) || ev.target.closest('.resmenu, [data-resmenu]')) return;
+            var a = el.matches('a') ? el : $('a[href]', el);
+            if (!a || !a.contains(ev.target)) return;
+            ev.preventDefault();
+            var f = document.createElement('iframe');
+            f.src = el.getAttribute('data-embed');
+            f.title = el.getAttribute('data-embed-title') || '';
+            f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+            f.setAttribute('allowfullscreen', '');
+            f.referrerPolicy = 'strict-origin-when-cross-origin';
+            vpFrame.textContent = '';
+            vpFrame.appendChild(f);
+            $('[data-vp-title]', vp).textContent = f.title;
+            $('[data-vp-link]', vp).href = a.href;
+            vp.hidden = false;
+            body.style.overflow = 'hidden';
+            layerOpen(vpClose);
+        });
+        var vpFull = function () {
+            var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+            if (fsEl) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+            var go = vpFrame.requestFullscreen || vpFrame.webkitRequestFullscreen;
+            if (go) go.call(vpFrame);
+        };
+        $('[data-vp-close]', vp).addEventListener('click', vpCloseBtn);
+        $('[data-vp-full]', vp).addEventListener('click', vpFull);
+        vp.addEventListener('click', function (ev) { if (ev.target === vp) vpCloseBtn(); });
+        document.addEventListener('keydown', function (ev) {
+            if (vp.hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+            // Esc beendet erst das Vollbild (macht der Browser selbst), dann den Player
+            if (ev.key === 'Escape' && !(document.fullscreenElement || document.webkitFullscreenElement)) vpCloseBtn();
+            else if (ev.key === 'f' || ev.key === 'F') { ev.preventDefault(); vpFull(); }
+        });
+    }
 
     /* ---------- Hintergrundarbeit (Bang-Liste aktualisieren, Erreichbarkeit prüfen): kurz nach dem Laden, ohne auf die Antwort zu warten ---------- */
     var tick = body.getAttribute('data-tick');

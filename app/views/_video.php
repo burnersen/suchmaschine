@@ -1,5 +1,5 @@
-<?php defined('SM_VERSION') || exit; ?>
-        <article class="video has-menu" data-res>
+<?php defined('SM_VERSION') || exit; $vEmbed = !empty($prefs['embed']) ? smVideoEmbed($v['url']) : ''; ?>
+        <article class="video has-menu" data-res<?= $vEmbed !== '' ? ' data-embed="' . h($vEmbed) . '" data-embed-title="' . h($v['title']) . '"' : '' ?>>
 <?php $r = $v + ['rank' => 0]; if ($v['host'] !== '') require __DIR__ . '/_resmenu.php'; ?>
             <a class="video__link" href="<?= h($v['url']) ?>"<?= $rel . $target ?> data-res-link>
 <?php if (!empty($prefs['thumbs_v'])): ?>

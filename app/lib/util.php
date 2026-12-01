@@ -90,6 +90,7 @@ function smHeaders(bool $html = false): void
         $media = !empty($GLOBALS['sm_csp_media']);
         header("Content-Security-Policy: default-src 'none'; script-src 'self'" . (!empty($GLOBALS['sm_csp_wasm']) ? " 'wasm-unsafe-eval'" : '') . "; style-src 'self'; worker-src 'self'; "
             . "img-src 'self' data: blob: https://imgs.search.brave.com; font-src 'self'; media-src 'self'" . ($media ? ' blob: https:' : '') . "; connect-src " . $connect . ($media ? ' https:' : '') . "; manifest-src 'self'; "
+            . (!empty($GLOBALS['sm_csp_frames']) ? "frame-src https://www.youtube-nocookie.com https://player.vimeo.com; " : '')
             . "frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     } else {
         header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");

@@ -45,11 +45,12 @@ function smPlanCol(string $id): string
 
 function smPlanKey(string $id): string
 {
-    return trim(smPlanIsSearch($id) ? smProvGet($id, 'key') : smExGet($id, 'key'));
+    return smPlanIsSearch($id) ? trim(smProvGet($id, 'key')) : smExKey($id);
 }
 
 function smPlanOn(string $id): bool
 {
+    if (!smPlanIsSearch($id) && !empty(smExtras()[$id]['default_off'])) return smExGet($id, 'on') === '1';
     return (smPlanIsSearch($id) ? smProvGet($id, 'on') : smExGet($id, 'on')) !== '0';
 }
 
@@ -97,6 +98,13 @@ function smPlanAddCost(string $id, float $usd): void
     smExSet($id, 'usd', json_encode($a));
 }
 
+/** Echte Dollar dieses Kalendermonats (aus smPlanAddCost) */
+function smPlanRealUsd(string $id): float
+{
+    $a = json_decode(smExGet($id, 'usd'), true);
+    return is_array($a) && ($a['m'] ?? '') === date('Y-m') ? (float)$a['c'] : 0.0;
+}
+
 /** Auf volle Cent abrunden, wie das Brave-Dashboard */
 function smCents(float $v): float
 {
@@ -109,8 +117,12 @@ function smCents(float $v): float
 function smPlanStats(string $id): array
 {
     $req = smPlanRequests($id);
-    $usd = $req * smPlanPrice($id);
-    $credit = (float)(smPlans()[$id]['credit'] ?? SM_PLAN_CREDIT);
+    $pl = smPlans()[$id];
+    // Dienste, die den Preis jeder Anfrage mitschicken (real): die echten Dollar dieses Monats, sonst Requests × Preis
+    $usd = !empty($pl['real']) ? smPlanRealUsd($id) : $req * smPlanPrice($id);
+    $credit = (float)($pl['credit'] ?? SM_PLAN_CREDIT);
+    // Guthaben direkt vom Dienst (balance, z. B. DataForSEO): verfällt nicht, darum zählt der Stand dort
+    $live = !empty($pl['balance']) && smPlanKey($id) !== '' ? ($pl['balance'])() : null;
     // Burn rate wie bei Brave: ab dem ersten Tag, an dem in diesem Monat wirklich gesucht wurde
     $first = smQ('SELECT MIN(day) FROM usage_log WHERE provider = ? AND user_id <> -1 AND day >= ?', [smPlanCol($id), smPlanFrom($id)])->fetchColumn();
     $start = strtotime($first ?: smPlanFrom($id));
@@ -121,8 +133,8 @@ function smPlanStats(string $id): array
     return [
         'requests' => $req, 'limit' => $limit, 'left' => $limit > 0 ? max(0.0, $limit - $req) : INF, 'credit' => $credit,
         'used' => smCents($usd), 'remaining' => smCents($remaining), 'pct' => $credit > 0 ? (int)floor(min(1.0, $usd / $credit) * 100) : 0,
-        'burn' => smCents($burn), 'runway' => $burn > 0 ? (int)floor($remaining / $burn) : null, 'reset' => smPlanReset($id),
-        'stop' => $limit > 0 && $req >= $limit,
+        'burn' => smCents($burn), 'runway' => $burn > 0 ? (int)floor(($live ? $live['balance'] : $remaining) / $burn) : null, 'reset' => smPlanReset($id),
+        'stop' => $limit > 0 && $req >= $limit, 'live' => $live, 'exact' => $usd,
     ];
 }
 

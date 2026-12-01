@@ -100,6 +100,62 @@ function smProvKinds(string $id): array
     return $id !== '' && isset(smProviders()[$id]) ? smProviders()[$id]['kinds'] : ['web', 'images', 'news', 'videos'];
 }
 
+/**
+ * Suchmaschinen, zwischen denen ein Dienst wählen kann (engines, z. B. DataForSEO: Google, Yahoo, Bing). Leer = keine Wahl.
+ * Gilt für den Reiter Web, die anderen Reiter nimmt der Dienst selbst.
+ */
+function smProvEngines(string $id): array
+{
+    return (array)(smProviders()[$id]['engines'] ?? []);
+}
+
+/** Suchmaschine für dieses Konto: eigene Wahl, sonst der Standard in der Verwaltung, sonst die erste ('' = keine Wahl) */
+function smProvEngineFor(?array $me, string $prov = ''): string
+{
+    $prov = $prov !== '' ? $prov : ($me ? smProvFor($me) : smProvDefault());
+    $e = smProvEngines($prov);
+    if (!$e) return '';
+    $own = (string)($me['prefs']['engine'] ?? '');
+    if (isset($e[$own])) return $own;
+    $def = smProvGet($prov, 'engine');
+    return isset($e[$def]) ? $def : (string)array_key_first($e);
+}
+
+/**
+ * Was ein Konto beim Suchen umschalten darf (Filterleiste „Quelle“): jeder freigeschaltete und erlaubte Dienst,
+ * Dienste mit mehreren Suchmaschinen einzeln. Wert für ?src= => Bezeichnung, z. B. brave => Brave, dataforseo.yahoo => Yahoo
+ */
+function smSrcChoices(?array $me): array
+{
+    $out = [];
+    if (!$me) return $out;
+    foreach (smProvChoices((int)$me['id']) as $id) {
+        $e = smProvEngines($id);
+        if (!$e) { $out[$id] = smProvName($id, 'badge'); continue; }
+        foreach ($e as $k => $label) $out[$id . '.' . $k] = $label;
+    }
+    return $out;
+}
+
+/** Aktuelle Quelle eines Kontos als Wert für ?src= */
+function smSrcOf(?array $me): string
+{
+    $id = $me ? smProvFor($me) : '';
+    if ($id === '') return '';
+    $e = smProvEngineFor($me, $id);
+    return $e !== '' ? $id . '.' . $e : $id;
+}
+
+/** ?src= anwenden: nur für diese Suche (nicht gespeichert), nur was das Konto darf. Liefert das Konto mit der Wahl oder unverändert. */
+function smSrcApply(?array $me, string $src): ?array
+{
+    if (!$me || $src === '' || !isset(smSrcChoices($me)[$src])) return $me;
+    [$id, $eng] = array_pad(explode('.', $src, 2), 2, '');
+    $me['prefs']['provider'] = $id;
+    if ($eng !== '') $me['prefs']['engine'] = $eng; else unset($me['prefs']['engine']);
+    return $me;
+}
+
 /* ---------- Einstellungen pro Dienst ---------- */
 
 /**
@@ -134,7 +190,7 @@ function smProvSettingKeys(): array
 {
     $k = [];
     foreach (smProviders() as $id => $d) {
-        foreach (['key', 'start', 'limit', 'cost', 'cache', 'on'] as $f) {
+        foreach (['key', 'start', 'limit', 'cost', 'cache', 'on', 'engine', 'wait'] as $f) {
             if (isset($d['legacy'][$f])) continue;
             $k[] = 'p_' . $id . '_' . $f;
         }
@@ -409,6 +465,8 @@ function smSearchParams(string $kind, string $q, array $o): array
         'ui' => smLang(),
         // Eigener Zeitraum (Y-m-d), Wortgenau, ausdrücklich gewählte Sprache
         'from' => (string)($o['from'] ?? ''), 'to' => (string)($o['to'] ?? ''), 'verb' => !empty($o['verb']), 'lr' => (string)($o['lr'] ?? ''),
+        // Suchmaschine beim Dienst (nur Dienste mit engines, z. B. DataForSEO: google, yahoo, bing), '' = keine Wahl
+        'engine' => $kind === 'web' && is_string($o['engine'] ?? null) ? $o['engine'] : '',
     ];
 }
 
@@ -422,10 +480,16 @@ function smSearch(string $kind, string $q, array $o, int $userId = 0): array
     $id = isset($o['provider']) && is_string($o['provider']) ? $o['provider'] : smProvDefault();
     if ($id === '') throw new SmSearchExhausted(smExhaustedText('off', ''));
     $params = smSearchParams($kind, $q, $o);
+    // Reiter, bei denen der Dienst keinen Zeitraum kennt (no_fresh, z. B. YouTube über DataForSEO): einmal ohne fragen
+    // und hier filtern. So kosten weitere Zeitstufen nichts und kommen sofort aus dem Zwischenspeicher.
+    $want = $params;
+    if (in_array($kind, (array)(smProviders()[$id]['no_fresh'] ?? []), true)) {
+        $params['fresh'] = $params['from'] = $params['to'] = '';
+    }
     $ck = $id . '|' . json_encode($params);
     if ($hit = smCacheGet($ck)) {
         $hit['cached'] = true;
-        return $hit;
+        return smFreshCut($hit, $want, $params);
     }
     $why = smProvBlock($id, $kind, $userId);
     if ($why !== '') throw new SmSearchExhausted(smExhaustedText($why, $id));
@@ -440,7 +504,26 @@ function smSearch(string $kind, string $q, array $o, int $userId = 0): array
     if ($kind === 'news' || in_array($params['fresh'], ['ph', 'pd'], true)) $ttl = min($ttl, 1800);
     smCacheSet($ck, $out, $ttl);
     $out['cached'] = false;
-    return $out;
+    return smFreshCut($out, $want, $params);
+}
+
+/** Zeitraum nachträglich anwenden, wenn der Dienst ihn nicht selbst kann (Treffer ohne Datum bleiben) */
+function smFreshCut(array $res, array $want, array $asked): array
+{
+    if ($want['fresh'] === $asked['fresh'] && $want['from'] === $asked['from'] && $want['to'] === $asked['to']) return $res;
+    $min = 0;
+    $max = PHP_INT_MAX;
+    if ($want['from'] !== '' || $want['to'] !== '') {
+        if ($want['from'] !== '') $min = (int)strtotime($want['from']);
+        if ($want['to'] !== '') $max = (int)strtotime($want['to'] . ' 23:59:59');
+    } elseif ($want['fresh'] !== '') {
+        $min = time() - (['ph' => 3600, 'pd' => 86400, 'pw' => 7 * 86400, 'pm' => 31 * 86400, 'py' => 366 * 86400][$want['fresh']] ?? 0);
+    }
+    $res['results'] = array_values(array_filter($res['results'] ?? [], function ($r) use ($min, $max) {
+        $ts = (int)($r['ts'] ?? 0);
+        return $ts <= 0 || ($ts >= $min && $ts <= $max);
+    }));
+    return $res;
 }
 
 /** Warum der Dienst gerade nicht sucht, als Satz */
@@ -476,7 +559,7 @@ function smProvRun(string $id, array $params, int $userId): array
 {
     $cost = (float)smProvGet($id, 'cost');
     if (!smProvReserve($id, $params['kind'], $userId, $cost)) throw new SmSearchError(smBlockText($id, smProvBlock($id, $params['kind'], $userId) ?: 'limit'));
-    $r = smHttpMulti(['x' => smProvRequest($id, $params, trim(smProvGet($id, 'key')))], 15)['x'];
+    $r = smHttpMulti(['x' => smProvRequest($id, $params, trim(smProvGet($id, 'key')))], smProvTimeout($id))['x'];
     $out = smProvHandle($id, $r, $params, $userId, $cost);
     if (isset($out['error'])) throw new SmSearchError($out['error']);
     return $out;
@@ -493,9 +576,17 @@ function smProvHandle(string $id, array $r, array $params, int $userId, float $c
         error_log('Suchmaschine: ' . $id . ' HTTP ' . $r['status'] . ' ' . $r['error'] . ' ' . substr((string)$r['body'], 0, 300));
         return ['error' => $msg];
     }
+    // Manche Dienste melden Fehler im JSON trotz HTTP 200 (z. B. DataForSEO: status_code der Aufgabe). Dann wie oben gutschreiben.
+    try {
+        $out = smProvNormalize($id, $params, $data);
+    } catch (SmSearchError $e) {
+        smUsageAdd($id, $params['kind'], $userId, -$cost, -1);
+        smProvFail($id, $e->getMessage(), 0);
+        return ['error' => $e->getMessage()];
+    }
     smProvOk($id, $r['ms']);
     smProvHeaders($id, $r['headers']);
-    return smProvNormalize($id, $params, $data);
+    return $out;
 }
 
 /* ---------- HTTP: Anfragen (auch mehrere gleichzeitig) ---------- */
@@ -564,6 +655,13 @@ function smHttpMulti(array $reqs, int $timeout): array
     return $out;
 }
 
+/** Wie lange auf den Dienst gewartet wird (Sekunden). Manche brauchen live länger (timeout in der Beschreibung, DataForSEO: 40). */
+function smProvTimeout(string $id): int
+{
+    $own = (int)smProvGet($id, 'wait');   // eigene Wartegrenze aus der Verwaltung (z. B. DataForSEO), 0 = Standard des Dienstes
+    return max(2, min(60, $own > 0 ? $own : (int)(smProviders()[$id]['timeout'] ?? 15)));
+}
+
 /** Basisadresse eines Dienstes. Nur zum Testen per Umgebungsvariable umlenkbar (SM_API_BASE_<ID>). */
 function smProvBase(string $id, string $default): string
 {
@@ -592,7 +690,8 @@ function smProvErrorText(string $id, array $r, ?array $data): array
     $st = $r['status'];
     // Kurze Pausen: Dienste sind meist schnell wieder da, und bis dahin übernimmt die Ausweich-Suchmaschine
     if ($st === 0) {
-        return [$r['errno'] === CURLE_OPERATION_TIMEDOUT ? t('%s hat zu lange gebraucht.', $name) : t('%s ist gerade nicht erreichbar.', $name), 120];
+        // Zu langsam ist meist ein Ausreißer: nur kurz pausieren
+        return $r['errno'] === CURLE_OPERATION_TIMEDOUT ? [t('%s hat zu lange gebraucht.', $name), 30] : [t('%s ist gerade nicht erreichbar.', $name), 120];
     }
     $detail = '';
     if ($data) {
@@ -616,7 +715,7 @@ function smProvTest(string $id, string $key): string
 {
     $p = smSearchParams('web', 'test', ['page' => 1]);
     $p['count'] = 5;
-    $r = smHttpMulti(['x' => smProvRequest($id, $p, trim($key))], 15)['x'];
+    $r = smHttpMulti(['x' => smProvRequest($id, $p, trim($key))], max(30, smProvTimeout($id)))['x'];   // beim Prüfen lieber etwas länger warten
     $data = json_decode($r['body'], true);
     if ($r['status'] === 200 && is_array($data)) {
         // Auch der Test kostet beim Dienst eine Suche: mitzählen

@@ -64,6 +64,42 @@ function smImg($src): string
     return strpos($src, 'https://imgs.search.brave.com/') === 0 ? $src : '';
 }
 
+/**
+ * Vorschaubild von anderen Diensten als Brave (z. B. Google über DataForSEO, YouTube): nie direkt in den Browser,
+ * sondern über den Bild-Proxy des eigenen Servers (signiert, nur öffentliche Adressen, nur echte Bilder).
+ * Nur bekannte Bildserver, sonst ''. Ist der Bild-Proxy aus, gibt es keine Vorschau.
+ */
+function smImgExt($src): string
+{
+    $src = is_string($src) ? $src : '';
+    if ($src === '' || strlen($src) > 2000) return '';
+    if (strpos($src, 'https://imgs.search.brave.com/') === 0) return $src;
+    $host = strtolower((string)parse_url($src, PHP_URL_HOST));
+    if (strpos($src, 'https://') !== 0 || !preg_match('/(^|\.)(gstatic\.com|ytimg\.com|ggpht\.com|googleusercontent\.com)$|^api\.dataforseo\.com$/', $host)) return '';
+    return smImgProxyUrl($src);
+}
+
+/**
+ * Adresse zum Einbetten eines Videos (YouTube ohne Cookies, Vimeo ohne Tracking) oder ''.
+ * Nur für Konten, die das in den Einstellungen wollen. Der Player lädt erst beim Klick.
+ */
+function smVideoEmbed(string $url): string
+{
+    $p = parse_url($url);
+    $host = strtolower(preg_replace('/^(www\.|m\.)/i', '', (string)($p['host'] ?? '')));
+    $id = '';
+    if ($host === 'youtube.com' || $host === 'youtube-nocookie.com') {
+        parse_str((string)($p['query'] ?? ''), $q);
+        $id = is_string($q['v'] ?? null) ? $q['v'] : '';
+        if ($id === '' && preg_match('~^/(shorts|embed|live)/([A-Za-z0-9_-]{11})~', (string)($p['path'] ?? ''), $m)) $id = $m[2];
+    } elseif ($host === 'youtu.be') {
+        $id = substr((string)($p['path'] ?? ''), 1, 11);
+    } elseif ($host === 'vimeo.com' && preg_match('~^/(\d{4,12})(/|$)~', (string)($p['path'] ?? ''), $m)) {
+        return 'https://player.vimeo.com/video/' . $m[1] . '?dnt=1&autoplay=1';
+    }
+    return preg_match('/^[A-Za-z0-9_-]{11}$/', $id) ? 'https://www.youtube-nocookie.com/embed/' . $id . '?autoplay=1&rel=0' : '';
+}
+
 function smLink($url): string
 {
     $url = is_string($url) ? $url : '';

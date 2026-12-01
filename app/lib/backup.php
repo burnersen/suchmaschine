@@ -254,6 +254,7 @@ function smProvConfigKeys(callable $int, callable $key): array
         elseif ($f === 'start') $out[$k] = function ($v) { return is_string($v) && ($v === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) ? $v : null; };
         elseif ($f === 'cost') $out[$k] = function ($v) { return is_numeric($v) ? (string)max(0.01, min(1000, (float)$v)) : null; };
         elseif ($f === 'on') $out[$k] = function ($v) { return in_array((string)$v, ['0', '1'], true) ? (string)$v : null; };
+        elseif ($f === 'engine') $out[$k] = function ($v) { return is_string($v) && preg_match('/^[a-z]{0,12}$/', $v) ? $v : null; };
         else $out[$k] = $int(0, 10000000);
     }
     return $out;

@@ -3,7 +3,7 @@
 <h1 align="center">Suchmaschine ohne Werbung</h1>
 
 <p align="center"><b>Deine eigene Suchmaschine. Ohne Werbung, ohne Tracking, auf deinem eigenen Webspace.</b><br>
-Schnelle Ergebnisse von Brave Search, und wenn Brave nicht kann, sofort die Suchmaschine deiner Wahl.<br>
+Schnelle Ergebnisse von Brave Search oder echte Google-Ergebnisse über DataForSEO, und wenn der Dienst nicht kann, sofort die Suchmaschine deiner Wahl.<br>
 Bei normaler privater Nutzung komplett in den kostenlosen Monatskontingenten, mit eingebauter Bremse vor dem Limit.</p>
 
 <p align="center"><a href="README.en.md">English version</a> · <a href="../../releases/latest">Neueste Version herunterladen</a> · <a href="../../releases">Was sich wann geändert hat</a></p>
@@ -45,7 +45,7 @@ Auf dem Server laufen PHP und SQLite, im Browser schlichtes JavaScript und CSS. 
   <img src="docs/de/handy-bilder.png" width="200" alt="Handy: Bilder">
 </p>
 
-[Kosten](#was-kostet-das) · [Brave einrichten](#brave-einrichten-api-keys-holen) · [Funktionen](#funktionen) · [Gäste und Ersatz-Suchmaschine](#gäste-und-ersatz-suchmaschine) · [Hilfen von Brave](#hilfen-von-brave) · [Bilder groß](#bilder-groß-auch-bei-anderen-suchmaschinen) · [Werkzeuge](#werkzeuge) · [Aussehen](#aussehen-und-nachladen) · [Lesemodus, Rezepte und PDF](#lesemodus-und-pdf) · [Weitere Funktionen](#weitere-funktionen) · [Konten und Token-Login](#konten-und-token-login) · [Tastenkürzel](#tastenkürzel) · [Voraussetzungen](#voraussetzungen) · [Installation](#installation) · [Daten schützen](#daten-schützen) · [Aktualisieren](#aktualisieren) · [Sichern](#sichern) · [Aufbau](#aufbau) · [Selbst bauen](#selbst-bauen) · [Gut zu wissen](#gut-zu-wissen) · [Haftungsausschluss](#haftungsausschluss) · [Lizenz](#lizenz)
+[Kosten](#was-kostet-das) · [Brave einrichten](#brave-einrichten-api-keys-holen) · [Google über DataForSEO](#google-yahoo-und-bing-über-dataforseo) · [Funktionen](#funktionen) · [Gäste und Ersatz-Suchmaschine](#gäste-und-ersatz-suchmaschine) · [Hilfen von Brave](#hilfen-von-brave) · [Bilder groß](#bilder-groß-auch-bei-anderen-suchmaschinen) · [Werkzeuge](#werkzeuge) · [Aussehen](#aussehen-und-nachladen) · [Lesemodus, Rezepte und PDF](#lesemodus-und-pdf) · [Weitere Funktionen](#weitere-funktionen) · [Konten und Token-Login](#konten-und-token-login) · [Tastenkürzel](#tastenkürzel) · [Voraussetzungen](#voraussetzungen) · [Installation](#installation) · [Daten schützen](#daten-schützen) · [Aktualisieren](#aktualisieren) · [Sichern](#sichern) · [Aufbau](#aufbau) · [Selbst bauen](#selbst-bauen) · [Gut zu wissen](#gut-zu-wissen) · [Haftungsausschluss](#haftungsausschluss) · [Lizenz](#lizenz)
 
 ## Was kostet das?
 
@@ -78,6 +78,17 @@ Die Keys trägst du nach der Installation unter **Verwaltung → Suchdienste** e
 4. Optional genauso die Pläne **„Autosuggest“**, **„Spellcheck“** und **„Answers“** wählen. Jeder Plan hat **seinen eigenen Key**, den trägst du beim passenden Abschnitt ein.
 5. Das Reset-Datum schickt Brave bei jeder Suche mit, ein Stichtag ist nicht nötig.
 
+## Google, Yahoo und Bing über DataForSEO
+
+Wer echte Google-Ergebnisse will, schaltet unter *Verwaltung → Suchdienste* zusätzlich **DataForSEO** frei. Beide Dienste lassen sich gleichzeitig nutzen.
+
+- **Was es kann:** Web, Bilder, News (Google) und Videos (YouTube), dazu **Orte** mit Bewertung, Adresse und „Geöffnet · Schließt um …“ (z. B. bei „zahnarzt berlin mitte“), Schlagzeilen, Videos und ähnliche Suchen zwischen den Treffern. Für „Alle“ wählst du zwischen **Google**, **Yahoo** und **Bing** (experimentell).
+- **Kosten:** Guthaben statt Abo, es **verfällt nicht**. Eine Suche kostet meist **0,2 Cent** (Web 10 Treffer, Bilder 100, News 10, YouTube 20). Gezählt wird der **echte Preis aus jeder Antwort**, das **Restguthaben** holt die Suchmaschine kostenlos direkt von DataForSEO und zeigt es in der Plan-Karte. Reicht es nicht mehr, hält die Suchmaschine an, bevor es kostet.
+- **Einrichten:** Auf [app.dataforseo.com](https://app.dataforseo.com) ein Konto anlegen, unter **API Access** stehen API-Login und API-Passwort. Ins Key-Feld kommt entweder `login:passwort` oder die fertige Zeile **„Base64 format“**, beides geht. Der Zugang wird beim Speichern mit einer Suche geprüft.
+- **Tempo:** DataForSEO fragt Google in dem Moment selbst ab, das dauert meist **2 bis 5 Sekunden**, manchmal deutlich länger. So schnell wie Brave (unter 1 Sekunde) wird es nie. Darum gibt es eine **Wartegrenze** (Standard 6 Sekunden): Dauert es länger, nimmt die Suche für dieses eine Mal einen anderen freigeschalteten Dienst (z. B. Brave), sonst die Ersatz-Suchmaschine. Gleiche Suchen kommen aus dem Zwischenspeicher und kosten nichts.
+- **Adressen:** Google liefert die Treffer seit Ende August 2026 nur noch als Umleitung (`google.com/goto?url=…`). Die Suchmaschine versucht, sie in höchstens einer Sekunde selbst aufzulösen. Klappt das nicht, bleibt der Link zu Google (er funktioniert trotzdem), der Name der Seite steht trotzdem dabei. Yahoo und Bing liefern echte Adressen.
+- **Suchvorschläge** von Google (Autocomplete) gibt es auch, mit dem Zugang der Suche. Jede Anfrage kostet 0,2 Cent, darum sind sie ab Werk aus und lassen sich in der Plan-Karte einschalten.
+
 **Tipp:** Unter *Verwaltung → Suchdienste* legst du außerdem die **Ersatz-Suchmaschine** für Gäste und für Konten ohne eigene Wahl fest.
 
 ## Funktionen
@@ -90,16 +101,19 @@ Die Keys trägst du nach der Installation unter **Verwaltung → Suchdienste** e
 - **Bildvorschau** im Großformat mit Pfeiltasten und Wischen zum Blättern, dazu ein **echter Vollbild-Modus** (Knopf oder Taste `F`) und eine **Diashow** (Knopf oder Taste `S`, Sekunden pro Bild wählbar, nach dem letzten Bild wieder von vorne) für Fernseher und große Bildschirme: randlos auf Schwarz, Bedienelemente blenden sich aus. Das Bild kommt dabei in **voller Auflösung über den eigenen Server**, ohne die strengen Sicherheitsregeln aufzuweichen und ohne Suche bei Brave. Für fremde Bildersuchen gibt es das Lesezeichen **„Bilder groß“**.
 - **Dateityp-Filter** (PDF, DOCX, XLSX, PPTX, TXT, EPUB, CSV, ODT und mehr, oder jede andere Endung zum Eintippen). Bleibt beim Blättern und Endlos-Scrollen erhalten.
 - **Hilfeseite** mit allen Suchoperatoren, die Brave kennt (`site:`, `filetype:`, `intitle:`, `"…"`, `OR`, `NOT`, `-` …), mit Beispielen zum Anklicken und der Übersicht über die eigenen Bangs, Linsen und Domain-Listen.
-- **Vorschläge beim Tippen:** aus den eigenen letzten Suchen (bleiben nur im Browser) und, wenn eingerichtet, von Brave.
+- **Vorschläge beim Tippen:** aus den eigenen letzten Suchen (bleiben nur im Browser) und, wenn eingerichtet, von Brave oder Google (DataForSEO).
+- **Quelle beim Suchen umschalten:** Sind mehrere Dienste freigeschaltet, steht ganz vorn in der Filterleiste ein Menü (z. B. „Google ▾“): Brave, Google, Yahoo, Bing. Die Wahl gilt für diese Suche, beim Blättern und für die Reiter. Den Standard legst du unter *Einstellungen → Suche* fest.
+- **Videos hier abspielen** (Einstellungen → Suche, ab Werk aus): YouTube und Vimeo laufen direkt in den Ergebnissen, YouTube über `youtube-nocookie.com`, meist ohne Werbung. Erst beim Klick geht eine Anfrage an YouTube oder Vimeo. Taste `F` für Vollbild, `Esc` schließt.
+- **Bildersuche mit Herkunft:** Unter jedem Bild steht immer, von welcher Seite es kommt und wie groß es ist. Liefert der Dienst keine Maße (Google), zeigt die Großansicht sie, sobald das Original geladen ist.
 - **Hell und dunkel**, automatisch nach dem Gerät oder per Knopf.
 - **Deutsch und Englisch**, je nach Browser, umschaltbar unten auf der Seite.
 - **Für Handy und Rechner**, lässt sich auch als App auf den Startbildschirm legen. **Als App laufen rund 30 Werkzeuge auch ohne Internet**, etwa Video Studio, Rechner, QR-Codes und Scanner.
 - **Als Standardsuche im Browser** eintragbar (OpenSearch), z. B. in Firefox mit einem Klick.
-- **Konten:** Wer sich als Erster einträgt, wird Administrator und kann weitere Konten anlegen, etwa für die Familie. Jedes Konto hat eigene Einstellungen (Region, Sprache, SafeSearch, neuer Tab, Seiten oder endlos, Ersatz-Suchmaschine, Vorschaubilder, Domain-Listen, Bangs, Linsen).
+- **Konten:** Wer sich als Erster einträgt, wird Administrator und kann weitere Konten anlegen, etwa für die Familie. Jedes Konto hat eigene Einstellungen (Region und Sprache, ab Werk Deutschland und Deutsch, SafeSearch, neuer Tab, Seiten oder endlos, Ersatz-Suchmaschine, Vorschaubilder, Domain-Listen, Bangs, Linsen).
 - **Verwaltung** für den Administrator: Brave mit Keys, Stichtag, Limits und Status, Ersatz-Suchmaschine, Name der Suchmaschine, **eigenes Logo**, **Farbe**, Voreinstellungen für alle, Verbrauch mit Prognose, Kontingente pro Konto, Seite für Gäste offen oder nur mit Anmeldung, Bilder in voller Auflösung an oder aus, Sicherung der Einstellungen.
 - **Updates per Knopfdruck:** Die Suchmaschine schaut beim neuesten Release auf GitHub nach, prüft die Datei per Prüfsumme, sichert die laufende Version und spielt die neue ein. Zurück zur vorigen Version geht mit einem Klick. Auf Wunsch einmal am Tag automatisch.
 - **Selbsttest:** Die Verwaltung prüft, ob die internen Ordner von außen wirklich gesperrt sind, und warnt sonst.
-- **Ohne Werbung, ohne Tracking, ohne fremde Skripte.** Strenge Sicherheitsregeln (Content Security Policy), Links öffnen ohne Referrer, Vorschaubilder kommen über Braves Bild-Proxy oder über den eigenen Server.
+- **Ohne Werbung, ohne Tracking, ohne fremde Skripte.** Strenge Sicherheitsregeln (Content Security Policy), Links öffnen ohne Referrer, Vorschaubilder kommen über Braves Bild-Proxy oder über den eigenen Server (Google, YouTube), der Browser lädt nie direkt von fremden Bildservern.
 
 ## Gäste und Ersatz-Suchmaschine
 
@@ -198,7 +212,7 @@ Unter **Einstellungen → Aussehen** stellt jedes Konto für sich ein, wie die S
 
 - **Endlos scrollen oder seitenweise** gilt für alle Reiter: Alle, Bilder, News und Videos.
 - **Nachladen mit Widerstand:** Normales Runterscrollen lädt nichts nach. Erst wer ganz unten angekommen ist und dann bewusst weiterzieht (am Handy ein deutlicher Wisch, am Rechner mehrere Rasten am Mausrad), bekommt die nächsten Treffer. Ein Balken zeigt, wie weit es noch ist, loslassen setzt ihn zurück. Den letzten Eintrag in Ruhe lesen kostet also nichts. Der Knopf „Weitere Treffer“ lädt sofort.
-- **Bilder:** 200 auf einmal mit einer einzigen Suche, Blättern und Nachladen kosten danach nichts mehr.
+- **Bilder:** bis zu 200 auf einmal mit einer einzigen Suche (Google: 100), Blättern und Nachladen kosten danach nichts mehr.
 - **News:** Brave holt 50 Meldungen auf einmal, meist der ganze Tag in einer Anfrage. Am Ende geht es mit der letzten Woche weiter. Leere Abschnitte werden übersprungen.
 
 ## Lesemodus und PDF
@@ -236,7 +250,7 @@ Die Rechte an den Inhalten bleiben bei den jeweiligen Seiten. Wer ein PDF weiter
 ## Neueste zuerst und Links
 
 - **Neueste zuerst** ist Standard bei News und Videos, „Alle“ zeigt die besten Treffer zuerst (Relevanz). Jedes Konto stellt das unter *Einstellungen → Suche* für sich um, der Administrator legt unter *Verwaltung → Einstellungen* den Standard für alle fest. In der Trefferliste lässt es sich jederzeit über „Sortierung“ umschalten.
-- **News aus den letzten 24 Stunden.** Am Ende der Liste geht es automatisch mit der letzten Woche weiter, dann mit dem letzten Monat und dem letzten Jahr. Gibt es gar keine aktuellen News, wird gleich erweitert. Zeitraum und Erweitern sind pro Konto einstellbar.
+- **News aus den letzten 24 Stunden.** Am Ende der Liste geht es automatisch mit der letzten Woche weiter, dann mit dem letzten Monat und dem letzten Jahr. Gibt es gar keine aktuellen News, wird gleich erweitert. Zeitraum und Erweitern sind pro Konto einstellbar. Bei YouTube über DataForSEO wird das Alter hier gefiltert, weitere Zeitstufen kommen kostenlos aus dem Zwischenspeicher.
 - **Neuer Tab überall:** „Links in neuem Tab öffnen“ gilt für jeden Link nach draußen, auch im Wetter, in der Kurzinfo und in nachgeladenen Treffern.
 - **Bangs ohne Aufblitzen:** Die Zwischenseite ist leer und hat die Farbe der Seite. Nur wenn das Ziel hängt, erscheint nach 2 Sekunden ein Knopf „Weiter“.
 
@@ -244,12 +258,12 @@ Die Rechte an den Inhalten bleiben bei den jeweiligen Seiten. Wer ein PDF weiter
 
 ### Suchdienst, Störungen, Ersatz
 
-- **Suchdienste als Module:** Jeder Suchdienst (API) ist eine eigene Datei in `app/providers/` (Anleitung: `app/providers/README.md`). Mitgeliefert ist **Brave Search**. Unter *Verwaltung → Suchdienste* schaltest du frei, welche Dienste genutzt werden, und wählst den Standard. Angezeigt und gezählt wird nur, was freigeschaltet ist, jeder Dienst für sich. Sind mehrere freigeschaltet, kann jedes Konto unter *Einstellungen → Suche* selbst wählen. Die Reiter (Bilder, News, Videos), Vorschläge und KI-Antwort richten sich danach, was der Dienst kann. Ist keiner freigeschaltet, geht jede Suche zur Ersatz-Suchmaschine, die der Administrator festlegt.
-- Gesucht wird beim gewählten Dienst, ab Werk **Brave Search**. Liefert der Dienst einen Fehler oder ist nicht erreichbar, pausiert es kurz, damit keine Suche darauf wartet, und die Suchen gehen solange sofort zur Ersatz-Suchmaschine. In der Verwaltung siehst du letzten Erfolg, letzten Fehler im Klartext und die durchschnittliche Antwortzeit.
+- **Suchdienste als Module:** Jeder Suchdienst (API) ist eine eigene Datei in `app/providers/` (Anleitung: `app/providers/README.md`). Mitgeliefert sind **Brave Search** und **DataForSEO** (Google, Yahoo, Bing). Unter *Verwaltung → Suchdienste* schaltest du frei, welche Dienste genutzt werden, und wählst den Standard. Angezeigt und gezählt wird nur, was freigeschaltet ist, jeder Dienst für sich. Sind mehrere freigeschaltet, kann jedes Konto unter *Einstellungen → Suche* selbst wählen und beim Suchen jederzeit in der Filterleiste umschalten. Die Reiter (Bilder, News, Videos), Vorschläge und KI-Antwort richten sich danach, was der Dienst kann. Ist keiner freigeschaltet, geht jede Suche zur Ersatz-Suchmaschine, die der Administrator festlegt.
+- Gesucht wird beim gewählten Dienst, ab Werk **Brave Search**. Liefert der Dienst einen Fehler, braucht zu lange oder ist nicht erreichbar, pausiert er kurz, damit keine Suche darauf wartet. Solange sucht das Konto bei einem anderen freigeschalteten Dienst, sonst geht es sofort zur Ersatz-Suchmaschine. In der Verwaltung siehst du letzten Erfolg, letzten Fehler im Klartext und die durchschnittliche Antwortzeit.
 
 ### Verbrauch und Kontingente
 
-- Unter **Verwaltung → Verbrauch** die Pläne der freigeschalteten Dienste (bei Brave alle vier) wie im Dashboard (Requests, Credits, Burn rate, Runway, Reset), mit Feld für die Requests laut Dashboard, dazu der Verlauf nach Monaten und der Verbrauch pro Konto.
+- Unter **Verwaltung → Verbrauch** die Pläne der freigeschalteten Dienste (bei Brave alle vier) wie im Dashboard (Requests, Credits, Burn rate, Runway, Reset), mit Feld für die Requests laut Dashboard, dazu der Verlauf nach Monaten und der Verbrauch pro Konto. Bei DataForSEO zeigt die Karte das Guthaben direkt vom Dienst und die echten Kosten.
 - **Warnhinweis:** Ab 80 % der Bremse (einstellbar) sieht der Administrator oben einen Hinweis, ebenso wenn eine Bremse greift.
 - **Kontingente pro Konto:** Unter *Verwaltung → Konten → Kontingent* legst du fest, welche Suchdienste ein Konto nutzen darf und wie viele Suchen es pro Zeitraum bekommt. Ist es aufgebraucht, gehen die Suchen des Kontos zu seiner Ersatz-Suchmaschine. „Gerecht aufteilen“ verteilt das Limit gleichmäßig auf alle Konten.
 
@@ -283,7 +297,7 @@ Direkt im Suchfeld, beantwortet bevor ein Suchdienst gefragt wird. Unter jeder A
 
 ### Werkzeuge im Suchfeld
 
-Unter **Werkzeuge** (Kachel-Symbol oben rechts, Konto-Menü oder Startseite) stehen 48 Helfer an einem Ort, nach Gruppen sortiert, mit Suche, Favoriten und „Zuletzt benutzt“. Jedes Werkzeug hat eine eigene Seite. Nichts davon fragt einen Suchdienst, kostet also kein Guthaben. Was alles dabei ist, steht oben unter [Neu in 2.0](#neu-in-20-das-große-werkzeug-upgrade).
+Unter **Werkzeuge** (Kachel-Symbol oben rechts, Konto-Menü oder Startseite) stehen 48 Helfer an einem Ort, nach Gruppen sortiert, mit Suche, Favoriten und „Zuletzt benutzt“. Jedes Werkzeug hat eine eigene Seite. Nichts davon fragt einen Suchdienst, kostet also kein Guthaben. Was alles dabei ist, steht oben unter [Werkzeuge](#werkzeuge).
 
 - **QR-Codes und Scanner:** QR-Studio, Scanner (auch direkt aus dem Suchfeld), QR drucken, Nummern-Detektiv
 - **Sicherheit und Teilen:** Passwort-Generator, Kurzlinks, verschlüsselte Text-Schnipsel, Drop (Dateien direkt von Gerät zu Gerät)
@@ -334,15 +348,15 @@ Auf der Ergebnisseite, sobald kein Eingabefeld aktiv ist:
 | `Enter` | markierten Treffer öffnen, mit `Strg`/`⌘` im neuen Tab |
 | `←` `→` | vorige/nächste Ergebnisseite, in der Bildvorschau blättern |
 | `/` | Suchfeld fokussieren und markieren |
-| `F` | Bildvorschau im Vollbild |
+| `F` | Vollbild in der Bildvorschau und im Video-Player |
 | `S` | Diashow in der Bildvorschau starten und anhalten |
 | `?` | Übersicht aller Kürzel (deutsche Tastatur: `Shift` + `ß`) |
-| `Esc` | Übersicht, Menüs, Bildvorschau, Vollbild schließen |
+| `Esc` | Übersicht, Menüs, Bildvorschau, Video-Player, Vollbild schließen |
 
 ## Voraussetzungen
 
 - Webspace mit **PHP 8.0 oder neuer**, dazu die Erweiterungen `pdo_sqlite` und `curl`. Das hat praktisch jeder Hoster.
-- Der Server muss Verbindungen nach außen aufbauen dürfen: zu `api.search.brave.com`, für Sofort-Antworten zu `api.frankfurter.dev`, `geocoding-api.open-meteo.com`, `api.brightsky.dev`, `api.open-meteo.com`, `wttr.in`, `*.wikipedia.org` und für Updates zu `github.com`.
+- Der Server muss Verbindungen nach außen aufbauen dürfen: zu `api.search.brave.com` (mit DataForSEO auch `api.dataforseo.com` und `www.google.com` zum Auflösen der Google-Umleitungen), für Sofort-Antworten zu `api.frankfurter.dev`, `geocoding-api.open-meteo.com`, `api.brightsky.dev`, `api.open-meteo.com`, `wttr.in`, `*.wikipedia.org` und für Updates zu `github.com`.
 - Für die verschlüsselte Sicherung und das verschlüsselte Speichern der Login-Tokens die Erweiterung `openssl` (fast immer vorhanden).
 - **HTTPS.** Ohne geht das Passwort im Klartext durchs Netz. Bei den meisten Hostern ist ein kostenloses Let's-Encrypt-Zertifikat mit einem Klick eingerichtet.
 - **Apache** (oder LiteSpeed) sperrt die internen Ordner von selbst über `.htaccess`. Unter **nginx** sind zwei Zeilen in der Konfiguration nötig, siehe [Daten schützen](#daten-schützen).
@@ -353,7 +367,7 @@ Auf der Ergebnisseite, sobald kein Eingabefeld aktiv ist:
 1. Optional einen **Brave-Key holen**, siehe [Brave einrichten](#brave-einrichten-api-keys-holen). Ohne Key geht jede Suche zur Ersatz-Suchmaschine.
 2. Aus dem [neuesten Release](../../releases/latest) die Datei **`suchmaschine-install.php`** herunterladen und per FTP oder Dateimanager in ein Verzeichnis auf dem Webspace kopieren, z. B. `httpdocs/suche/`. Soll die Suchmaschine direkt unter der Domain laufen, kommt die Datei direkt nach `httpdocs/`.
 3. Die Datei **sofort** im Browser aufrufen, z. B. `https://deine-domain.de/suche/suchmaschine-install.php`, und auf **„Jetzt installieren“** klicken. Sie packt das Programm aus, löscht sich selbst und leitet weiter. Meldet sie, dass sie sich nicht löschen konnte, die Datei bitte von Hand löschen.
-4. Gleich danach **Konto anlegen** und optional den **Brave-Key einfügen**. Der Key wird mit einer Testsuche geprüft. Dieses Konto ist der Administrator. Nicht aufschieben: Wer zuerst kommt, wird Administrator. Die freiwilligen Hilfen von Brave (Vorschläge, Rechtschreibung, KI-Antwort) trägst du danach unter *Verwaltung → Suchdienste* ein.
+4. Gleich danach **Konto anlegen** und optional den **Brave-Key einfügen**. Der Key wird mit einer Testsuche geprüft. Dieses Konto ist der Administrator. Nicht aufschieben: Wer zuerst kommt, wird Administrator. Die freiwilligen Hilfen von Brave (Vorschläge, Rechtschreibung, KI-Antwort) und DataForSEO trägst du danach unter *Verwaltung → Suchdienste* ein.
 5. **Test:** In der Verwaltung unter *Update → Schutz der Daten* auf „Jetzt prüfen“ klicken. Dort muss „Alles dicht“ stehen. Von Hand geht es so: `https://deine-domain.de/suche/app/lib/db.php` aufrufen, da muss **403** oder **404** kommen.
 
 <p align="center"><img src="docs/de/einrichten.png" width="560" alt="Einrichten: Konto und API-Key"></p>
@@ -413,6 +427,7 @@ Alles lässt sich an derselben Stelle wieder einspielen.
 ```
 index.php       Einstieg: Version, Pfade, lädt app/lib/ und startet den Ablauf
 app/lib/        der Kern, eine Datei pro Thema: Ablauf, Suche, Konten, Sicherheit, Aussehen, Verwaltung, Update
+app/providers/  die Suchdienste (APIs), eine Datei pro Dienst: Brave, DataForSEO
 app/modules/    die Werkzeuge, ein Ordner pro Werkzeug (Angaben, App, Formular, Schnittstelle, Sofort-Antwort, Texte)
 app/views/      HTML-Vorlagen des Kerns
 app/lang/       englische Texte des Kerns (en.php)
@@ -447,9 +462,9 @@ Das prüft die Syntax, lässt alle Tests laufen, baut `dist/suchmaschine-install
 
 ## Gut zu wissen
 
-- **Datenschutz:** Brave sieht die Suchbegriffe, aber nicht, wer sucht, denn die Anfrage kommt von deinem Server. Bei der Ersatz-Suchmaschine landet der Browser dagegen direkt, die sieht den Besuch ganz normal. Gezählt wird nur die Menge der Anfragen pro Konto, nie ihr Inhalt. Die Suchmaschine selbst speichert keine Suchbegriffe, nur kurz im Zwischenspeicher. Die letzten Suchen für die Vorschläge bleiben im Browser des jeweiligen Geräts. Vorschaubilder und Symbole lädt der Browser über Braves Bild-Proxy.
+- **Datenschutz:** Brave sieht die Suchbegriffe, aber nicht, wer sucht, denn die Anfrage kommt von deinem Server. Bei der Ersatz-Suchmaschine landet der Browser dagegen direkt, die sieht den Besuch ganz normal. Gezählt wird nur die Menge der Anfragen pro Konto, nie ihr Inhalt. Die Suchmaschine selbst speichert keine Suchbegriffe, nur kurz im Zwischenspeicher. Die letzten Suchen für die Vorschläge bleiben im Browser des jeweiligen Geräts. Vorschaubilder und Symbole lädt der Browser über Braves Bild-Proxy oder den eigenen Server. Bei DataForSEO geht ein Klick auf einen Treffer, der noch eine Google-Umleitung ist, über Google.
 - **Bilder in voller Auflösung:** Für die große Vorschau holt der Server das Originalbild und reicht es weiter. Die fremde Seite sieht nur den Server, der Browser lädt weiter nur von der eigenen Adresse. Gegen Missbrauch ist jede Bildadresse signiert, interne Netze sind gesperrt, gespeichert wird nichts. Kostet keine Suche, nur etwas Datenverkehr, und lässt sich in der Verwaltung abschalten.
-- **Suchoperatoren** gibt die Suchmaschine unverändert an den Suchdienst weiter. Brave versteht die meisten, die anderen Dienste vor allem Anführungszeichen und `site:`. Klammern kennt Brave nicht.
+- **Suchoperatoren** gibt die Suchmaschine unverändert an den Suchdienst weiter. Brave und Google verstehen die meisten, die anderen Dienste vor allem Anführungszeichen und `site:`. Klammern kennt Brave nicht. Bei DataForSEO kosten Suchen mit Operatoren wie `site:` das Fünffache.
 - **Mehrere Personen:** Konten für Familie oder Freunde sind schnell angelegt. Alle Suchen gehen vom selben Guthaben ab. Mit Kontingenten pro Konto teilst du es auf.
 - **Suchen ohne Anmeldung** lässt sich einschalten, etwa fürs Heimnetz. Jede Suche kostet dann dein Guthaben. Die Grenze pro Stunde und Besucher bremst Missbrauch, das Monatslimit gilt trotzdem.
 - **Endlos scrollen:** Jedes Nachladen ist eine echte Suche bei Brave. Darum holt die Suchmaschine dabei 20 Treffer auf einmal. Brave liefert pro Suchbegriff höchstens 10 Seiten.
@@ -460,19 +475,19 @@ Das prüft die Syntax, lässt alle Tests laufen, baut `dist/suchmaschine-install
 
 Die Suchmaschine wurde für 1.2 aus Angreifersicht geprüft und gehärtet:
 
-- **XSS:** Jede Ausgabe wird escaped, Texte von Brave nur mit `<strong>` als Ausnahme. Strenge Content Security Policy ohne Inline-Skripte, QR-Codes, Logos und Bilder aus dem Proxy kommen mit eigener Sandbox-CSP.
+- **XSS:** Jede Ausgabe wird escaped, Texte von Brave nur mit `<strong>` als Ausnahme. Strenge Content Security Policy ohne Inline-Skripte, QR-Codes, Logos und Bilder aus dem Proxy kommen mit eigener Sandbox-CSP. Eingebettete Videos nur von `youtube-nocookie.com` und `player.vimeo.com`, und nur für Konten, die das einschalten.
 - **CSRF:** Jedes Formular braucht das Sitzungs-Token und muss von der eigenen Seite kommen. Der Token-Login funktioniert nur direkt (Adressleiste, Lesezeichen, Browser-Suche), nicht über Links fremder Seiten, und wechselt nie stillschweigend das Konto.
 - **SQL-Injection:** ausschließlich vorbereitete Abfragen. Wiederherstellungen werden Feld für Feld geprüft.
-- **SSRF:** Der Bild-Proxy lädt nur signierte Adressen, nur öffentliche IPs (DNS fest verdrahtet, jede Weiterleitung neu geprüft), nur echte Bilder. Wetter, Kurse und Wikipedia gehen nur an fest eingebaute HTTPS-Adressen, ohne Weiterleitungen.
+- **SSRF:** Der Bild-Proxy lädt nur signierte Adressen, nur öffentliche IPs (DNS fest verdrahtet, jede Weiterleitung neu geprüft), nur echte Bilder. Wetter, Kurse und Wikipedia gehen nur an fest eingebaute HTTPS-Adressen, ohne Weiterleitungen. Das Auflösen der Google-Umleitungen fragt nur `google.*`, folgt keiner Weiterleitung und gibt nach einer Sekunde auf.
 - **Brute-Force und Timing:** Passwort- und Token-Login werden nach Fehlversuchen gebremst, Vergleiche laufen mit `hash_equals()` bzw. `password_verify()` in konstanter Zeit.
 - **Rechner:** eigener Parser, kein `eval`, Grenzen für Länge, Tiefe und Exponenten.
 - **Path Traversal:** feste Dateinamen, Updates nur mit Prüfsumme und erlaubten Pfaden.
 - **Geheimnisse:** Login-Tokens liegen verschlüsselt in der Datenbank, der Schlüssel in `data/config.php`. Weiterleitungen mit Token werden nicht zwischengespeichert. Sitzungen liegen auf dem Server und lassen sich jederzeit beenden.
-- **Missbrauch ohne Anmeldung:** Wetter zählt zur Stundengrenze, „Alle zusammen“ gibt es nur mit Konto.
+- **Missbrauch ohne Anmeldung:** Wetter zählt zur Stundengrenze.
 
 ## Haftungsausschluss
 
-Die Suchmaschine ist kostenlose Hobby-Software und wird **so, wie sie ist, ohne jede Gewähr** bereitgestellt. Sie ist mit Sorgfalt gebaut und getestet, die Nutzung erfolgt aber **auf eigene Gefahr**. Wer sie betreibt, ist für den Server, seine Updates und Sicherungen selbst verantwortlich, ebenso dafür, die Bedingungen der genutzten Anbieter einzuhalten. Dieses Projekt steht in keiner Verbindung zu Brave Software, Bright Data oder Google.
+Die Suchmaschine ist kostenlose Hobby-Software und wird **so, wie sie ist, ohne jede Gewähr** bereitgestellt. Sie ist mit Sorgfalt gebaut und getestet, die Nutzung erfolgt aber **auf eigene Gefahr**. Wer sie betreibt, ist für den Server, seine Updates und Sicherungen selbst verantwortlich, ebenso dafür, die Bedingungen der genutzten Anbieter einzuhalten. Dieses Projekt steht in keiner Verbindung zu Brave Software, DataForSEO, Google, Yahoo oder Microsoft.
 
 ## Lizenz
 

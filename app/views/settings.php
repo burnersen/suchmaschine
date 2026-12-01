@@ -27,6 +27,16 @@ $lists = smDomainLists($me);
                 <small class="muted"><?= h(t('Bei welchem Dienst du suchst. Was er kann (Reiter wie Bilder oder News, Vorschläge, KI-Antwort), zeigt die Suche dann passend an. Standard ist %s.', smProvName(smProvDefault()))) ?></small>
             </fieldset>
 <?php endif; ?>
+<?php $engProv = smProvFor($me); $engs = smProvEngines($engProv); if (count($engs) > 1): ?>
+            <fieldset class="field"><legend><?= h(t('Suchmaschine bei %s', smProvName($engProv, 'badge'))) ?></legend>
+                <div class="seg">
+<?php foreach ($engs as $k => $v): ?>
+                    <label><input type="radio" name="engine" value="<?= h($k) ?>"<?= $k === $prefs['engine'] ? ' checked' : '' ?>><span><?= h($v) ?></span></label>
+<?php endforeach; ?>
+                </div>
+                <small class="muted"><?= h(t('Gilt für „Alle“. Bilder, News und Videos kommen immer von Google und YouTube. Standard ist %s.', $engs[smProvEngineFor(null, $engProv)] ?? '')) ?></small>
+            </fieldset>
+<?php endif; ?>
             <div class="form__row">
                 <label class="field"><span><?= h(t('Region')) ?></span>
                     <select name="country"><?php foreach (smCountries() as $k => $v): ?><option value="<?= h($k) ?>"<?= $k === $prefs['country'] ? ' selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
@@ -54,6 +64,8 @@ $lists = smDomainLists($me);
                 <span><?= h(t('Bilder neben den Treffern')) ?><br><small class="muted"><?= h(t('Kleine Vorschaubilder bei Alle und News und in der Kurzinfo am Rand.')) ?></small></span></label>
             <label class="switch"><input type="checkbox" name="thumbs_v" value="1"<?= $prefs['thumbs_v'] ? ' checked' : '' ?>><span class="switch__ui"></span>
                 <span><?= h(t('Vorschaubilder bei Videos')) ?><br><small class="muted"><?= h(t('Ohne Bild steht die Länge des Videos in der Zeile darunter.')) ?></small></span></label>
+            <label class="switch"><input type="checkbox" name="embed" value="1"<?= $prefs['embed'] ? ' checked' : '' ?>><span class="switch__ui"></span>
+                <span><?= h(t('Videos hier abspielen')) ?><br><small class="muted"><?= h(t('YouTube- und Vimeo-Videos laufen direkt in den Ergebnissen, YouTube über youtube-nocookie.com, meist ohne Werbung. Erst beim Klick auf ▶ geht eine Anfrage an YouTube oder Vimeo. Manche Videos erlauben das Einbetten nicht, dann hilft der Link zum Video.')) ?></small></span></label>
             <h3 class="form__sub" id="fallback"><?= h(t('Wenn der Suchdienst nicht kann')) ?></h3>
 <?php $fbCur = $prefs['fallback']; $fbDefault = true; require __DIR__ . '/_fallback.php'; ?>
 <?php if (smToolInfo('wetter')): ?>
