@@ -11,7 +11,8 @@ Vorlage: `brave.php`.
 1. Datei `app/providers/<id>.php` anlegen. `<id>`: Kleinbuchstaben, Ziffern, `_` (z. B. `dataforseo`). Erste Zeile nach `<?php`: `defined('SM_VERSION') || exit;`
 2. Darin eine Funktion `smProvider_<id>(): array` mit der Beschreibung (unten), dazu die Funktionen für Anfrage und Antwort.
 3. Englische Texte für alle `t('…')` in `app/lang/en.php` eintragen (die Tests prüfen das).
-4. In der **Verwaltung → Suchdienste** taucht der Dienst auf: freischalten, Key eintragen, fertig.
+4. In der **Verwaltung → Suchdienste** taucht der Dienst auf: in der Übersicht freischalten, dann bekommt er unter Suchdienste und Verbrauch einen eigenen Unterreiter mit allen seinen Einstellungen. Key eintragen, fertig.
+5. Alles, was nur diesen Dienst betrifft, gehört in seinen Bereich (`admin`), nie unter *Einstellungen* der Konten.
 
 ## Die Beschreibung
 
@@ -35,6 +36,9 @@ function smProvider_beispiel(): array
         ],
         // freiwillig: Zusatzdienste mit eigenem Key (Ids suggest, spell, answer kennt die Oberfläche), dazu ex_request und ex_parse
         'extras' => [],
+        // freiwillig: eigene Einstellungen im Bereich Verwaltung → Suchdienste → <Dienst>, unter den Plan-Karten
+        'admin' => 'smBeispielAdmin',          // function (array $me): void, gibt ein <section class="panel"> aus
+        'admin_save' => 'smBeispielAdminSave', // function (): string, speichert aus $_POST, liefert Fehlertext oder ''
     ];
 }
 ```

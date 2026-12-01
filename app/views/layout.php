@@ -60,7 +60,7 @@ $offKey = $offcopy || !empty($offline) ? '' : smOfflineKey($me);
 <?php endif; ?>
     <nav class="top__right">
 <?php if ($home): $homeTab = $tab ?? 'web'; ?>
-<?php foreach (['web' => t('Web'), 'images' => t('Bilder'), 'news' => t('News')] as $k => $v): ?>
+<?php foreach (array_intersect_key(['web' => t('Web'), 'images' => t('Bilder'), 'news' => t('News'), 'videos' => t('Videos')], smTabsFor($me ?? null)) as $k => $v): ?>
         <a class="top__link<?= $homeTab === $k ? ' is-active' : '' ?>" href="<?= h($k === 'web' ? smBase() : smUrl(['t' => $k])) ?>" data-tab-home="<?= $k ?>"<?= $homeTab === $k ? ' aria-current="page"' : '' ?>><?= h($v) ?></a>
 <?php endforeach; ?>
 <?php endif; ?>

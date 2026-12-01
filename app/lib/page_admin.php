@@ -12,6 +12,9 @@ function smPageAdmin(array $me, bool $post): void
 {
     $tab = (string)($_GET['tab'] ?? 'users');
     if (!isset(smAdminTabs()[$tab])) $tab = 'users';
+    // Suchdienste und Verbrauch: ein Bereich pro freigeschaltetem Dienst (?p=<id>). Suchdienste ohne p = Übersicht, Verbrauch ohne p = erster Dienst
+    $psub = (string)($_GET['p'] ?? '');
+    if (!in_array($psub, smProvEnabled(), true)) $psub = $tab === 'usage' ? (smProvEnabled()[0] ?? '') : '';
     // Aussehen und Bangs für alle: dieselbe Bearbeitung wie unter Einstellungen, nur für den Standard der Installation
     if ($tab === 'look' || $tab === 'bangs') {
         smPageSettings($me, $post, $tab);
@@ -129,10 +132,10 @@ function smPageAdmin(array $me, bool $post): void
                 $err = t('Unbekannte Aktion.');
         }
         smFlash($err === '' ? 'ok' : 'error', $err === '' ? $ok : $err);
-        smRedirect(smUrl(['a' => 'admin', 'tab' => $tab]));
+        smRedirect(smUrl(['a' => 'admin', 'tab' => $tab, 'p' => in_array($tab, ['providers', 'usage'], true) && $psub !== '' && in_array($psub, smProvEnabled(), true) ? $psub : null]));
     }
 
-    $vars = ['me' => $me, 'title' => t('Verwaltung'), 'tab' => $tab];
+    $vars = ['me' => $me, 'title' => t('Verwaltung'), 'tab' => $tab, 'psub' => $psub];
     $vars['protect'] = smProtectionCheck();
     // Logo ohne App-Symbol (z. B. aus Version 1.0.0): bei Pixelbildern gleich hier nachholen, SVG erledigt der Browser
     if ($tab === 'config' && smLogoUrl() !== '' && !is_file(smAppIconFile()) && smSetting('logo_type') !== 'image/svg+xml') {
@@ -153,6 +156,8 @@ function smSaveConfig(): string
     if (isset(smAccents()[$acc])) smSetSetting('accent', $acc);
     smSetSetting('scroll', ($_POST['scroll'] ?? '') === 'endless' ? 'endless' : 'pages');
     foreach (smSortPrefsFromPost() as $k => $v) smSetSetting($k, is_bool($v) ? ($v ? '1' : '0') : $v);
+    smSetSetting('thumbs', empty($_POST['thumbs']) ? '0' : '1');
+    smSetSetting('thumbs_v', empty($_POST['thumbs_v']) ? '0' : '1');
     if (!empty($_POST['logo_remove'])) {
         @unlink(SM_DATA_DIR . '/logo.bin');
         smSetSetting('logo_type', '');
@@ -178,7 +183,6 @@ function smSaveConfig(): string
     smSetSetting('public', ($_POST['public'] ?? '') === '1' ? '1' : '0');
     smSetSetting('img_proxy', empty($_POST['img_proxy']) ? '0' : '1');
     smSetSetting('shortener', empty($_POST['shortener']) ? '0' : '1');
-    smSetSetting('brave_badge', empty($_POST['brave_badge']) ? '0' : '1');
     $v4 = trim((string)($_POST['ipv4_host'] ?? ''));
     if ($v4 !== '' && smCleanHostname($v4) === '') return t('Die IPv4-Subdomain ist kein gültiger Name (z. B. v4.example.org, ohne https:// und ohne Pfad).');
     smSetSetting('ipv4_host', smCleanHostname($v4));
@@ -203,14 +207,21 @@ function smParseAmount(string $v): ?float
 /** Verwaltung → Suchdienste speichern: freigeschaltete Dienste und Standard, ihre Pläne, Ausweich-Suchmaschine, Warnschwelle */
 function smSaveProviders(): string
 {
+    $sub = (string)($_POST['psub'] ?? '');
+    if ($sub !== '' && in_array($sub, smProvEnabled(), true)) {
+        // Bereich eines Dienstes: seine Pläne und was der Dienst selbst an Einstellungen mitbringt
+        $err = smSavePlans();
+        $f = smProviders()[$sub]['admin_save'] ?? null;
+        if ($f && ($e = (string)$f()) !== '' && $err === '') $err = $e;
+        return $err;
+    }
     if (!empty($_POST['prov_form'])) {
         $on = array_values(array_filter((array)($_POST['prov_on'] ?? []), 'is_string'));
         smProvSetEnabled($on);
         $def = (string)($_POST['prov_default'] ?? '');
         if (in_array($def, smProvEnabled(), true)) smSetSetting('prov_default', $def);
     }
-    // Pläne: es zählen nur Felder, die im Formular standen (ein frisch freigeschalteter Dienst hatte noch keine)
-    $err = smSavePlans();
+    $err = '';
     [$fb, $fberr] = smFallbackFromPost();
     if ($fberr !== '') { if ($err === '') $err = $fberr; }
     else smSetSetting('fallback_url', $fb !== '' ? $fb : smFallbackDefault());

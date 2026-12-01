@@ -1,12 +1,16 @@
 <?php defined('SM_VERSION') || exit;
-/** Verwaltung → Verbrauch: die Pläne der freigeschalteten Suchdienste wie im Dashboard (Requests laut Dashboard eintragbar), pro Konto, Verlauf */
-$plans = smPlansShown();
+/** Verwaltung → Verbrauch: ein Bereich pro freigeschaltetem Suchdienst ($psub), seine Pläne wie im Dashboard (Requests laut Dashboard eintragbar), pro Konto, Verlauf */
+$plans = array_filter(smPlansShown(), function ($pl) use ($psub) { return $pl['provider'] === $psub; });
 $withKey = array_values(array_filter(array_keys($plans), function ($id) { return smPlanKey($id) !== ''; }));
+$navAll = false;
+require __DIR__ . '/_provnav.php';
 ?>
-<?php if (!$withKey): ?>
-    <section class="panel"><p class="muted"><?= h(t('Für die freigeschalteten Suchdienste ist noch kein Plan eingerichtet.')) ?> <a href="<?= h(smUrl(['a' => 'admin', 'tab' => 'providers'])) ?>"><?= h(t('Jetzt einrichten')) ?></a></p></section>
+<?php if ($psub === ''): ?>
+    <section class="panel"><p class="muted"><?= h(t('Kein Suchdienst freigeschaltet.')) ?> <a href="<?= h(smUrl(['a' => 'admin', 'tab' => 'providers'])) ?>"><?= h(t('Jetzt einrichten')) ?></a></p></section>
+<?php elseif (!$withKey): ?>
+    <section class="panel"><p class="muted"><?= h(t('Für %s ist noch kein Plan eingerichtet.', smProvName($psub))) ?> <a href="<?= h(smUrl(['a' => 'admin', 'tab' => 'providers', 'p' => $psub])) ?>"><?= h(t('Jetzt einrichten')) ?></a></p></section>
 <?php else: ?>
-    <form method="post" action="<?= h(smUrl(['a' => 'admin', 'tab' => 'usage'])) ?>" class="form" data-busy>
+    <form method="post" action="<?= h(smUrl(['a' => 'admin', 'tab' => 'usage', 'p' => $psub])) ?>" class="form" data-busy>
         <?= smCsrfField($me) ?><input type="hidden" name="do" value="plans">
         <button type="submit" class="sr" tabindex="-1" aria-hidden="true"><?= h(t('Speichern')) ?></button>
         <div class="usage">
@@ -36,6 +40,7 @@ $withKey = array_values(array_filter(array_keys($plans), function ($id) { return
 <?php endif; ?>
 <?php endif; ?>
 
+<?php if ($plans): ?>
     <section class="panel">
         <h2><?= h(t('Verlauf nach Kalendermonat (Requests)')) ?></h2>
 <?php if (!$history): ?>
@@ -53,3 +58,4 @@ $withKey = array_values(array_filter(array_keys($plans), function ($id) { return
         </div>
 <?php endif; ?>
     </section>
+<?php endif; ?>

@@ -95,7 +95,7 @@ Die Keys trägst du nach der Installation unter **Verwaltung → Suchdienste** e
 - **Deutsch und Englisch**, je nach Browser, umschaltbar unten auf der Seite.
 - **Für Handy und Rechner**, lässt sich auch als App auf den Startbildschirm legen. **Als App laufen rund 30 Werkzeuge auch ohne Internet**, etwa Video Studio, Rechner, QR-Codes und Scanner.
 - **Als Standardsuche im Browser** eintragbar (OpenSearch), z. B. in Firefox mit einem Klick.
-- **Konten:** Wer sich als Erster einträgt, wird Administrator und kann weitere Konten anlegen, etwa für die Familie. Jedes Konto hat eigene Einstellungen (Region, Sprache, SafeSearch, neuer Tab, Seiten oder endlos, Ersatz-Suchmaschine, Hilfen von Brave, Domain-Listen, Bangs, Linsen).
+- **Konten:** Wer sich als Erster einträgt, wird Administrator und kann weitere Konten anlegen, etwa für die Familie. Jedes Konto hat eigene Einstellungen (Region, Sprache, SafeSearch, neuer Tab, Seiten oder endlos, Ersatz-Suchmaschine, Vorschaubilder, Domain-Listen, Bangs, Linsen).
 - **Verwaltung** für den Administrator: Brave mit Keys, Stichtag, Limits und Status, Ersatz-Suchmaschine, Name der Suchmaschine, **eigenes Logo**, **Farbe**, Voreinstellungen für alle, Verbrauch mit Prognose, Kontingente pro Konto, Seite für Gäste offen oder nur mit Anmeldung, Bilder in voller Auflösung an oder aus, Sicherung der Einstellungen.
 - **Updates per Knopfdruck:** Die Suchmaschine schaut beim neuesten Release auf GitHub nach, prüft die Datei per Prüfsumme, sichert die laufende Version und spielt die neue ein. Zurück zur vorigen Version geht mit einem Klick. Auf Wunsch einmal am Tag automatisch.
 - **Selbsttest:** Die Verwaltung prüft, ob die internen Ordner von außen wirklich gesperrt sind, und warnt sonst.
@@ -111,11 +111,11 @@ Die Keys trägst du nach der Installation unter **Verwaltung → Suchdienste** e
 
 ## Hilfen von Brave
 
-Drei freiwillige Zusätze, jeder mit eigenem Brave-Plan, eigenem Key, eigenem Monatslimit und eigener Bremse. Nur für angemeldete Konten, jedes Konto kann sie unter *Einstellungen → Suche* abschalten.
+Drei freiwillige Zusätze, jeder mit eigenem Brave-Plan, eigenem Key, eigenem Monatslimit und eigener Bremse. Nur für angemeldete Konten. Ob sie laufen und wie die KI-Antwort kommt, legt nur der Administrator fest, unter *Verwaltung → Suchdienste → Brave*. Dort steht alles, was zu Brave gehört (Pläne, Keys, Limits, Zwischenspeicher, „Powered by Brave“).
 
 - **Suchvorschläge** beim Tippen (Brave *Autosuggest*), unter den eigenen letzten Suchen. Jeder Vorschlag bleibt eine Stunde im Zwischenspeicher.
-- **„Meintest du …?“** (Brave *Spellcheck*). Brave korrigiert Tippfehler in der Suche meist schon selbst („Ergebnisse für …“), darum fragt die Suchmaschine nur, wenn nicht: bei „Wortgenau“ und wenn kaum etwas gefunden wurde.
-- **KI-Antwort** über den Treffern (Brave *Answers*): aus, auf Knopfdruck (Standard) oder automatisch. Die Trefferliste wartet nie darauf. Eine Antwort kostet bei Brave etwa 6 Cent, darum liegt die Bremse bei 70 Requests im Monat.
+- **„Meintest du …?“** (Brave *Spellcheck*). Brave korrigiert Tippfehler in der Suche meist schon selbst („Ergebnisse für …“, ein Klick auf die korrigierte Suche sucht direkt danach), darum fragt die Suchmaschine nur, wenn nicht: bei „Wortgenau“ und wenn kaum etwas gefunden wurde.
+- **KI-Antwort** über den Treffern (Brave *Answers*): aus, auf Knopfdruck (Standard) oder automatisch, für alle gleich. Die Trefferliste wartet nie darauf. Eine Antwort kostet bei Brave etwa 6 Cent, darum liegt die Bremse bei 70 Requests im Monat.
 
 ## Bilder groß, auch bei anderen Suchmaschinen
 

@@ -21,6 +21,6 @@
                     </ul>
 <?php endif; ?>
                 </div>
-<?php if ($r['thumb']): ?><img class="res__thumb" src="<?= h($r['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
+<?php if ($r['thumb'] && !empty($prefs['thumbs'])): ?><img class="res__thumb" src="<?= h($r['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
             </div>
         </article>

@@ -19,6 +19,8 @@ function smProvider_brave(): array
         'legacy' => ['key' => 'api_key', 'limit' => 'monthly_limit', 'cache' => 'cache_min'],
         'request' => 'smBraveRequest', 'normalize' => 'smBraveNormalize', 'headers' => 'smBraveHeaders',
         'ex_request' => 'smBraveExRequest', 'ex_parse' => 'smBraveExParse',
+        // Eigene Einstellungen im Bereich Verwaltung → Suchdienste → Brave (unter den Plan-Karten)
+        'admin' => 'smBraveAdmin', 'admin_save' => 'smBraveAdminSave',
         // Pläne wie im Brave-Dashboard: jeder mit eigenem Key und 5 $ Guthaben im Monat. Der erste trägt die Id des Dienstes.
         'plans' => [
             'brave'   => ['plan' => 'Search', 'name' => t('Suche'), 'price' => 0.005, 'limit' => 950, 'credit' => 5.0,
@@ -40,6 +42,37 @@ function smProvider_brave(): array
                           'desc' => t('Kurze Antwort über den Treffern, auf Knopfdruck oder automatisch.')],
         ],
     ];
+}
+
+/** Verwaltung → Suchdienste → Brave: was nur Brave betrifft und für alle Konten gilt (die Pläne stehen darüber) */
+function smBraveAdmin(array $me): void
+{
+    $mode = smSetting('x_answer_mode');
+    ?>
+        <section class="panel">
+            <h2><?= h(t('Hilfen von Brave für alle')) ?></h2>
+            <p class="muted small"><?= h(t('Suchvorschläge und Rechtschreibhilfe laufen für alle angemeldeten Konten, sobald ihr Plan oben einen Key hat und eingeschaltet ist. Die Konten können das nicht selbst ändern.')) ?></p>
+            <fieldset class="field"><legend><?= h(t('KI-Antwort von Brave')) ?></legend>
+                <div class="seg">
+<?php foreach (['off' => t('Aus'), 'button' => t('Auf Knopfdruck'), 'auto' => t('Automatisch')] as $k => $v): ?>
+                    <label><input type="radio" name="x_answer_mode" value="<?= $k ?>"<?= $k === $mode ? ' checked' : '' ?>><span><?= h($v) ?></span></label>
+<?php endforeach; ?>
+                </div>
+                <small class="muted"><?= h(t('Gilt für alle Konten und braucht den Plan „Answers“. „Auf Knopfdruck“ spart Guthaben, „Automatisch“ holt die Antwort bei jeder neuen Suche auf „Alle“, die Treffer warten nicht darauf.')) ?></small>
+            </fieldset>
+            <label class="switch"><input type="checkbox" name="brave_badge" value="1"<?= smSetting('brave_badge') === '1' ? ' checked' : '' ?>><span class="switch__ui"></span>
+                <span><?= h(t('„Powered by Brave“ auf der Startseite zeigen')) ?><br><small class="muted"><?= h(t('Hinweis mit Brave-Logo unter dem Namen der Suchmaschine, in der Form, die Brave für die Namensnennung vorgibt. Nur für angemeldete Konten, Gäste sehen ihn nie.')) ?></small></span></label>
+        </section>
+    <?php
+}
+
+/** Speichert die Einstellungen aus smBraveAdmin(). Liefert Fehlertext oder ''. */
+function smBraveAdminSave(): string
+{
+    $m = (string)($_POST['x_answer_mode'] ?? '');
+    if (in_array($m, ['off', 'button', 'auto'], true)) smSetSetting('x_answer_mode', $m);
+    smSetSetting('brave_badge', empty($_POST['brave_badge']) ? '0' : '1');
+    return '';
 }
 
 /** Baut die Anfrage. $p: siehe smSearchParams() */

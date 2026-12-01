@@ -8,6 +8,6 @@
                     <span class="news__desc"><?= smHl($n['desc']) ?></span>
                     <span class="news__age"><?= !empty($n['breaking']) ? '<b class="live">' . h(t('Eilmeldung')) . '</b> ' : '' ?><?= h($nage) ?></span>
                 </span>
-<?php if ($n['thumb']): ?><img class="news__img" src="<?= h($n['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
+<?php if ($n['thumb'] && !empty($prefs['thumbs'])): ?><img class="news__img" src="<?= h($n['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
             </a>
         </article>

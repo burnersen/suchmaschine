@@ -251,6 +251,9 @@ function smDefaults(): array
         'warn_pct'      => '80',    // Warnhinweis für Administratoren ab diesem Verbrauch
         'prov_on'       => 'brave', // freigeschaltete Suchdienste (Verwaltung → Suchdienste), '-' = keiner
         'prov_default'  => 'brave', // Standard-Suchdienst für alle Konten
+        'x_answer_mode' => 'button', // KI-Antwort für alle: off, button (auf Knopfdruck), auto (Verwaltung → Suchdienste → Brave)
+        'thumbs'        => '0',     // Vorschaubilder neben Treffern (Alle, News), Standard für alle
+        'thumbs_v'      => '1',     // Vorschaubilder bei Videos, Standard für alle
         'weather_src'   => 'brightsky',
         'shortener'     => '1',
         'brave_badge'   => '1',

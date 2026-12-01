@@ -18,10 +18,14 @@ function smPrefs(?array $me): array
         'sort_videos' => in_array($p['sort_videos'] ?? '', ['date', 'rel'], true) ? $p['sort_videos'] : (smSetting('sort_videos') === 'rel' ? 'rel' : 'date'),
         'news_fresh'  => smNewsFreshOk($p['news_fresh'] ?? '') ? $p['news_fresh'] : (smNewsFreshOk(smSetting('news_fresh')) ? smSetting('news_fresh') : 'pd'),
         'news_expand' => isset($p['news_expand']) ? !empty($p['news_expand']) : smSetting('news_expand') === '1',
-        // Zusatzdienste von Brave: an/aus, die KI-Antwort aus, auf Knopfdruck oder automatisch
-        'x_suggest'   => ($p['x_suggest'] ?? 'on') === 'off' ? 'off' : 'on',
-        'x_spell'     => ($p['x_spell'] ?? 'on') === 'off' ? 'off' : 'on',
-        'x_answer'    => in_array($p['x_answer'] ?? '', ['off', 'button', 'auto'], true) ? $p['x_answer'] : 'button',
+        // Zusatzdienste (z. B. Brave): legt nur der Administrator fest, beim Suchdienst in der Verwaltung.
+        // An/aus über den Plan, die KI-Antwort aus, auf Knopfdruck oder automatisch
+        'x_suggest'   => 'on',
+        'x_spell'     => 'on',
+        'x_answer'    => in_array(smSetting('x_answer_mode'), ['off', 'button', 'auto'], true) ? smSetting('x_answer_mode') : 'button',
+        // Vorschaubilder neben den Treffern (Alle, News, Kurzinfo) und bei Videos
+        'thumbs'      => isset($p['thumbs']) ? !empty($p['thumbs']) : smSetting('thumbs') === '1',
+        'thumbs_v'    => isset($p['thumbs_v']) ? !empty($p['thumbs_v']) : smSetting('thumbs_v') !== '0',
         // Suchdienst des Kontos: eigene Wahl (wenn freigeschaltet und erlaubt) oder der Standard, '' = keiner
         'provider'    => smProvFor($me),
         // Eigene Ausweich-Suchmaschine (Adresse mit {q}, '' = Standard der Installation)
@@ -103,9 +107,7 @@ function smCleanPrefs(array $p): array
     if (isset($p['news_expand'])) $out['news_expand'] = !empty($p['news_expand']);
     if (isset($p['fallback']) && is_string($p['fallback']) && smFallbackValid($p['fallback'])) $out['fallback'] = $p['fallback'];
     if (isset($p['provider']) && is_string($p['provider']) && isset(smProviders()[$p['provider']])) $out['provider'] = $p['provider'];
-    foreach (['x_suggest', 'x_spell'] as $k) if (in_array($p[$k] ?? '', ['on', 'off'], true)) $out[$k] = $p[$k];
-    if (in_array($p['x_answer'] ?? '', ['off', 'button', 'auto'], true)) $out['x_answer'] = $p['x_answer'];
-    foreach (['newtab', 'history'] as $k) if (isset($p[$k])) $out[$k] = !empty($p[$k]);
+    foreach (['newtab', 'history', 'thumbs', 'thumbs_v'] as $k) if (isset($p[$k])) $out[$k] = !empty($p[$k]);
     if (isset($p['city']) && is_string($p['city'])) $out['city'] = trim(mb_substr(smPlain($p['city']), 0, 60));
     if (isset($p['weather_src']) && isset(smWeatherSources()[$p['weather_src']])) $out['weather_src'] = $p['weather_src'];
     foreach (['block', 'raise', 'lower'] as $k) $out[$k] = smCleanDomains($p[$k] ?? []);
