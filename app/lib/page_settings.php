@@ -54,6 +54,11 @@ function smPageSettings(array $me, bool $post, string $adminTab = ''): void
                 unset($p['x_suggest'], $p['x_spell'], $p['x_answer']);   // legt seit 4.7.1 nur der Administrator fest
                 $p['thumbs'] = !empty($_POST['thumbs']);
                 $p['thumbs_v'] = !empty($_POST['thumbs_v']);
+                $p['embed'] = !empty($_POST['embed']);
+                $eng = is_string($_POST['engine'] ?? null) ? $_POST['engine'] : '';
+                $engProv = isset($p['provider']) ? (string)$p['provider'] : smProvDefault();
+                if ($eng === '' || !isset(smProvEngines($engProv)[$eng]) || $eng === smProvEngineFor(null, $engProv)) unset($p['engine']);
+                else $p['engine'] = $eng;
                 [$fbu, $fberr] = smFallbackFromPost();
                 if ($fberr !== '') $err = $fberr;
                 elseif ($fbu === '') unset($p['fallback']);

@@ -10,7 +10,9 @@ $pk = smPlanKey($pid);
 $ps = smPlanStats($pid);
 $pon = smPlanOn($pid);
 $pp = smPlanPausedUntil($pid);
-$money = function (float $v) { return '$' . number_format($v, 2, smLang() === 'de' ? ',' : '.', ''); };
+$money = function (float $v, int $dec = 2) { return '$' . number_format($v, $dec, smLang() === 'de' ? ',' : '.', ''); };
+$pShared = !$pSearch && !empty(smExtras()[$pid]['shared_key']);
+$pLive = !empty($pl['balance']) || !empty($pl['real']);
 ?>
         <section class="panel plan" id="p-<?= h($pid) ?>">
             <div class="plan__head">
@@ -31,7 +33,17 @@ $money = function (float $v) { return '$' . number_format($v, 2, smLang() === 'd
                 <div class="plan__row"><dt><?= h(t('Requests')) ?></dt><dd><span class="plan__num"><?= h(smNumF($ps['requests'])) ?></span></dd>
                     <progress class="meter<?= $ps['stop'] ? ' meter--warn' : '' ?>" max="<?= max(1, $ps['limit']) ?>" value="<?= $ps['limit'] > 0 ? min($ps['requests'], $ps['limit']) : 0 ?>"></progress>
                     <small class="muted"><?= h($ps['limit'] > 0 ? t('Bremse bei %s Requests, noch %s', smNumF($ps['limit']), smNumF($ps['left'])) : t('ohne Bremse')) ?></small></div>
-<?php if ($ps['credit'] > 0): ?>
+<?php if ($ps['live']): ?>
+                <div class="plan__row"><dt><?= h(t('Guthaben bei %s', $pd['badge'])) ?></dt><dd><span class="plan__num"><?= h($money($ps['live']['balance'], 3)) ?></span></dd>
+                    <small class="muted"><?= h(t('Stand %s Uhr, direkt vom Dienst. Heute ausgegeben: %s', date('H:i', (int)$ps['live']['at']), $money($ps['live']['today'], 3))) ?></small></div>
+<?php elseif (!empty($pl['balance'])): ?>
+                <div class="plan__row"><dt><?= h(t('Guthaben bei %s', $pd['badge'])) ?></dt><dd><span class="plan__num">–</span></dd>
+                    <small class="muted"><?= h(t('Gerade nicht abrufbar.')) ?></small></div>
+<?php endif; ?>
+<?php if (!empty($pl['real'])): ?>
+                <div class="plan__row"><dt><?= h(t('Kosten diesen Monat')) ?></dt><dd><span class="plan__num"><?= h($money($ps['exact'], 3)) ?></span></dd>
+                    <small class="muted"><?= h(t('Echter Preis aus jeder Antwort, über die Suchmaschine.')) ?></small></div>
+<?php elseif ($ps['credit'] > 0): ?>
                 <div class="plan__row"><dt><?= h(t('Credits remaining')) ?></dt><dd><span class="plan__num"><?= h($money($ps['remaining'])) ?></span></dd></div>
                 <div class="plan__row"><dt><?= h(t('Credits used this month')) ?></dt><dd><span class="plan__pct"><?= (int)$ps['pct'] ?> %</span> <span class="plan__num"><?= h($money($ps['used'])) ?> / <?= h($money($ps['credit'])) ?></span></dd>
                     <progress class="meter<?= $ps['pct'] >= 90 ? ' meter--warn' : '' ?>" max="100" value="<?= (int)$ps['pct'] ?>"></progress></div>
@@ -43,9 +55,11 @@ $money = function (float $v) { return '$' . number_format($v, 2, smLang() === 'd
                 <span><?= h(t('Runway')) ?> <strong><?= $ps['runway'] === null ? '–' : h(t('~%d Tage', min(999, $ps['runway']))) ?></strong></span>
                 <span><?= h(t('Reset am %s', smDate($ps['reset']))) ?></span></p>
             <div class="form__row">
+<?php if (!$pLive): ?>
                 <label class="field field--short"><span><?= h(t('Requests laut Dashboard')) ?></span>
                     <input type="text" inputmode="numeric" name="preq[<?= h($pid) ?>]" value="" placeholder="<?= h(t('jetzt: %s', smNumF($ps['requests']))) ?>" autocomplete="off">
                     <small class="muted"><?= h(t('Zahl bei „%s“ → „Requests“ im Dashboard. Leer = nichts ändern.', $pl['plan'])) ?></small></label>
+<?php endif; ?>
 <?php if ($planEdit): ?>
                 <label class="field field--short"><span><?= h(t('Limit (Requests pro Monat)')) ?></span>
                     <input type="number" name="plimit[<?= h($pid) ?>]" min="0" value="<?= (int)$ps['limit'] ?>">
@@ -53,11 +67,19 @@ $money = function (float $v) { return '$' . number_format($v, 2, smLang() === 'd
 <?php endif; ?>
             </div>
 <?php endif; ?>
-<?php if ($planEdit): ?>
+<?php if ($planEdit && $pShared): ?>
+            <p class="muted small"><?= h($pk !== '' ? t('Nutzt den Zugang der Suche von %s, kein eigener Key nötig.', $pd['badge']) : t('Nutzt den Zugang der Suche von %s. Erst dort den Zugang eintragen.', $pd['badge'])) ?></p>
+<?php if ($pk !== ''): ?>
+            <div class="plan__acts">
+                <input type="hidden" name="pshown[<?= h($pid) ?>]" value="1">
+                <label class="switch"><input type="checkbox" name="pon[<?= h($pid) ?>]" value="1"<?= $pon ? ' checked' : '' ?>><span class="switch__ui"></span><span><?= h(t('Eingeschaltet')) ?></span></label>
+            </div>
+<?php endif; ?>
+<?php elseif ($planEdit): ?>
             <div class="form__row">
                 <label class="field"><span><?= h(t('API-Key für %s', $pl['plan'])) ?><?= $pk !== '' ? ' <small class="muted">(' . h(mb_substr($pk, 0, 4) . '…' . mb_substr($pk, -4)) . ')</small>' : '' ?></span>
                     <input type="password" name="pkey[<?= h($pid) ?>]" autocomplete="off" spellcheck="false" placeholder="<?= h($pk !== '' ? t('neuer Key, leer = behalten') : ($pd['key_hint'] !== '' ? $pd['key_hint'] : '')) ?>" data-reveal>
-                    <small class="muted"><?= h(t('Im Dashboard von %s den Plan „%s“ wählen und dort einen Key anlegen. Er wird vor dem Speichern geprüft.', $pd['badge'], $pl['plan'])) ?></small></label>
+                    <small class="muted"><?= h(!empty($pd['key_help']) ? $pd['key_help'] : t('Im Dashboard von %s den Plan „%s“ wählen und dort einen Key anlegen. Er wird vor dem Speichern geprüft.', $pd['badge'], $pl['plan'])) ?></small></label>
 <?php if ($pSearch): $cMax = (int)($pd['cache_minutes'] ?? 0); ?>
                 <label class="field field--short"><span><?= h($cMax > 0 ? t('Zwischenspeicher (Minuten)') : t('Zwischenspeicher (Stunden)')) ?></span>
                     <input type="number" name="cache[<?= h($pid) ?>]" min="0" max="<?= $cMax > 0 ? $cMax : 168 ?>" value="<?= (int)smProvGet($pid, 'cache') ?>">

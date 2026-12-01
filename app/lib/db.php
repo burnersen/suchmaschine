@@ -239,8 +239,9 @@ function smDefaults(): array
         'logo_v'        => '0',
         'monthly_limit' => '950',
         'cache_min'     => '60',
-        'country'       => smLang() === 'de' ? 'DE' : 'ALL',
-        'search_lang'   => smLang() === 'de' ? 'de' : 'en',
+        // Region und Sprache der Suche: ab Werk Deutschland und Deutsch, für alle Suchdienste. Jedes Konto wählt selbst unter Einstellungen.
+        'country'       => 'DE',
+        'search_lang'   => 'de',
         'safesearch'    => 'moderate',
         'per_page'      => '10',
         'public'        => '1',     // Seite ohne Anmeldung nutzbar? (Gäste suchen nie bei einem Suchdienst, sondern bei der Ausweich-Suchmaschine)

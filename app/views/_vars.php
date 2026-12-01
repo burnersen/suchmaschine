@@ -9,7 +9,7 @@ $base = ['q' => $q, 't' => $tab !== 'web' ? $tab : null, 'f' => $flt['f_q'] ?: n
          'sort' => $flt['sort_q'] ?: null, 'dl' => $flt['dl'] ?: null,
          'io' => $flt['io'] ?: null, 'is' => $flt['is'] ?: null, 'isort' => $flt['isort'] ?: null, 'isrc' => ($flt['isrc'] ?? '') ?: null,
          'fd' => $flt['fd'] ?: null, 'td' => $flt['td'] ?: null, 'vb' => $flt['vb'] ?: null, 'sl' => $flt['sl'] ?: null, 'cr' => $flt['cr'] ?: null,
-         'vd' => $flt['vd'] ?: null];
+         'vd' => $flt['vd'] ?: null, 'src' => ($flt['src'] ?? '') ?: null];
 // Ein Auswahlmenü in der Filterleiste: Adressparameter, Werte => Bezeichnung, Beschriftung ohne Auswahl
 $smDrop = function (string $param, array $opts, string $label) use ($flt, $base) {
     $cur = (string)($flt[$param] ?? '');

@@ -5,7 +5,7 @@ $big = !empty($big);
 <?php $bangOk = !empty($me) || smSetting('public') === '1'; ?>
 <form class="sbox<?= $big ? ' sbox--big' : '' ?>" method="get" action="<?= h(smBase()) ?>" role="search" data-search
       data-history="<?= !empty($prefs['history']) ? '1' : '0' ?>" data-label-remove="<?= h(t('Aus dem Verlauf entfernen')) ?>"
-<?php if (!empty($me) && smExFor('suggest', $me) && ($prefs['x_suggest'] ?? 'on') !== 'off'): ?>      data-suggest="<?= h(smUrl(['a' => 'suggest'])) ?>"
+<?php if (!empty($me) && smExId('suggest', $me) !== '' && ($prefs['x_suggest'] ?? 'on') !== 'off'): ?>      data-suggest="<?= h(smUrl(['a' => 'suggest'])) ?>"
 <?php endif; ?>
 <?php if ($bangOk): ?>      data-bangs="<?= h(smUrl(['a' => 'bangs'])) ?>" data-label-dead="<?= h(t('zuletzt nicht erreichbar')) ?>" data-label-go="<?= h(t('Weiter zu')) ?>" data-label-type="<?= h(t('jetzt Suchbegriff eingeben')) ?>"<?php endif; ?>>
     <div class="sbox__field">
@@ -29,6 +29,7 @@ $big = !empty($big);
     <?php if (!empty($tab) && $tab !== 'web'): ?><input type="hidden" name="t" value="<?= h($tab) ?>"><?php endif; ?>
     <?php if (!empty($lens)): ?><input type="hidden" name="l" value="<?= h($lens) ?>"><?php endif; ?>
     <?php if (!empty($ft)): ?><input type="hidden" name="ft" value="<?= h($ft) ?>"><?php endif; ?>
+    <?php if (!empty($flt['src'])): ?><input type="hidden" name="src" value="<?= h($flt['src']) ?>"><?php endif; ?>
     <?php if ($big): ?>
     <div class="sbox__buttons">
         <button type="submit" class="btn btn--soft"><?= h(t('Suchen')) ?></button>

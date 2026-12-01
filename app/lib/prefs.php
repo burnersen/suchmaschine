@@ -26,8 +26,12 @@ function smPrefs(?array $me): array
         // Vorschaubilder neben den Treffern (Alle, News, Kurzinfo) und bei Videos
         'thumbs'      => isset($p['thumbs']) ? !empty($p['thumbs']) : smSetting('thumbs') === '1',
         'thumbs_v'    => isset($p['thumbs_v']) ? !empty($p['thumbs_v']) : smSetting('thumbs_v') !== '0',
+        // Videos direkt auf der Ergebnisseite abspielen (YouTube über youtube-nocookie.com, Vimeo ohne Tracking). Jedes Konto selbst, ab Werk aus.
+        'embed'       => !empty($p['embed']),
         // Suchdienst des Kontos: eigene Wahl (wenn freigeschaltet und erlaubt) oder der Standard, '' = keiner
         'provider'    => smProvFor($me),
+        // Suchmaschine beim Dienst, falls er mehrere kann (DataForSEO: Google, Yahoo, Bing)
+        'engine'      => smProvEngineFor($me),
         // Eigene Ausweich-Suchmaschine (Adresse mit {q}, '' = Standard der Installation)
         'fallback'    => isset($p['fallback']) && is_string($p['fallback']) && smFallbackValid($p['fallback']) ? $p['fallback'] : '',
     ];
@@ -107,7 +111,8 @@ function smCleanPrefs(array $p): array
     if (isset($p['news_expand'])) $out['news_expand'] = !empty($p['news_expand']);
     if (isset($p['fallback']) && is_string($p['fallback']) && smFallbackValid($p['fallback'])) $out['fallback'] = $p['fallback'];
     if (isset($p['provider']) && is_string($p['provider']) && isset(smProviders()[$p['provider']])) $out['provider'] = $p['provider'];
-    foreach (['newtab', 'history', 'thumbs', 'thumbs_v'] as $k) if (isset($p[$k])) $out[$k] = !empty($p[$k]);
+    if (isset($p['engine']) && is_string($p['engine']) && preg_match('/^[a-z]{2,12}$/', $p['engine'])) $out['engine'] = $p['engine'];
+    foreach (['newtab', 'history', 'thumbs', 'thumbs_v', 'embed'] as $k) if (isset($p[$k])) $out[$k] = !empty($p[$k]);
     if (isset($p['city']) && is_string($p['city'])) $out['city'] = trim(mb_substr(smPlain($p['city']), 0, 60));
     if (isset($p['weather_src']) && isset(smWeatherSources()[$p['weather_src']])) $out['weather_src'] = $p['weather_src'];
     foreach (['block', 'raise', 'lower'] as $k) $out[$k] = smCleanDomains($p[$k] ?? []);

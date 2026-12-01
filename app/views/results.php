@@ -4,8 +4,21 @@ require __DIR__ . '/_vars.php';
 <nav class="tabs" aria-label="<?= h(t('Art der Suche')) ?>">
     <div class="tabs__inner">
 <?php foreach (smTabsFor($me) as $k => $label): ?>
-        <a class="tabs__tab<?= $k === $tab ? ' is-active' : '' ?>" href="<?= h(smUrl(['q' => $q, 't' => $k !== 'web' ? $k : null, 'l' => $lens ?: null])) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?> data-load><?= h($label) ?></a>
+        <a class="tabs__tab<?= $k === $tab ? ' is-active' : '' ?>" href="<?= h(smUrl(['q' => $q, 't' => $k !== 'web' ? $k : null, 'l' => $lens ?: null, 'src' => ($flt['src'] ?? '') ?: null])) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?> data-load><?= h($label) ?></a>
 <?php endforeach; ?>
+<?php $srcs = smSrcChoices($me); if (count($srcs) > 1): $srcNow = smSrcOf($me); ?>
+        <details class="tools">
+            <summary class="tabs__tab<?= ($flt['src'] ?? '') !== '' ? ' is-set' : '' ?>" title="<?= h(t('Suchdienst und Suchmaschine für diese Suche')) ?>"><?= h($srcs[$srcNow] ?? t('Quelle')) ?> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+            <div class="tools__panel">
+<?php foreach ($srcs as $k => $label): $kp = explode('.', $k)[0]; ?>
+                <a href="<?= h(smUrl(['src' => $k, 'p' => null, 'isrc' => null] + $base)) ?>"<?= $k === $srcNow ? ' class="is-active"' : '' ?> data-load><?= h($label) ?><?php if (strpos($k, '.') !== false && $tab !== 'web'): ?> <small class="muted"><?= h(smProvName($kp, 'badge')) ?></small><?php elseif (strpos($k, '.') !== false): ?> <small class="muted"><?= h(t('über %s', smProvName($kp, 'badge'))) ?></small><?php endif; ?></a>
+<?php endforeach; ?>
+<?php if ($me): ?>
+                <a class="tools__manage" href="<?= h(smUrl(['a' => 'settings', 'tab' => 'search'])) ?>"><?= h(t('Standard ändern')) ?></a>
+<?php endif; ?>
+            </div>
+        </details>
+<?php endif; ?>
 <?php if (in_array($tab, ['web', 'news', 'videos'], true)): ?>
         <details class="tools">
 <?php $sdef = $prefs['sort_' . $tab]; ?>

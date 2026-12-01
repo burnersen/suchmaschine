@@ -85,6 +85,8 @@ function smSearchFilters(string $tab, ?array $prefs = null): array
         'sl'    => isset(smSearchLangs()[$g('sl')]) ? $g('sl') : '',
         'cr'    => isset(smCountries()[$g('cr')]) ? $g('cr') : '',
         'vd'    => $tab === 'videos' && in_array($g('vd'), ['s', 'm', 'l'], true) ? $g('vd') : '',
+        // Quelle (Dienst und Suchmaschine) für diese Suche, geprüft in smSrcApply()
+        'src'   => preg_match('/^[a-z][a-z0-9_]{1,30}(\.[a-z]{2,12})?$/', $g('src')) ? $g('src') : '',
     ];
     return $f;
 }
@@ -109,6 +111,21 @@ function smQueryUrl(string $q): ?array
     return [smLink($u), $hasPath];
 }
 
+/** Andere Dienste des Kontos der Reihe nach fragen, wenn der eigene nicht kann. Liefert [Treffer, Dienst] oder null. */
+function smSearchStandIn(string $tab, string $q, array $opt, int $uid): ?array
+{
+    $own = (string)($opt['provider'] ?? '');
+    foreach (smProvChoices($uid) as $alt) {
+        if ($alt === $own || smProvBlock($alt, $tab, $uid) !== '') continue;
+        try {
+            return [smSearch($tab, $q, ['provider' => $alt, 'engine' => smProvEngineFor(null, $alt)] + $opt, $uid), $alt];
+        } catch (SmSearchError $e) {
+            continue;
+        }
+    }
+    return null;
+}
+
 function smPageSearch(?array $me): void
 {
     $q = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 400));
@@ -118,9 +135,13 @@ function smPageSearch(?array $me): void
         $nq = is_array($hooks) && isset($hooks['search']) ? trim((string)$hooks['search'](smToolFields())) : '';
         if ($nq !== '') smRedirect(smUrl(['q' => mb_substr($nq, 0, 400)]));
     }
+    // Quelle in der Filterleiste umgeschaltet (?src=…): gilt für diese Suche, Blättern und Reiter, gespeichert wird nichts
+    $src = is_string($_GET['src'] ?? null) && preg_match('/^[a-z][a-z0-9_]{1,30}(\.[a-z]{2,12})?$/', $_GET['src']) ? $_GET['src'] : '';
+    $me = smSrcApply($me, $src);
     $tab = (string)($_GET['t'] ?? 'web');
     if (!isset(smTabsFor($me)[$tab])) $tab = 'web';
     $prefs = smPrefs($me);
+    if ($prefs['embed']) $GLOBALS['sm_csp_frames'] = true;   // Videos hier abspielen: YouTube ohne Cookies und Vimeo dürfen als Rahmen
     $part = ($_GET['part'] ?? '') === '1';
 
     if ($q === '') {
@@ -183,7 +204,20 @@ function smPageSearch(?array $me): void
                 'from' => $flt['fd'], 'to' => $flt['td'], 'verb' => $flt['vb'] === '1', 'lr' => $flt['sl']]
             + ($flt['cr'] !== '' ? ['country' => $flt['cr']] : []) + $prefs;
         // Freie Bildquelle statt Suchdienst: kostet keine Suche, die Seiten blättert die Quelle selbst
-        $res = $flt['isrc'] !== '' ? smImgSourceSearch($flt['isrc'], $q, $page) : smSearch($tab, $apiQ, $opt, $uid);
+        if ($flt['isrc'] !== '') {
+            $res = smImgSourceSearch($flt['isrc'], $q, $page);
+        } else {
+            try {
+                $res = smSearch($tab, $apiQ, $opt, $uid);
+            } catch (SmSearchExhausted $e) {
+                // Zu langsam, gestört oder Limit: für diese Suche einen anderen freigeschalteten Dienst des Kontos nehmen (z. B. Brave),
+                // erst wenn keiner kann, geht es zur Ausweich-Suchmaschine
+                $alt = smSearchStandIn($tab, $apiQ, $opt, $uid);
+                if (!$alt) throw $e;
+                [$res, $opt['provider']] = $alt;
+                $res['stand_in'] = $e->getMessage();
+            }
+        }
         // Rechtschreibhilfe: Brave korrigiert Tippfehler meist selbst („Ergebnisse für …“). Gefragt wird nur, wenn nicht:
         // bei „Wortgenau“ oder „Stattdessen suchen nach“ und wenn kaum etwas gefunden wurde. Das schont das Kontingent.
         if (!$part && $page === 1 && $flt['isrc'] === '' && empty($res['altered']) && ($exact || $flt['vb'] === '1' || count($res['results']) < 3)) {

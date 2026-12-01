@@ -173,6 +173,7 @@ check('Verwaltung → Aussehen: Standard für alle', strpos($ah, 'name="scope" v
 check('Verwaltung → Bangs: Liste und Erreichbarkeit', strpos($ah, 'bang_refresh') !== false && strpos($ah, 'name="a" value="admin"') !== false);
 [, $ah] = req($base . '?a=admin&tab=providers');
 check('Verwaltung → Suchdienste: Auswahl der Dienste', strpos($ah, 'name="prov_on[]" value="brave"') !== false);
+check('Verwaltung → Suchdienste: DataForSEO wählbar', strpos($ah, 'name="prov_on[]" value="dataforseo"') !== false);
 check('Verwaltung → Suchdienste: Unterreiter Brave', strpos($ah, 'tab=providers&amp;p=brave') !== false && strpos($ah, 'name="pkey[brave]"') === false);
 [, $ah] = req($base . '?a=admin&tab=providers&p=brave');
 check('Verwaltung → Suchdienste → Brave: Pläne, KI-Antwort, Powered by Brave', strpos($ah, 'name="pkey[brave]"') !== false && strpos($ah, 'name="x_answer_mode"') !== false && strpos($ah, 'name="brave_badge"') !== false && strpos($ah, 'name="prov_on[]"') === false);

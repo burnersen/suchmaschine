@@ -283,6 +283,114 @@ same('Gäste haben keinen Suchdienst', '', smProvFor(null));
 same('Zählername: Suche und Zusatzdienst', ['brave', 'x_answer'], [smPlanCol('brave'), smPlanCol('answer')]);
 smProvSet('brave', 'key', '');
 
+/* ---------- DataForSEO (Google über die SERP API) ---------- */
+putenv('SM_DFS_NORESOLVE=1');   // keine echten Anfragen an Google beim Testen
+check('DataForSEO kommt als Modul', isset(smProviders()['dataforseo']) && smProviders()['dataforseo']['kinds'] === ['web', 'images', 'news', 'videos']);
+same('Zugang als login:passwort wird zu Basic Auth', 'Authorization: Basic ' . base64_encode('ich:geheim'), smDfsAuth('ich:geheim'));
+same('Zugang schon in Base64 bleibt, wie er ist', 'Authorization: Basic ' . base64_encode('ich:geheim'), smDfsAuth(base64_encode('ich:geheim')));
+same('Land → location_code (Deutschland, Schweiz, USA)', [2276, 2756, 2840], [smDfsLocation('DE', 'de'), smDfsLocation('CH', 'de'), smDfsLocation('US', 'en')]);
+same('Alle Länder: die Sprache entscheidet', [2276, 2840, 2250], [smDfsLocation('ALL', 'de'), smDfsLocation('ALL', 'en'), smDfsLocation('ALL', 'fr')]);
+same('Sprachen, die DataForSEO anders schreibt', ['ja', 'no', 'pt-BR', 'zh-CN', 'en', 'de'], [smDfsLang('jp'), smDfsLang('nb'), smDfsLang('pt-br'), smDfsLang('zh-hans'), smDfsLang('en-gb'), smDfsLang('de')]);
+$dp = smSearchParams('web', 'klimawandel', ['page' => 2, 'country' => 'DE', 'search_lang' => 'de', 'safesearch' => 'strict', 'freshness' => 'pw']);
+$dr = smDfsRequest($dp, 'ich:geheim');
+$db = json_decode($dr['body'], true)[0];
+same('Web: Live-Endpunkt per POST', ['POST', true], [$dr['method'], $dr['url'] === 'https://api.dataforseo.com/v3/serp/google/organic/live/advanced']);
+same('Web: Seite 2, SafeSearch streng, letzte Woche', 'start=10&safe=active&tbs=qdr:w', $db['search_param']);
+same('Web: Region und Sprache', [2276, 'de', 'klimawandel'], [$db['location_code'], $db['language_code'], $db['keyword']]);
+$db = json_decode(smDfsRequest(smSearchParams('web', 'x', ['from' => '2026-01-05', 'to' => '2026-02-01', 'exact' => 1, 'safesearch' => 'moderate']), 'a:b')['body'], true)[0];
+same('Web: eigener Zeitraum und Wortgenau', 'tbs=cdr:1,cd_min:1/5/2026,cd_max:2/1/2026,li:1', $db['search_param']);
+$db = json_decode(smDfsRequest(smSearchParams('images', 'katze', ['safesearch' => 'off']), 'a:b')['body'], true)[0];
+same('Bilder: 100 auf einmal, SafeSearch aus', [100, 'safe=off'], [$db['depth'], $db['search_param']]);
+$dr = smDfsRequest(smSearchParams('videos', 'katzen', ['page' => 2]), 'a:b');
+same('Videos über YouTube, Seite 2 = zwei Blöcke', [true, 40], [strpos($dr['url'], 'serp/youtube/organic/live/advanced') !== false, json_decode($dr['body'], true)[0]['block_depth']]);
+$dres = function (array $items, float $cost = 0.002) { return ['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'cost' => $cost, 'result' => [['items' => $items, 'spell' => null]]]]]; };
+$dw = smDfsNormalize(smSearchParams('web', 'klima', []), $dres([
+    ['type' => 'organic', 'title' => 'Klima <b>WWF</b>', 'url' => 'https://www.wwf.de/klima', 'description' => 'Text', 'website_name' => 'WWF', 'breadcrumb' => 'https://www.wwf.de › klima'],
+    ['type' => 'organic', 'title' => 'Umleitung', 'url' => 'https://google.com/goto?url=CAES123', 'description' => '', 'breadcrumb' => 'https://www.zeit.de › Thema'],
+    ['type' => 'organic', 'title' => 'Böse', 'url' => 'javascript:alert(1)'],
+    ['type' => 'related_searches', 'items' => ['klima fakten', 'klima folgen']],
+    ['type' => 'top_stories', 'items' => [['title' => 'News', 'url' => 'https://www.tagesschau.de/a', 'source' => 'tagesschau', 'image_url' => 'https://api.dataforseo.com/cdn/i/abc:0', 'date' => 'vor 1 Std.']]],
+]));
+same('Web: Treffer, Titel ohne HTML, böse Adressen fallen weg', [2, 'Klima WWF', 'wwf.de'], [count($dw['results']), $dw['results'][0]['title'], $dw['results'][0]['host']]);
+same('Web: Google-Umleitung bleibt Link, Host und Anzeige aus der Brotkrume', ['https://google.com/goto?url=CAES123', 'zeit.de', 'https://www.zeit.de › Thema', ''], [$dw['results'][1]['url'], $dw['results'][1]['host'], $dw['results'][1]['shown'], $dw['results'][0]['shown']]);
+same('Web: ähnliche Suchen und Schlagzeilen', [['klima fakten', 'klima folgen'], 'tagesschau.de', 'tagesschau'], [$dw['related'], $dw['news'][0]['host'], $dw['news'][0]['source']]);
+check('Web: Vorschaubild der Schlagzeile über den eigenen Bild-Proxy', strpos($dw['news'][0]['thumb'], 'a=img') !== false && strpos($dw['news'][0]['thumb'], 'dataforseo') !== false);
+same('Echter Preis der Anfrage wird gezählt', 0.002, round(smPlanRealUsd('dataforseo'), 4));
+$dw = smDfsNormalize(smSearchParams('web', 'zahnarzt', []), $dres([['type' => 'local_pack', 'title' => 'Torhaus Zahnärzte', 'description' => '· Zahnarzt Robert-Koch-Platz 11 · Geöffnet · Schließt um 20:00',
+    'rating' => ['value' => 4.9, 'votes_count' => 231], 'phone' => '+49 30 123456'], ['type' => 'local_pack', 'title' => 'Böse', 'phone' => '<script>'], ['type' => 'local_pack', 'title' => 'Anzeige', 'is_paid' => true],
+    ['type' => 'paid', 'title' => 'Werbung', 'url' => 'https://ads.example/'], ['type' => 'shopping', 'items' => []]]));
+same('Keine Werbung: Anzeigen und bezahlte Orte fallen weg', [2, 0], [count($dw['places']), count($dw['results'])]);
+same('Orte: Name, Adresse, Öffnungszeiten, Bewertung, Telefon', ['Torhaus Zahnärzte', 'Zahnarzt Robert-Koch-Platz 11', 'Geöffnet · Schließt um 20:00', 4.9, 231, '+49 30 123456', ''],
+    [$dw['places'][0]['title'], $dw['places'][0]['info'], $dw['places'][0]['hours'], $dw['places'][0]['rating'], $dw['places'][0]['votes'], $dw['places'][0]['phone'], $dw['places'][1]['phone']]);
+same('Orte stehen in der Reihenfolge', [['places']], $dw['order']);
+same('Wartegrenze: DataForSEO ab Werk 6 Sekunden, Brave 15', [6, 15], [smProvTimeout('dataforseo'), smProvTimeout('brave')]);
+smProvSet('dataforseo', 'wait', '12');
+same('Wartegrenze aus der Verwaltung', 12, smProvTimeout('dataforseo'));
+smProvSet('dataforseo', 'wait', '');
+$di = smDfsNormalize(smSearchParams('images', 'katze', []), $dres([
+    ['type' => 'images_search', 'title' => 'Katze', 'url' => 'https://www.vier-pfoten.de/katze', 'source_url' => 'https://media.4-paws.org/k.jpg', 'encoded_url' => 'https://encrypted-tbn0.gstatic.com/images?q=1'],
+    ['type' => 'images_search', 'title' => 'Fremd', 'url' => 'https://x.example/', 'encoded_url' => 'https://evil.example/t.jpg'],
+    ['type' => 'carousel', 'items' => []],
+]));
+same('Bilder: nur mit Vorschau von Google, Host der Seite', [1, 'vier-pfoten.de', 'https://media.4-paws.org/k.jpg'], [count($di['results']), $di['results'][0]['host'], $di['results'][0]['src']]);
+$dn = smDfsNormalize(smSearchParams('news', 'x', []), $dres([['type' => 'news_search', 'title' => 'A', 'url' => 'https://www.spiegel.de/a', 'snippet' => 'S', 'time_published' => 'vor 2 Stunden', 'timestamp' => '2026-12-01 15:07:31 +00:00']]));
+same('News: Quelle, Alter, Zeit', ['spiegel.de', 'vor 2 Stunden', true], [$dn['results'][0]['host'], $dn['results'][0]['age'], $dn['results'][0]['ts'] > 0]);
+$dv = smDfsNormalize(smSearchParams('videos', 'x', []), $dres([['type' => 'youtube_video', 'title' => 'V', 'url' => 'https://www.youtube.com/watch?v=6B6z9Ue8ifo&pp=abc', 'video_id' => '6B6z9Ue8ifo',
+    'thumbnail_url' => 'https://i.ytimg.com/vi/6B6z9Ue8ifo/hq720.jpg', 'channel_name' => 'Kanal', 'views_count' => 270591, 'duration_time' => '18:12', 'publication_date' => 'vor 9 Tagen']]));
+same('Videos: saubere Adresse, Kanal, Länge, Aufrufe', ['https://www.youtube.com/watch?v=6B6z9Ue8ifo', 'Kanal', '18:12', 270591], [$dv['results'][0]['url'], $dv['results'][0]['creator'], $dv['results'][0]['duration'], $dv['results'][0]['views']]);
+same('Alter aus Text: vor 9 Monaten, vor einer Stunde, 3 days ago, Unsinn', [true, true, true, 0], [abs(smDfsAgo('vor 9 Monaten') - (time() - 9 * 2629800)) < 5, abs(smDfsAgo('Gestreamt vor einer Stunde') - (time() - 3600)) < 5, abs(smDfsAgo('3 days ago') - (time() - 259200)) < 5, smDfsAgo('gestern')]);
+$fc = smFreshCut(['results' => [['ts' => time() - 3600], ['ts' => time() - 40 * 86400], ['ts' => 0]]], ['fresh' => 'pw', 'from' => '', 'to' => ''], ['fresh' => '', 'from' => '', 'to' => '']);
+same('Zeitraum nachträglich: Woche behält neu und ohne Datum', 2, count($fc['results']));
+$derr = '';
+try { smDfsNormalize(smSearchParams('web', 'x', []), ['tasks' => [['status_code' => 40501, 'status_message' => 'Invalid Field']]]); } catch (SmSearchError $e) { $derr = $e->getMessage(); }
+check('Fehler der Aufgabe wird zur Meldung', strpos($derr, 'Invalid Field') !== false);
+$derr = '';
+try { smDfsNormalize(smSearchParams('web', 'x', []), ['tasks' => [['status_code' => 40200, 'status_message' => 'Payment Required']]]); } catch (SmSearchError $e) { $derr = $e->getMessage(); }
+check('Guthaben leer: klare Meldung', strpos($derr, 'aufgebraucht') !== false || strpos($derr, 'used up') !== false);
+same('Google-Umleitung erkannt', [true, true, false], [smDfsIsGoto('https://google.com/goto?url=x'), smDfsIsGoto('https://www.google.de/goto?url=x'), smDfsIsGoto('https://evil.example/google.com/goto?url=x')]);
+same('Host aus der Brotkrume', ['zeit.de', 'klimainformationssystem.bayern.de', ''], [smDfsCrumbHost('https://www.zeit.de › ... › Umwelt'), smDfsCrumbHost('http://klimainformationssystem.bayern.de › klimawissen'), smDfsCrumbHost('Kein Host')]);
+same('Fremde Vorschaubilder nur von bekannten Bildservern', ['', 'https://imgs.search.brave.com/x'], [smImgExt('https://evil.example/a.jpg'), smImgExt('https://imgs.search.brave.com/x')]);
+check('YouTube-Vorschau über den Bild-Proxy', strpos(smImgExt('https://i.ytimg.com/vi/x/hq.jpg'), 'a=img') !== false);
+same('Video einbetten: YouTube ohne Cookies, Vimeo, Shorts, sonst nichts', [
+    'https://www.youtube-nocookie.com/embed/6B6z9Ue8ifo?autoplay=1&rel=0', 'https://www.youtube-nocookie.com/embed/6B6z9Ue8ifo?autoplay=1&rel=0',
+    'https://www.youtube-nocookie.com/embed/6B6z9Ue8ifo?autoplay=1&rel=0', 'https://player.vimeo.com/video/123456?dnt=1&autoplay=1', '', ''],
+    [smVideoEmbed('https://www.youtube.com/watch?v=6B6z9Ue8ifo'), smVideoEmbed('https://youtu.be/6B6z9Ue8ifo'), smVideoEmbed('https://m.youtube.com/shorts/6B6z9Ue8ifo'),
+     smVideoEmbed('https://vimeo.com/123456'), smVideoEmbed('https://www.youtube.com/watch?v=<script>'), smVideoEmbed('https://example.org/video')]);
+$dr = smDfsRequest(smSearchParams('web', 'klima', ['engine' => 'yahoo', 'page' => 3, 'safesearch' => 'strict']), 'a:b');
+same('Yahoo: eigener Endpunkt, Blättern ab Treffer 21, keine Google-Filter', [true, 'b=21'], [strpos($dr['url'], 'serp/yahoo/organic/live/advanced') !== false, json_decode($dr['body'], true)[0]['search_param']]);
+$dr = smDfsRequest(smSearchParams('web', 'klima', ['engine' => 'bing']), 'a:b');
+same('Bing: eigener Endpunkt, Seite 1 ohne Zusatz', [true, false], [strpos($dr['url'], 'serp/bing/organic/live/advanced') !== false, isset(json_decode($dr['body'], true)[0]['search_param'])]);
+same('Unbekannte Suchmaschine: Google', true, strpos(smDfsRequest(smSearchParams('web', 'x', ['engine' => 'evil/../x']), 'a:b')['url'], 'serp/google/organic') !== false);
+same('Suchmaschine zählt nur bei „Alle“', ['', 'yahoo'], [smSearchParams('images', 'x', ['engine' => 'yahoo'])['engine'], smSearchParams('web', 'x', ['engine' => 'yahoo'])['engine']]);
+// Vorschläge: Jeder Dienst bringt seine eigenen mit, DataForSEO nutzt den Zugang der Suche und ist ab Werk aus
+smProvSetEnabled(['brave', 'dataforseo']);
+smProvSet('dataforseo', 'key', 'ich:geheim');
+$dme = ['id' => 1, 'is_admin' => 0, 'prefs' => ['provider' => 'dataforseo']];
+same('DataForSEO-Konto: Vorschläge ab Werk aus', '', smExId('suggest', $dme));
+same('Zusatzdienst nutzt den Zugang der Suche', 'ich:geheim', smExKey('dfs_suggest'));
+smExSet('dfs_suggest', 'on', '1');
+same('Eingeschaltet: Vorschläge von DataForSEO', 'dfs_suggest', smExId('suggest', $dme));
+same('Suchmaschine: ab Werk Google, eigene Wahl zählt, Unsinn nicht', ['google', 'yahoo', 'google'], [smProvEngineFor($dme), smProvEngineFor(['prefs' => ['engine' => 'yahoo', 'provider' => 'dataforseo']] + $dme), smProvEngineFor(['prefs' => ['engine' => 'altavista', 'provider' => 'dataforseo']] + $dme)]);
+smProvSet('dataforseo', 'engine', 'bing');
+same('Standard aus der Verwaltung', 'bing', smProvEngineFor($dme));
+smProvSet('dataforseo', 'engine', '');
+same('Quellen zum Umschalten: Brave und jede Suchmaschine von DataForSEO', ['brave', 'dataforseo.google', 'dataforseo.yahoo', 'dataforseo.bing'], array_keys(smSrcChoices($dme)));
+same('Aktuelle Quelle', 'dataforseo.google', smSrcOf($dme));
+same('Umschalten für diese Suche: Yahoo', ['dataforseo', 'yahoo'], [smProvFor(smSrcApply($dme, 'dataforseo.yahoo')), smProvEngineFor(smSrcApply($dme, 'dataforseo.yahoo'))]);
+same('Umschalten auf Brave', ['brave', ''], [smProvFor(smSrcApply($dme, 'brave')), smProvEngineFor(smSrcApply($dme, 'brave'))]);
+same('Nicht freigeschaltetes lässt sich nicht erzwingen', 'dataforseo', smProvFor(smSrcApply($dme, 'gibtsnicht.google')));
+same('Gäste können nicht umschalten', [], smSrcChoices(null));
+same('Brave kennt keine Wahl der Suchmaschine', '', smProvEngineFor(['id' => 1, 'is_admin' => 0, 'prefs' => ['provider' => 'brave']]));
+same('Brave-Konto bekommt nicht die von DataForSEO', '', smExId('suggest', ['id' => 1, 'is_admin' => 0, 'prefs' => ['provider' => 'brave']]));
+same('Pläne von DataForSEO werden angezeigt', ['dataforseo', 'dfs_suggest'], array_values(array_filter(array_keys(smPlansShown()), function ($k) { return smPlans()[$k]['provider'] === 'dataforseo'; })));
+same('Vorschläge auslesen', ['klimawandel', 'klimawandel folgen'], smDfsExParse('dfs_suggest', $dres([['type' => 'autocomplete', 'suggestion' => 'klimawandel'], ['type' => 'autocomplete', 'suggestion' => 'klimawandel folgen']])));
+$dx = json_decode(smDfsExRequest('dfs_suggest', 'klimaw', 'a:b', ['country' => 'AT', 'search_lang' => 'de'])['body'], true)[0];
+same('Vorschläge: Region und Sprache', [2040, 'de', 'klimaw'], [$dx['location_code'], $dx['language_code'], $dx['keyword']]);
+smExSet('dfs_suggest', 'on', '');
+smProvSet('dataforseo', 'key', '');
+smProvSetEnabled(['brave']);
+putenv('SM_DFS_NORESOLVE');
+
 /* ---------- Adresse im Suchfeld ---------- */
 same('Adresse mit https: Lesemodus', ['https://www.chefkoch.de/rezepte/123/kuchen.html', true], smQueryUrl('https://www.chefkoch.de/rezepte/123/kuchen.html'));
 same('Adresse ohne https, mit Pfad', ['https://chefkoch.de/rezepte/123', true], smQueryUrl('chefkoch.de/rezepte/123'));
@@ -363,7 +471,7 @@ same('Zahl aus dem Feld: keine Zahl', null, smParseAmount('viel'));
 smExSet('answer', 'key', '');
 smExSet('answer', 'limit', '');
 same('Markdown der Antwort: fett und Liste, HTML bleibt Text', '<p>Ist <strong>330 m</strong> &lt;b&gt;</p><ul><li>eins</li><li>zwei</li></ul>', smMiniMarkdown("Ist **330 m** <b>\n\n*   eins\n- zwei"));
-smCacheSet('spell|' . smPrefs($xme)['country'] . '|' . smPrefs($xme)['search_lang'] . '|wetter berln', ['s' => 'wetter berlin'], 60);
+smCacheSet('spell|spell|' . smPrefs($xme)['country'] . '|' . smPrefs($xme)['search_lang'] . '|wetter berln', ['s' => 'wetter berlin'], 60);
 same('Rechtschreibhilfe: Vorschlag (aus dem Zwischenspeicher)', 'wetter berlin', smSpellcheck('wetter berln', $xme));
 same('Rechtschreibhilfe: ohne Key und ohne Zwischenspeicher nichts', '', smSpellcheck('katzn', $xme));
 same('Rechtschreibhilfe: Gäste nie', '', smSpellcheck('wetter berln', null));

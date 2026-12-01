@@ -79,7 +79,8 @@ require __DIR__ . '/_vars.php';
             <h2 class="block__title"><?= h(t('Videos')) ?></h2>
             <div class="cards">
 <?php foreach (array_slice($res['videos'], 0, 4) as $v): ?>
-                <a class="card card--video" href="<?= h($v['url']) ?>"<?= $rel . $target ?>>
+<?php $vEmbed = !empty($prefs['embed']) ? smVideoEmbed($v['url']) : ''; ?>
+                <a class="card card--video" href="<?= h($v['url']) ?>"<?= $rel . $target ?><?= $vEmbed !== '' ? ' data-embed="' . h($vEmbed) . '" data-embed-title="' . h($v['title']) . '"' : '' ?>>
 <?php if (!empty($prefs['thumbs_v'])): ?>
                     <span class="card__thumb"><?php if ($v['thumb']): ?><img src="<?= h($v['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
                         <span class="play" aria-hidden="true"></span><?php if ($v['duration']): ?><span class="dur"><?= h($v['duration']) ?></span><?php endif; ?></span>
@@ -90,6 +91,20 @@ require __DIR__ . '/_vars.php';
 <?php endforeach; ?>
             </div>
             <a class="block__more" href="<?= h(smUrl(['q' => $q, 't' => 'videos'])) ?>" data-load><?= h(t('Mehr Videos')) ?> →</a>
+        </section>
+<?php elseif ($o[0] === 'places' && !empty($res['places']) && $page === 1): ?>
+        <section class="block">
+            <h2 class="block__title"><?= h(t('Orte')) ?></h2>
+            <ul class="places">
+<?php foreach ($res['places'] as $pl): $plOpen = preg_match('/^(Geöffnet|Open|Rund um die Uhr|24)/iu', $pl['hours']) ? ' is-open' : (preg_match('/^(Geschlossen|Closed|Schließt bald|Closes soon)/iu', $pl['hours']) ? ' is-closed' : ''); ?>
+                <li class="place"><a class="place__name" href="<?= h('https://www.openstreetmap.org/search?query=' . rawurlencode($pl['title'] . ' ' . preg_replace('/^\S+\s+/u', '', $pl['info']))) ?>"<?= $rel . $target ?>><?= h($pl['title']) ?></a>
+<?php if ($pl['rating'] > 0): ?>                    <span class="place__rating"><?= h(number_format($pl['rating'], 1, smLang() === 'de' ? ',' : '.', '')) ?> ★<?php if ($pl['votes']): ?> <span class="muted">(<?= h(smNum($pl['votes'])) ?>)</span><?php endif; ?></span>
+<?php endif; ?>
+                    <span class="place__info muted"><?= h($pl['info']) ?></span>
+<?php if ($pl['hours'] !== ''): ?>                    <span class="place__hours<?= $plOpen ?>"><?= h($pl['hours']) ?></span><?php endif; ?>
+<?php if ($pl['phone'] !== ''): ?>                    <a class="place__phone" href="tel:<?= h(preg_replace('/[^0-9+]/', '', $pl['phone'])) ?>"><?= h($pl['phone']) ?></a><?php endif; ?></li>
+<?php endforeach; ?>
+            </ul>
         </section>
 <?php elseif ($o[0] === 'faq' && $res['faq'] && $page === 1): ?>
         <section class="block">
@@ -132,8 +147,8 @@ require __DIR__ . '/_vars.php';
     $cur = $vi >= 0 ? $imgs[$vi] : null;
     $curFull = $cur ? smImgProxyUrl($cur['src']) : '';
 ?>
-    <div class="grid" data-grid>
-<?php foreach ($imgs as $i => $im) require __DIR__ . '/_img.php'; ?>
+    <div class="grid grid--foot" data-grid>
+<?php $gridFoot = true; foreach ($imgs as $i => $im) require __DIR__ . '/_img.php'; ?>
     </div>
 <?php require __DIR__ . ($prefs['scroll'] === 'endless' ? '/_more.php' : '/_pager.php'); ?>
 <?php require __DIR__ . '/_lightbox.php'; ?>
@@ -148,6 +163,18 @@ require __DIR__ . '/_vars.php';
 <?php require __DIR__ . ($prefs['scroll'] === 'endless' ? '/_more.php' : '/_pager.php'); ?>
     </div>
 <?php endif; ?>
+<?php if (!empty($prefs['embed'])): ?>
+    <div class="vplayer" data-vplayer hidden role="dialog" aria-modal="true" aria-label="<?= h(t('Video')) ?>">
+        <div class="vplayer__box">
+            <div class="vplayer__frame" data-vp-frame></div>
+            <p class="vplayer__bar"><span class="vplayer__title" data-vp-title></span>
+                <a class="btn btn--small" data-vp-link target="_blank" rel="noopener noreferrer"><?= h(t('Beim Anbieter ansehen')) ?> ↗</a>
+                <button type="button" class="iconbtn" data-vp-full aria-label="<?= h(t('Vollbild (Taste F)')) ?>" title="<?= h(t('Vollbild (Taste F)')) ?>"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+                <button type="button" class="iconbtn" data-vp-close aria-label="<?= h(t('Schließen')) ?>" title="<?= h(t('Schließen')) ?>"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></p>
+        </div>
+    </div>
+<?php endif; ?>
+<?php if (!empty($res['stand_in'])): ?><p class="serp__cached"><?= h(t('%s Diese Treffer kommen von %s.', $res['stand_in'], smProvName((string)($res['source'] ?? ''), 'badge'))) ?></p><?php endif; ?>
 <?php if ($res['cached']): ?><p class="serp__cached"><?= h(t('Aus dem Zwischenspeicher, kostet keine Suche.')) ?></p><?php endif; ?>
 <?php endif; ?>
 </main>
