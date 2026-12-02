@@ -67,6 +67,15 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
 <?php endforeach; ?>
                         <option value="end"><?= h(t('am Ende des Titels')) ?></option>
                     </select></label>
+                <button type="button" class="btn btn--small" data-watch-viz aria-pressed="false" title="<?= h(t('Bewegte Grafik zur Musik (Taste V)')) ?>">〰 <?= h(t('Visualizer')) ?></button>
+                <label class="watch__sleep" data-watch-vizwrap hidden><span class="sr"><?= h(t('Stil')) ?></span>
+                    <select data-watch-vizstyle>
+<?php foreach (['bars' => t('Balken'), 'led' => t('Pegel (LED)'), 'mirror' => t('Spiegel'), 'wave' => t('Welle'), 'circle' => t('Kreis'), 'rings' => t('Ringe'), 'stars' => t('Sternenflug')] as $k => $v): ?>
+                        <option value="<?= $k ?>"><?= h($v) ?></option>
+<?php endforeach; ?>
+                    </select></label>
+                <button type="button" class="btn btn--small" data-watch-blind aria-pressed="false" title="<?= h(t('Nur hören: Bild aus, YouTube lädt dann nur ein kleines Bild (Taste B)')) ?>">🎧 <?= h(t('Bild aus')) ?></button>
+                <button type="button" class="btn btn--small" data-watch-dbg aria-pressed="false" title="<?= h(t('Protokoll für die Fehlersuche unter dem Player')) ?>">🐞 <?= h(t('Diagnose')) ?></button>
 <?php endif; ?>
             </div>
 <?php if ($yt): ?>
@@ -84,6 +93,8 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
                     <dt><kbd>0</kbd> … <kbd>9</kbd></dt><dd><?= h(t('an die Stelle 0 % bis 90 %')) ?></dd>
                     <dt><kbd>&lt;</kbd> <kbd>&gt;</kbd></dt><dd><?= h(t('langsamer und schneller')) ?></dd>
                     <dt><kbd>F</kbd></dt><dd><?= h(t('Vollbild')) ?></dd>
+                    <dt><kbd>V</kbd></dt><dd><?= h(t('Visualizer an und aus')) ?></dd>
+                    <dt><kbd>B</kbd></dt><dd><?= h(t('Bild aus und wieder an')) ?></dd>
                 </dl>
                 <p class="muted small"><?= h(t('Nach einem Klick ins Video gelten die Tasten von YouTube. Ein Klick neben das Video, und diese hier gelten wieder.')) ?></p>
             </details>
