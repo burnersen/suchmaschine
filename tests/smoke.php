@@ -261,13 +261,13 @@ check('Playlists: Ordner anlegen', $st === 303 && preg_match('/[?&]f=(\d+)/', $l
 [$st, , $loc] = req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'newlist', 'f' => $fm[1] ?? '0', 'name' => 'Sitztanz']);
 check('Playlists: Playlist im Ordner anlegen', $st === 303 && preg_match('/[?&]id=(\d+)/', $loc, $lm), 'HTTP ' . $st . ' ' . $loc);
 $plid = $lm[1] ?? '0';
-foreach (['https://www.youtube.com/watch?v=6B6z9Ue8ifo', 'https://youtu.be/abcdefghijk'] as $k => $u) {
+foreach (['https://www.youtube.com/watch?v=6B6z9Ue8ifo', 'https://youtu.be/dQw4w9WgXcQ'] as $k => $u) {
     req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'add', 'id' => $plid, 'u' => $u, 't' => 'Lied ' . ($k + 1), 'au' => 'Kanal']);
 }
 [$st, $pg] = req($base . '?a=playlists&id=' . $plid);
 check('Playlists: Seite mit zwei Titeln', $st === 200 && substr_count($pg, 'class="pl__item"') === 2 && strpos($pg, 'Lied 2') !== false);
 [$st, $pg] = req($base . '?a=watch&pl=' . $plid . '&i=1');
-check('Playlists: nur YouTube, ein Player mit der ganzen Liste ab Titel 2', $st === 200 && strpos($pg, 'embed/6B6z9Ue8ifo?') !== false && strpos($pg, 'playlist=abcdefghijk') !== false
+check('Playlists: nur YouTube, ein Player mit der ganzen Liste ab Titel 2', $st === 200 && strpos($pg, 'embed/6B6z9Ue8ifo?') !== false && strpos($pg, 'playlist=dQw4w9WgXcQ') !== false
     && strpos($pg, 'data-start="1"') !== false && substr_count($pg, 'class="witem"') === 2);
 req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'add', 'id' => $plid, 'u' => 'https://vimeo.com/76979871', 't' => 'Vimeo-Film']);
 [$st, $pg] = req($base . '?a=watch&pl=' . $plid . '&i=2');
@@ -275,10 +275,10 @@ check('Playlists: gemischt, ein Titel pro Seite mit Liste daneben', $st === 200 
     && substr_count($pg, '<a class="witem') === 3 && substr_count($pg, 'aria-current="true"') === 1, 'HTTP ' . $st);
 [$st, $pg] = req($base . '?a=watch&pl=999999');
 check('Playlists: fremde oder fehlende Playlist', $st === 303, 'HTTP ' . $st);
-[$st, $pg] = req($base . '?q=' . rawurlencode('https://youtu.be/abcdefghijk'));
-check('Link eingefügt: Menü mit „Abspielen“ ganz oben und „Zur Playlist“', $st === 200 && strpos($pg, 'a=watch&amp;u=https%3A%2F%2Fyoutu.be%2Fabcdefghijk') !== false
+[$st, $pg] = req($base . '?q=' . rawurlencode('https://youtu.be/dQw4w9WgXcQ'));
+check('Link eingefügt: Menü mit „Abspielen“ ganz oben und „Zur Playlist“', $st === 200 && strpos($pg, 'a=watch&amp;u=https%3A%2F%2Fyoutu.be%2FdQw4w9WgXcQ') !== false
     && strpos($pg, 'a=playlists&amp;add=') !== false && strpos($pg, 'a=watch') < strpos($pg, 'a=read'), 'HTTP ' . $st);
-[$st, $pg] = req($base . '?a=playlists&add=' . rawurlencode('https://youtu.be/abcdefghijk') . '&t=Hallo&back=' . rawurlencode('?a=help'));
+[$st, $pg] = req($base . '?a=playlists&add=' . rawurlencode('https://youtu.be/dQw4w9WgXcQ') . '&t=Hallo&back=' . rawurlencode('?a=help'));
 check('Playlists: „Zu welcher Playlist?“ mit Auswahl und neuer Playlist', $st === 200 && strpos($pg, 'name="newname"') !== false && strpos($pg, 'Arbeit › Sitztanz') !== false);
 req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'delfolder', 'id' => $fm[1] ?? '0']);
 [, $pg] = req($base . '?a=playlists');
