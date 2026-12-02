@@ -1454,4 +1454,8 @@ return [
     'Protokoll für die Fehlersuche unter dem Player' => 'Log for troubleshooting below the player',
     'Visualizer an und aus' => 'Visualizer on and off',
     'Bild aus und wieder an' => 'Picture off and back on',
+    'Echter Pegel: Der Browser fragt, ob er den Ton dieses Tabs teilen darf. Haken bei „Audio teilen“ setzen. Der Ton bleibt in deinem Browser.' => 'Real levels: the browser asks whether it may share this tab’s audio. Tick “Share audio”. The audio stays in your browser.',
+    'Echt' => 'Real',
+    'echter Pegel' => 'real levels',
+    'Ohne Ton geteilt: beim Teilen den Haken bei „Audio teilen“ setzen.' => 'Shared without audio: tick “Share audio” when sharing.',
 ];

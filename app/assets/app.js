@@ -2475,10 +2475,61 @@
                 wt.classList.toggle('watch--viz', !!p.on);
                 if (p.blind) coverFill();
                 if (p.on && !raf) raf = requestAnimationFrame(frame);
-                if (!p.on) cx.clearRect(0, 0, cv.width, cv.height);
+                if (!p.on) { cx.clearRect(0, 0, cv.width, cv.height); realStop(); }
+                realMark();
             }
             // Nachempfundenes Spektrum: 0 (Bass) bis 1 (Höhen)
+            /* Echter Pegel (Chrome, Edge am Rechner): der Browser teilt den Ton dieses Tabs, nachdem man zugestimmt hat. Er bleibt im Browser,
+               nichts geht raus. Endet das Teilen oder geht der Visualizer aus, läuft es wieder nachempfunden. */
+            var real = null, rBtn = $('[data-watch-vizreal]', wt), ua = navigator.userAgent;
+            var canReal = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && (window.AudioContext || window.webkitAudioContext))
+                && /Chrome\//.test(ua) && !/Mobile|Android|CriOS|EdgiOS/.test(ua);
+            function realMark() { if (rBtn) { rBtn.hidden = !canReal || !p.on; rBtn.setAttribute('aria-pressed', real ? 'true' : 'false'); } }
+            function realStop(msg) {
+                if (!real) return;
+                var r = real; real = null;
+                r.stream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e) {} });
+                try { r.ctx.close(); } catch (e) {}
+                realMark(); log('Echter Pegel aus');
+                if (msg) show(msg);
+            }
+            function realStart() {
+                if (real || !canReal) return;
+                navigator.mediaDevices.getDisplayMedia({
+                    video: { frameRate: 1, width: { max: 320 }, height: { max: 240 } },
+                    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+                    preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'include'
+                }).then(function (ms) {
+                    var at = ms.getAudioTracks();
+                    if (!at.length) { ms.getTracks().forEach(function (tr) { tr.stop(); }); show(lab('realnoaudio') || '🔇'); log('Geteilt ohne Ton'); return; }
+                    var ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser();
+                    an.fftSize = 2048; an.smoothingTimeConstant = 0.55; an.minDecibels = -85; an.maxDecibels = -22;
+                    ctx.createMediaStreamSource(new MediaStream(at)).connect(an);
+                    if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+                    real = { stream: ms, ctx: ctx, an: an, buf: new Uint8Array(an.frequencyBinCount), avg: 0.2, kick: 0, beatAt: 0 };
+                    ms.getTracks().forEach(function (tr) { tr.addEventListener('ended', function () { realStop('🎚 ✕'); }); });
+                    realMark(); show('🎚 ' + (lab('realon') || '✓')); log('Echter Pegel an, ' + ctx.sampleRate + ' Hz');
+                }, function (e) { log('Ton teilen abgelehnt: ' + (e && e.name)); show('🎚 ✕'); });
+            }
+            function tickReal(t) {
+                var r = real, an = r.an, buf = r.buf, hz = r.ctx.sampleRate / an.fftSize;
+                an.getByteFrequencyData(buf);
+                gain += (1 - gain) * 0.1;
+                for (var k = 0; k < N; k++) {
+                    var lo = Math.floor(40 * Math.pow(400, k / N) / hz), hi = Math.max(lo + 1, Math.floor(40 * Math.pow(400, (k + 1) / N) / hz)), m = 0;
+                    for (var j = lo; j < hi && j < buf.length; j++) m = Math.max(m, buf[j]);
+                    var v = Math.max(0, (m / 255 - 0.08) / 0.92);
+                    lv[k] = v > lv[k] ? v : lv[k] * 0.86 + v * 0.14;
+                    pk[k] = Math.max(lv[k], pk[k] - 0.012);
+                }
+                var bass = (lv[0] + lv[1] + lv[2] + lv[3] + lv[4] + lv[5]) / 6, now2 = Date.now();
+                r.avg = r.avg * 0.97 + bass * 0.03;
+                if (bass > r.avg * 1.22 && bass > 0.25 && now2 - r.beatAt > 280) { r.beatAt = now2; r.kick = 1; rings.push({ r: 0, a: 0.9, h: (t * 20 + now2 / 50) % 360 }); }
+                r.kick *= 0.88;
+                return { kick: r.kick, t: t, hue: (t * 12) % 360, bass: bass, all: lv.reduce(function (s, v) { return s + v; }, 0) / N };
+            }
             function tick(t) {
+                if (real) return tickReal(t);
                 var bpm = 84 + hash(st.id || 'x') % 60, b = t * bpm / 60, ph = b - Math.floor(b), bi = Math.floor(b);
                 var kick = Math.exp(-ph * 7), snare = bi % 2 ? Math.exp(-ph * 9) : 0, hat = Math.exp(-((ph + 0.5) % 1) * 12);
                 var bar = Math.floor(bi / 16), seed = hash((st.id || 'x') + bar) % 1000 / 1000, drive = 0.75 + 0.25 * Math.sin(bar * 1.7 + seed * 6);
@@ -2588,6 +2639,7 @@
             vBtn.addEventListener('click', function () { setOn(!p.on); });
             bBtn.addEventListener('click', function () { setBlind(!p.blind); });
             if (sel) sel.addEventListener('change', function () { p.style = sel.value; stars = []; rings = []; save(VP, p); });
+            if (rBtn) rBtn.addEventListener('click', function () { if (real) realStop('🎚 ✕'); else realStart(); });
             mark();
             return { toggle: function () { setOn(!p.on); }, blind: function () { setBlind(!p.blind); }, cover: function () { if (p.blind) coverFill(); } };
         })();
