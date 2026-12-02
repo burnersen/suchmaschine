@@ -147,30 +147,32 @@ function smWatchYtFeed(string $list): array
 function smWatchYtListIds(string $list): array
 {
     if (!preg_match('/^[A-Za-z0-9_-]{10,80}$/', $list)) return [];
-    $ck = 'ytlistids|' . $list;
+    $ck = 'ytlistids2|' . $list;
     if (($hit = smCacheGet($ck)) !== null) return $hit['ids'] ?? [];
     $ids = [];
     $req = ['p' => ['url' => 'https://www.youtube.com/playlist?' . http_build_query(['list' => $list, 'hl' => 'de']), 'method' => 'GET',
-                    'headers' => ['Accept-Language: de,en;q=0.8', 'Cookie: SOCS=CAI; CONSENT=YES+1']]];
+                    'headers' => ['Accept-Language: de,en;q=0.8', 'Cookie: SOCS=CAI; CONSENT=YES+1', 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36']]];
     $r = smHttpMulti($req, 8)['p'] ?? ['status' => 0, 'body' => ''];
     if ($r['status'] === 200 && preg_match_all('~"videoId":"([A-Za-z0-9_-]{11})"~', $r['body'], $mm)) {
         $ids = array_values(array_unique($mm[1]));
         // YouTube zeigt nur 100 Titel pro Seite, den Rest gibt es Stück für Stück über die Fortsetzung (wie beim Runterscrollen)
         $ver = preg_match('~"clientVersion":"([0-9.]+)"~', $r['body'], $vm) ? $vm[1] : '2.20250101.00.00';
+        $vis = preg_match('~"visitorData":"([A-Za-z0-9_%=-]+)"~', $r['body'], $xm) ? urldecode($xm[1]) : '';
         preg_match_all('~"continuationCommand":\{"token":"([A-Za-z0-9_%=-]+)"~', $r['body'], $tm);
         $tokens = array_values(array_unique($tm[1]));
         for ($round = 0; $tokens && $round < 30 && count($ids) < 2000; $round++) {
             $next = [];
             foreach ($tokens as $tok) {
-                $body = json_encode(['context' => ['client' => ['clientName' => 'WEB', 'clientVersion' => $ver, 'hl' => 'de']], 'continuation' => urldecode($tok)]);
+                $client = ['clientName' => 'WEB', 'clientVersion' => $ver, 'hl' => 'de', 'gl' => 'DE'] + ($vis !== '' ? ['visitorData' => $vis] : []);
+                $body = json_encode(['context' => ['client' => $client], 'continuation' => urldecode($tok)]);
                 $c = smHttpMulti(['c' => ['url' => 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', 'method' => 'POST', 'body' => $body,
-                                          'headers' => ['Content-Type: application/json', 'Cookie: SOCS=CAI; CONSENT=YES+1']]], 8)['c'] ?? ['status' => 0, 'body' => ''];
+                                          'headers' => array_merge(['Content-Type: application/json', 'Cookie: SOCS=CAI; CONSENT=YES+1', 'Origin: https://www.youtube.com', 'X-YouTube-Client-Name: 1', 'X-YouTube-Client-Version: ' . $ver, 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'], $vis !== '' ? ['X-Goog-Visitor-Id: ' . $vis] : [])]], 8)['c'] ?? ['status' => 0, 'body' => ''];
                 if ($c['status'] !== 200 || !preg_match_all('~"videoId":"([A-Za-z0-9_-]{11})"~', $c['body'], $cm)) continue;
                 $before = count($ids);
                 $ids = array_values(array_unique(array_merge($ids, $cm[1])));
                 if (count($ids) === $before) continue;
                 // Nur diese Fortsetzung hat Titel der Playlist geliefert: mit ihrem nächsten Stück weiter
-                preg_match_all('~"continuationCommand":\{"token":"([A-Za-z0-9_%=-]+)"~', $c['body'], $nm);
+                preg_match_all('~"(?:continuationCommand":\{"token|continuation)":"([A-Za-z0-9_%=-]{20,})"~', $c['body'], $nm);
                 $next = array_values(array_unique($nm[1]));
                 break;
             }
