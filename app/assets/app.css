@@ -1639,3 +1639,9 @@ a.witem { text-decoration: none; }
 .pl__itemacts .iconbtn:disabled { opacity: .3; cursor: default; }
 .pl__svc { display: grid; place-items: center; width: 100%; height: 100%; font-size: 13px; font-weight: 700; color: var(--text-3); }
 @media (max-width: 600px) { .pl__itemacts .iconbtn { width: 32px; } .witem__thumb { flex-basis: 72px; } }
+
+/* Player-Ansicht einer eigenen Playlist: Titel löschen und verschieben */
+.watch__items li.has-acts { display: flex; align-items: center; gap: 2px; }
+.watch__items li.has-acts > .witem { flex: 1; min-width: 0; }
+.witem__acts { display: flex; flex-shrink: 0; }
+.witem__acts .iconbtn { width: 30px; height: 30px; font-size: 14px; }

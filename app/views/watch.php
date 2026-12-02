@@ -11,7 +11,7 @@ $heading = $info['title'] !== '' ? $info['title'] : $svcName;
 $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg>'; };
 ?>
 <main class="watch<?= $hasList ? ' watch--list' : '' ?><?= $w['audio'] ? ' watch--audio' : '' ?>" data-watch<?= $yt ? ' data-api' : '' ?>
-      data-list="<?= h($hasList ? $w['list'] : '') ?>" data-vid="<?= h($w['id']) ?>" data-page="<?= h($w['page']) ?>"<?php if ($own): ?> data-own="pl<?= $own['id'] ?>"<?php endif; ?>
+      data-list="<?= h($hasList ? $w['list'] : '') ?>" data-vid="<?= h($w['id']) ?>" data-page="<?= h($w['page']) ?>"<?php if ($own): ?> data-own="pl<?= $own['id'] ?>" data-own-ids="<?= h(implode(',', array_map(function ($it) { return (int)$it['id']; }, $own['items']))) ?>"<?php endif; ?>
 <?php if ($native): ?>      data-start="<?= $own['i'] ?>"
 <?php elseif ($step): ?>      data-own-step data-own-base="<?= h($own['base']) ?>" data-own-i="<?= $own['i'] ?>" data-own-n="<?= $own['n'] ?>" data-own-svc="<?= h($own['items'][$own['i']]['w']['svc']) ?>" data-own-sub="<?= $w['list'] !== '' ? '1' : '' ?>"
 <?php endif; ?>
@@ -34,6 +34,9 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
                 <a class="btn btn--small" href="<?= h($w['page']) ?>" target="_blank" rel="noopener noreferrer" data-watch-page><?= h(t('Bei %s ansehen', $svcName)) ?> ↗</a>
                 <button type="button" class="btn btn--small" data-copy-text="<?= h($w['page']) ?>" data-done="<?= h(t('Kopiert')) ?>" data-watch-copy><?= h(t('Link kopieren')) ?></button>
                 <a class="btn btn--small" href="<?= h(smBase()) ?>" data-load><?= h(t('Neue Suche')) ?></a>
+<?php if ($own): ?>
+                <form hidden method="post" action="<?= h(smUrl(['a' => 'playlists'])) ?>" data-own-form><?= smCsrfField($me) ?><input type="hidden" name="id" value="<?= (int)$own['id'] ?>"></form>
+<?php endif; ?>
 <?php if (!empty($plPick)): ?>
                 <details class="watch__pl">
                     <summary class="btn btn--small">➕ <?= h(t('Zur Playlist')) ?></summary>
@@ -97,7 +100,7 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
         <input type="search" class="watch__find" data-own-find placeholder="<?= h(t('In der Playlist suchen')) ?>" aria-label="<?= h(t('In der Playlist suchen')) ?>" autocomplete="off">
         <ol class="watch__items" data-own-items>
 <?php foreach ($own['items'] as $k => $it): ?>
-            <li><a class="witem<?= $k === $own['i'] ? ' is-current' : '' ?>" href="<?= h($own['base'] . ($k ? '&i=' . $k : '')) ?>"<?= $k === $own['i'] ? ' aria-current="true"' : '' ?>>
+            <li data-pid="<?= (int)$it['id'] ?>"><a class="witem<?= $k === $own['i'] ? ' is-current' : '' ?>" href="<?= h($own['base'] . ($k ? '&i=' . $k : '')) ?>"<?= $k === $own['i'] ? ' aria-current="true"' : '' ?>>
                 <span class="witem__n"><?= $k + 1 ?></span>
                 <span class="witem__thumb"><?php if ($it['thumb'] !== ''): ?><img src="<?= h($it['thumb']) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php else: ?><span class="pl__svc"><?= h(mb_substr(smWatchNames()[$it['w']['svc']] ?? '?', 0, 2)) ?></span><?php endif; ?></span>
                 <span class="witem__text"><span class="witem__title"><?= h($it['title'] !== '' ? $it['title'] : $it['url']) ?></span><span class="witem__by"><?= h(implode(' · ', array_filter([$it['author'], smWatchNames()[$it['w']['svc']] ?? '']))) ?></span></span>
