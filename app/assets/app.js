@@ -2104,7 +2104,8 @@
                 // Zu Ende: Schlaftimer „am Ende des Titels“ hält an, sonst darf eine eigene Playlist weiter
                 if (i.playerState === 0 && st.state !== 0) {
                     if (sleep.end) sleepNow();
-                    else wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'end' }));
+                    // Läuft in diesem Player eine YouTube-Playlist, erst nach ihrem letzten Titel weiter
+                    else if (!(st.list.length > 1 && st.index >= 0 && st.index < st.list.length - 1)) wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'end' }));
                 }
                 st.state = i.playerState;
             }
