@@ -17,6 +17,7 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
 <?php endif; ?>
       data-titles="<?= h(smUrl(['a' => 'watch', 'titles' => '1'])) ?>"
       data-label-blocked="<?= h(t('Dieses Video lässt sich nur bei YouTube abspielen, der Kanal hat es auf anderen Seiten gesperrt.')) ?>"
+      data-label-stuck="<?= h(t('Es geht nicht von selbst weiter. Tippe auf „Weiter“ oder drücke N.')) ?>"
       data-label-gone="<?= h(t('Dieses Video gibt es nicht mehr oder es ist privat.')) ?>"
       data-label-error="<?= h(t('YouTube hat das Video hier nicht geladen (Fehler %s).')) ?>"
       data-label-skip="<?= h(t('Nicht abspielbar, weiter mit dem nächsten …')) ?>"

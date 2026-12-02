@@ -1892,10 +1892,13 @@
             try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' }), YT); } catch (e) {}
         }
         // Der Player hört erst zu, wenn man sich meldet: kurz hintereinander anklopfen, bis er antwortet
+        // Nach 15 Sekunden ohne Antwort weiter anklopfen, nur seltener (langsames Netz, Player lädt neu)
         var knock = function () {
-            if (st.heard || ++st.n > 60) { clearInterval(knockT); return; }
-            try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT); } catch (e) {}
+            if (st.heard) { clearInterval(knockT); return; }
+            if (++st.n === 60) { clearInterval(knockT); knockT = setInterval(knock, 2000); }
+            hello();
         };
+        function hello() { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT); } catch (e) {} }
         var knockT = setInterval(knock, 250);
         f.addEventListener('load', knock);
 
@@ -1932,15 +1935,19 @@
         function vl() { return st.full.length > st.list.length ? st.full : st.list; }
         function ci() { return vl() === st.full ? st.off + st.index : st.index; }
         // Gleich beim Öffnen die ganze Liste holen, wie beim Hinzufügen (nicht auf den Player warten)
-        if (listId && !ownStep && itemsEl) setTimeout(function () {
-            fetch(wt.getAttribute('data-titles').replace('titles=1', 'ytlist=' + encodeURIComponent(listId)), { credentials: 'same-origin' })
+        // Klappt das nicht (Grenze erreicht, Netz weg), später noch einmal: ohne die ganze Liste ginge es nach Titel 200 nicht weiter
+        var fullTry = 0;
+        function fetchFull() {
+            fetch(wt.getAttribute('data-titles').replace('titles=1', 'ytlist=' + encodeURIComponent(listId)), { credentials: 'same-origin', cache: fullTry ? 'no-store' : 'default' })
                 .then(function (r) { return r.ok ? r.json() : []; })
                 .then(function (ids) {
-                    if (!Array.isArray(ids) || ids.length <= st.list.length) return;
+                    if (!Array.isArray(ids) || !ids.length) throw 0;
+                    if (ids.length <= st.list.length) return;
                     st.full = ids; st.off = st.list.length ? Math.max(0, ids.indexOf(st.list[0])) : 0;
                     render();
-                }).catch(function () {});
-        }, 0);
+                }).catch(function () { if (++fullTry < 6) setTimeout(fetchFull, 30000 * fullTry); });
+        }
+        if (listId && !ownStep && itemsEl) setTimeout(fetchFull, 0);
         function fullAt(n) { send('loadPlaylist', [{ list: listId, listType: 'playlist', index: n }]); }
         function render() {
             if (!itemsEl) return;
@@ -2054,9 +2061,9 @@
             // Eigene gemischte Playlist: der nächste Titel kommt auf einer neuen Seite
             if (ownStep) { toast(lab('skip')); setTimeout(function () { wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'skip' })); }, 900); return; }
             // In einer Playlist einfach weiter, solange nicht alles hintereinander scheitert
-            if (st.list.length > 1 && ++st.errs < 4) {
+            if (st.list.length > 1 && ++st.errs < 10) {
                 toast(lab('skip'));
-                setTimeout(function () { send('nextVideo'); }, 900);
+                setTimeout(nextSmart, 900);
                 return;
             }
             var box = document.createElement('div');
@@ -2090,6 +2097,7 @@
             try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
             if (!d || typeof d !== 'object') return;
             st.heard = true;
+            st.lastMsg = Date.now();
             if (d.event === 'onError') { blocked(parseInt(d.info, 10) || 0); return; }
             var i = d.info;
             if (!i || typeof i !== 'object') return;
@@ -2119,13 +2127,15 @@
             if (typeof i.playbackRate === 'number') st.rate = i.playbackRate;
             if (typeof i.playerState === 'number') {
                 if (i.playerState !== st.state && st.state === 1) { st.time = now(); st.at = Date.now(); }
-                // Zu Ende: Schlaftimer „am Ende des Titels“ hält an, sonst darf eine eigene Playlist weiter
-                if (i.playerState === 0 && st.state !== 0) {
-                    if (sleep.end) sleepNow();
-                    else if (vl() === st.full && st.index === st.list.length - 1 && ci() < st.full.length - 1) fullAt(ci() + 1);
-                    // Läuft in diesem Player eine YouTube-Playlist, erst nach ihrem letzten Titel weiter
-                    else if (!(st.list.length > 1 && st.index >= 0 && st.index < st.list.length - 1)) wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'end' }));
-                }
+                if (i.playerState !== st.state) st.stateAt = Date.now();
+                if (i.playerState === 0 && st.state !== 0) { st.state = 0; ended(); }
+                // Läuft: ab jetzt passt der Wächter auf, ein Anhalten über Tasten oder Schlaftimer ist vorbei
+                // (Schlaftimer eben abgelaufen und YouTube startet trotzdem den nächsten Titel: gleich wieder anhalten)
+                if ((i.playerState === 1 || i.playerState === 3) && st.stopped && Date.now() < st.hold) send('pauseVideo');
+                // Bildschirm aus oder App im Hintergrund: hält der Player gleich danach von selbst an, wieder anstoßen
+                // (klappt je nach Handy und Browser, auf dem iPhone lässt das System es meist nicht zu)
+                else if (i.playerState === 2 && st.state === 1 && document.hidden && Date.now() - hiddenAt < 2500 && !st.stopped) send('playVideo');
+                else if (i.playerState === 1) { st.played = true; st.stopped = false; st.kick = 0; }
                 st.state = i.playerState;
             }
             // Schlaftimer „Ende des Titels“: in einer Playlist beginnt gleich der nächste, den anhalten
@@ -2133,6 +2143,68 @@
             if (changed) { head(); mark(); remember(); spotOffer(); }
             spotSave();
         });
+
+        /* ----- Wächter: nach dem Ende eines Titels geht es sicher weiter, im selben Player (bleibt also im Vollbild) -----
+           YouTube springt in einer Playlist meist von selbst weiter, aber nicht immer: am Ende der 200 Titel, die der Player kennt,
+           nach einem gesperrten Titel, wenn der nächste nur „bereit“ dasteht (Autoplay verweigert) oder die Meldung „Ende“ fehlt.
+           Darum schauen wir nach dem Ende kurz zu und schieben nach, erst sanft (nächstes Video), dann deutlicher (an die Stelle springen). */
+        var guardT = 0, hiddenAt = 0;
+        document.addEventListener('visibilitychange', function () { if (document.hidden) hiddenAt = Date.now(); });
+        st.lastMsg = 0; st.stateAt = Date.now(); st.played = false; st.stopped = false; st.hold = 0; st.kick = 0;
+        // Weiter um einen Titel, auch über den Ausschnitt von 200 hinaus
+        function nextSmart() {
+            var c = ci();
+            if (!pref.shuffle && st.index >= 0 && st.index >= st.list.length - 1 && vl() === st.full && c < st.full.length - 1) { fullAt(c + 1); return; }
+            send('nextVideo');
+        }
+        // Ist das gerade zu Ende gegangene Video das letzte der ganzen Liste?
+        function atLastOfAll() {
+            if (pref.shuffle || pref.loop) return false;
+            return st.index >= st.list.length - 1 && ci() >= vl().length - 1;
+        }
+        function ended() {
+            clearTimeout(guardT); guardT = 0;
+            // Schlaftimer „am Ende des Titels“ hält an
+            if (sleep.end) { sleepNow(); return; }
+            if (st.stopped) return;
+            // Eigene gemischte Playlist: die macht auf der nächsten Seite weiter
+            if (ownStep || st.list.length < 2) { wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'end' })); return; }
+            // Ende des Ausschnitts von 200: gleich an die nächste Stelle der ganzen Liste
+            if (!pref.shuffle && st.index === st.list.length - 1 && vl() === st.full && ci() < st.full.length - 1) { fullAt(ci() + 1); }
+            else if (atLastOfAll()) return;
+            watchOver(st.id, st.index, 0);
+        }
+        // Nach dem Ende im Auge behalten: läuft nach ein paar Sekunden nichts Neues, nachhelfen (bis zu 6 Mal)
+        function watchOver(endId, endIdx, step) {
+            clearTimeout(guardT);
+            guardT = setTimeout(function () {
+                guardT = 0;
+                if (st.stopped || st.state === 2) return;
+                var moved = (st.id && st.id !== endId) || st.index !== endIdx;
+                if (moved && st.state === 1) return;
+                if (step >= 6) { toast(lab('stuck')); return; }
+                if (moved) send('playVideo');                       // nächster Titel steht nur bereit: anstoßen
+                else if (step === 1 && !pref.shuffle && st.index >= 0 && st.index < st.list.length - 1) send('playVideoAt', [st.index + 1]);
+                else if (step >= 3 && listId && !pref.shuffle && ci() + 1 < vl().length) fullAt(ci() + 1); // Player neu mit der Playlist ab der nächsten Stelle
+                else nextSmart();
+                watchOver(endId, endIdx, step + 1);
+            }, step ? 3000 : 3500);
+        }
+        setInterval(function () {
+            var t = Date.now();
+            if (!st.heard) return;
+            // Der Player meldet sich nicht mehr (etwa nach Wechsel ins Vollbild oder im Hintergrund): neu anmelden
+            if (t - st.lastMsg > 6000) hello();
+            if (!st.played || st.stopped || guardT) return;
+            // Ende ohne Meldung: Zeit ist um, aber kein „Ende“ gekommen
+            if (st.state === 1 && st.dur > 0 && now() > st.dur + 4 && t - st.lastMsg > 4000) { st.state = 0; st.stateAt = t; ended(); return; }
+            // Nächster Titel geladen, aber er startet nicht (Autoplay verweigert, hängt ohne Fehlermeldung)
+            if ((st.state === -1 || st.state === 5) && t - st.stateAt > 6000) {
+                st.stateAt = t;
+                if (++st.kick <= 2) send('playVideo');
+                else { st.kick = 0; nextSmart(); }
+            }
+        }, 1000);
 
         /* ----- Kleiner Media Player: Tasten, Anzeige im Bild, Schlaftimer, Weiterschauen ----- */
         st.time = 0; st.at = Date.now(); st.dur = 0; st.vol = 100; st.muted = false; st.rate = 1; st.state = -1;
@@ -2189,7 +2261,7 @@
                 if (st.state === 1) { send('pauseVideo'); show('⏸'); } else { send('playVideo'); show('▶'); }
             }
             else if (k === 'm' || k === 'M') { send(st.muted ? 'unMute' : 'mute'); st.muted = !st.muted; show(st.muted ? '🔇' : '🔊 ' + st.vol + ' %'); }
-            else if (k === 'n' || k === 'N') { st.errs = 0; send('nextVideo'); show('⏭'); }
+            else if (k === 'n' || k === 'N') { st.errs = 0; nextSmart(); show('⏭'); }
             else if (k === 'p' || k === 'P') { st.errs = 0; send('previousVideo'); show('⏮'); }
             else if (k === 'f' || k === 'F') full();
             else if (/^[0-9]$/.test(k) && st.dur) { var p = seek(st.dur * parseInt(k, 10) / 10); show(k + '0 % · ' + clock(p)); }
@@ -2208,6 +2280,8 @@
         // Schlaftimer: Minuten oder „Ende des Titels“
         var sleep = { t: 0, end: false }, sleepSel = $('[data-watch-sleep]', wt);
         function sleepNow() {
+            st.stopped = true; st.hold = Date.now() + 6000;
+            clearTimeout(guardT); guardT = 0;
             send('pauseVideo');
             show('🌙');
             sleep.end = false;
@@ -2275,7 +2349,13 @@
             u.searchParams.delete('start');
             f.src = u.toString();
         });
-        $$('[data-watch-cmd]', wt).forEach(function (b) { b.addEventListener('click', function () { st.errs = 0; send(b.getAttribute('data-watch-cmd')); }); });
+        $$('[data-watch-cmd]', wt).forEach(function (b) {
+            b.addEventListener('click', function () {
+                var c = b.getAttribute('data-watch-cmd');
+                st.errs = 0;
+                if (c === 'nextVideo') nextSmart(); else send(c);
+            });
+        });
         $$('[data-watch-toggle]', wt).forEach(function (b) {
             b.addEventListener('click', function () {
                 var k = b.getAttribute('data-watch-toggle');

@@ -246,9 +246,17 @@ function smPageWatch(?array $me): void
     // Ganze YouTube-Playlist (der Player selbst meldet höchstens 200 Titel)
     if (isset($_GET['ytlist'])) {
         header('Content-Type: application/json; charset=utf-8');
-        header('Cache-Control: private, max-age=3600');
         $l = (string)$_GET['ytlist'];
-        echo json_encode(preg_match('/^[A-Za-z0-9_-]{10,80}$/', $l) && smRateOk('watchytlist', 20, 600, $me) ? smWatchYtListIds($l) : []);
+        $ids = [];
+        if (preg_match('/^[A-Za-z0-9_-]{10,80}$/', $l)) {
+            // Schon im Zwischenspeicher: kostet nichts, zählt nicht mit (zwei Geräte am selben Konto teilen sich die Grenze)
+            $hit = smCacheGet('ytlistids4|' . $l);
+            if ($hit !== null && !empty($hit['ids'])) $ids = $hit['ids'];
+            elseif (smRateOk('watchytlist', 60, 600, $me)) $ids = smWatchYtListIds($l);
+        }
+        // Eine leere Antwort (Grenze erreicht, YouTube hakt) darf der Browser nicht eine Stunde lang behalten, sonst bleibt die Playlist bei Titel 200 stehen
+        header($ids ? 'Cache-Control: private, max-age=3600' : 'Cache-Control: no-store');
+        echo json_encode($ids);
         exit;
     }
     if (isset($_GET['pl']) && $me) {
