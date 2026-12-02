@@ -71,7 +71,7 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
                 <button type="button" class="btn btn--small" data-watch-viz aria-pressed="false" title="<?= h(t('Bewegte Grafik zur Musik (Taste V)')) ?>">〰 <?= h(t('Visualizer')) ?></button>
                 <label class="watch__sleep" data-watch-vizwrap hidden><span class="sr"><?= h(t('Stil')) ?></span>
                     <select data-watch-vizstyle>
-<?php foreach (['bars' => t('Balken'), 'led' => t('Pegel (LED)'), 'mirror' => t('Spiegel'), 'wave' => t('Welle'), 'circle' => t('Kreis'), 'rings' => t('Ringe'), 'stars' => t('Sternenflug')] as $k => $v): ?>
+<?php foreach (['bars' => t('Balken'), 'led' => t('Pegel (LED)'), 'mirror' => t('Spiegel'), 'wave' => t('Welle'), 'circle' => t('Kreis'), 'rings' => t('Ringe'), 'stars' => t('Sternenflug'), 'hills' => t('Berge'), 'tunnel' => t('Tunnel'), 'fall' => t('Wasserfall'), 'bloom' => t('Blüte'), 'fireworks' => t('Feuerwerk'), 'laser' => t('Laser')] as $k => $v): ?>
                         <option value="<?= $k ?>"><?= h($v) ?></option>
 <?php endforeach; ?>
                     </select></label>

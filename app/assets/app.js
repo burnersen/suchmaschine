@@ -2431,7 +2431,9 @@
             var on = document.fullscreenElement || document.webkitFullscreenElement;
             if (on) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
             var go = frameEl.requestFullscreen || frameEl.webkitRequestFullscreen;
-            if (go) go.call(frameEl);
+            if (!go) return;
+            // Echter Pegel: erst das geteilte Bild abschalten, sonst bleibt Chrome im Vollbild innerhalb des Tabs
+            if (viz && viz.noVideo()) setTimeout(function () { go.call(frameEl); }, 350); else go.call(frameEl);
         }
         // Eigenes Vollbild (YouTube-Knopf ist mit fs=0 aus, denn YouTube verlässt sein Vollbild am Ende jedes Titels).
         // Kann der Browser kein Vollbild für Elemente (iPhone), bekommt der Player seinen eigenen Knopf zurück.
@@ -2458,7 +2460,7 @@
             frameEl.appendChild(cover); frameEl.appendChild(cv);
             // Klick auf die Abdeckung: Pause und weiter
             cover.addEventListener('click', function () { if (st.state === 1) { send('pauseVideo'); show('⏸'); } else { send('playVideo'); show('▶'); } });
-            var N = 48, lv = new Float32Array(N), pk = new Float32Array(N), gain = 0, raf = 0, stars = [], rings = [], lastBeat = -1, W = 0, H = 0, dpr = 1;
+            var N = 48, lv = new Float32Array(N), pk = new Float32Array(N), gain = 0, raf = 0, stars = [], rings = [], parts = [], beats = 0, fwSeen = 0, tunPh = 0, wf = null, lastBeat = -1, W = 0, H = 0, dpr = 1;
             function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
             function coverFill() {
                 var d = info[st.id] || {};
@@ -2507,9 +2509,17 @@
                     ctx.createMediaStreamSource(new MediaStream(at)).connect(an);
                     if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
                     real = { stream: ms, ctx: ctx, an: an, buf: new Uint8Array(an.frequencyBinCount), avg: 0.2, kick: 0, beatAt: 0 };
-                    ms.getTracks().forEach(function (tr) { tr.addEventListener('ended', function () { realStop('🎚 ✕'); }); });
+                    at.forEach(function (tr) { tr.addEventListener('ended', function () { realStop('🎚 ✕'); }); });
                     realMark(); show('🎚 ' + (lab('realon') || '✓')); log('Echter Pegel an, ' + ctx.sampleRate + ' Hz');
                 }, function (e) { log('Ton teilen abgelehnt: ' + (e && e.name)); show('🎚 ✕'); });
+            }
+            // Chrome zeigt Vollbild nur im Tab, solange der Tab mit Bild geteilt wird: Bild abschalten, der Ton läuft weiter
+            function realNoVideo() {
+                if (!real) return false;
+                var vt = real.stream.getVideoTracks().filter(function (tr) { return tr.readyState === 'live'; });
+                vt.forEach(function (tr) { try { tr.stop(); } catch (e) {} });
+                if (vt.length) log('Geteiltes Bild aus (für Vollbild), Ton läuft weiter');
+                return vt.length > 0;
             }
             function tickReal(t) {
                 var r = real, an = r.an, buf = r.buf, hz = r.ctx.sampleRate / an.fftSize;
@@ -2524,7 +2534,7 @@
                 }
                 var bass = (lv[0] + lv[1] + lv[2] + lv[3] + lv[4] + lv[5]) / 6, now2 = Date.now();
                 r.avg = r.avg * 0.97 + bass * 0.03;
-                if (bass > r.avg * 1.22 && bass > 0.25 && now2 - r.beatAt > 280) { r.beatAt = now2; r.kick = 1; rings.push({ r: 0, a: 0.9, h: (t * 20 + now2 / 50) % 360 }); }
+                if (bass > r.avg * 1.22 && bass > 0.25 && now2 - r.beatAt > 280) { r.beatAt = now2; r.kick = 1; beats++; if (rings.length > 30) rings.shift(); rings.push({ r: 0, a: 0.9, h: (t * 20 + now2 / 50) % 360 }); }
                 r.kick *= 0.88;
                 return { kick: r.kick, t: t, hue: (t * 12) % 360, bass: bass, all: lv.reduce(function (s, v) { return s + v; }, 0) / N };
             }
@@ -2542,7 +2552,7 @@
                     lv[k] = v > lv[k] ? lv[k] + (v - lv[k]) * 0.6 : lv[k] * 0.9 + v * 0.1;
                     pk[k] = Math.max(lv[k], pk[k] - 0.012);
                 }
-                if (bi !== lastBeat && st.state === 1) { lastBeat = bi; rings.push({ r: 0, a: 0.9, h: (t * 20 + bi * 37) % 360 }); }
+                if (bi !== lastBeat && st.state === 1) { lastBeat = bi; beats++; if (rings.length > 30) rings.shift(); rings.push({ r: 0, a: 0.9, h: (t * 20 + bi * 37) % 360 }); }
                 return { kick: kick * gain, t: t, hue: (t * 12) % 360, bass: (lv[0] + lv[1] + lv[2] + lv[3]) / 4, all: lv.reduce(function (s, v) { return s + v; }, 0) / N };
             }
             function col(x, hue, l) { return 'hsl(' + Math.round(hue + x * 200) % 360 + ' 90% ' + (l || 58) + '%)'; }
@@ -2619,6 +2629,88 @@
                         cx.strokeStyle = col(i / stars.length, s.hue, 70 + s.kick * 20); cx.lineWidth = (1 - o.z) * 3 * dpr;
                         cx.beginPath(); cx.moveTo(px, py); cx.lineTo(sx, sy); cx.stroke();
                     }
+                },
+                hills: function (s, mh) {
+                    for (var L = 2; L >= 0; L--) {
+                        var sc = 0.55 + L * 0.22, top = H - mh * sc, g = cx.createLinearGradient(0, top, 0, H);
+                        g.addColorStop(0, col(L / 3, s.hue + L * 95, 62)); g.addColorStop(1, col(L / 3 + 0.3, s.hue + L * 95, 22));
+                        cx.globalAlpha = 0.55 + (2 - L) * 0.2; cx.fillStyle = g; cx.beginPath(); cx.moveTo(0, H);
+                        var px = 0, py = H - lv[(L * 7) % N] * mh * sc;
+                        cx.lineTo(px, py);
+                        for (var k = 1; k < N; k++) {
+                            var x = k / (N - 1) * W, y = H - lv[(k + L * 7) % N] * mh * sc;
+                            cx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); px = x; py = y;
+                        }
+                        cx.lineTo(W, py); cx.lineTo(W, H); cx.closePath(); cx.fill();
+                    }
+                    cx.globalAlpha = 1;
+                },
+                tunnel: function (s, mh) {
+                    var cxp = W / 2, cyp = H - mh / 2, R = Math.hypot(W, mh) * 0.6, M = 16;
+                    tunPh += 0.003 + s.all * 0.012 + s.kick * 0.006;
+                    cx.lineJoin = 'round';
+                    for (var i = 0; i < M; i++) {
+                        var z = (i / M + tunPh) % 1, r = R * z * z, rot = s.t * 0.4 + z * 2.5, v = lv[Math.floor(z * (N - 1))];
+                        cx.beginPath();
+                        for (var e = 0; e <= 6; e++) { var a = rot + e / 6 * Math.PI * 2; cx[e ? 'lineTo' : 'moveTo'](cxp + Math.cos(a) * r, cyp + Math.sin(a) * r * 0.8); }
+                        cx.strokeStyle = col(z, s.hue, 50 + v * 25); cx.globalAlpha = Math.min(1, z * 1.6); cx.lineWidth = (1 + v * 10) * z * dpr; cx.stroke();
+                    }
+                    cx.globalAlpha = 1;
+                },
+                fall: function (s, mh) {
+                    var h = Math.round(mh), st2 = Math.max(1, Math.round(2 * dpr));
+                    if (!wf || wf.width !== W || wf.height !== h) { wf = document.createElement('canvas'); wf.width = W; wf.height = h; }
+                    var wx = wf.getContext('2d'), bw = W / N;
+                    wx.drawImage(wf, 0, -st2);
+                    for (var k = 0; k < N; k++) {
+                        var v = lv[k];
+                        wx.fillStyle = 'hsl(' + Math.round(250 - v * 250) + ' 100% ' + Math.round(8 + v * 52) + '%)';
+                        wx.fillRect(Math.floor(k * bw), h - st2, Math.ceil(bw), st2);
+                    }
+                    cx.globalAlpha = 0.92; cx.drawImage(wf, 0, H - h); cx.globalAlpha = 1;
+                },
+                bloom: function (s, mh) {
+                    var cxp = W / 2, cyp = H - mh / 2, r0 = mh * 0.08, sc = mh * 0.62;
+                    cx.globalCompositeOperation = 'lighter';
+                    for (var L = 0; L < 3; L++) {
+                        var rot = s.t * 0.25 * (L % 2 ? -1 : 1) + L * 0.5, f = 1 - L * 0.22;
+                        cx.beginPath();
+                        for (var i = 0; i <= 240; i++) {
+                            var a = i / 240 * Math.PI * 2, u = (a * 6 / (Math.PI * 2)) % 1, u2 = u < 0.5 ? u * 2 : (1 - u) * 2;
+                            var r = r0 + lv[Math.floor(u2 * (N * 0.7)) + L * 3] * sc * f * (0.6 + 0.4 * Math.sin(u * Math.PI));
+                            cx[i ? 'lineTo' : 'moveTo'](cxp + Math.cos(a + rot) * r, cyp + Math.sin(a + rot) * r);
+                        }
+                        cx.closePath(); cx.fillStyle = col(L / 3, s.hue + L * 70, 45); cx.globalAlpha = 0.45; cx.fill();
+                        cx.strokeStyle = col(L / 3, s.hue + L * 70, 70); cx.globalAlpha = 0.8; cx.lineWidth = 1.5 * dpr; cx.stroke();
+                    }
+                    cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+                },
+                fireworks: function (s, mh) {
+                    if (beats !== fwSeen) {
+                        fwSeen = beats;
+                        var bx = W * (0.15 + Math.random() * 0.7), by = H - mh * (0.45 + Math.random() * 0.4), hu = Math.random() * 360, n = 60 + Math.round(s.all * 80);
+                        for (var i = 0; i < n && parts.length < 600; i++) { var a = Math.random() * Math.PI * 2, v = (1 + Math.random() * 3) * dpr * (0.6 + s.bass); parts.push({ x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, h: hu + Math.random() * 40 }); }
+                    }
+                    cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+                    for (var j = parts.length - 1; j >= 0; j--) {
+                        var o = parts[j], ox = o.x, oy = o.y;
+                        o.vx *= 0.975; o.vy = o.vy * 0.975 + 0.04 * dpr; o.x += o.vx; o.y += o.vy; o.l -= 0.011;
+                        if (o.l <= 0 || o.y > H) { parts.splice(j, 1); continue; }
+                        cx.strokeStyle = 'hsl(' + Math.round(o.h) + ' 100% 66% / ' + Math.min(1, o.l * 1.3).toFixed(2) + ')'; cx.lineWidth = 2.6 * dpr;
+                        cx.beginPath(); cx.moveTo(ox - o.vx * 2, oy - o.vy * 2); cx.lineTo(o.x, o.y); cx.stroke();
+                    }
+                    cx.globalCompositeOperation = 'source-over';
+                },
+                laser: function (s, mh) {
+                    var ox = W / 2, oy = H, sw = Math.sin(s.t * 0.7) * 0.18;
+                    cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+                    for (var k = 0; k < N; k++) {
+                        var j = k % 2 ? N - 1 - (k >> 1) : k >> 1, a = Math.PI + (k + 0.5) / N * Math.PI + sw * Math.sin(k), len = mh * (0.2 + lv[j] * 0.95) * (W > mh ? 1.3 : 1);
+                        cx.strokeStyle = col(j / (N - 1), s.hue, 55); cx.globalAlpha = 0.35 + lv[j] * 0.65; cx.lineWidth = (1 + lv[j] * 3) * dpr;
+                        cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(a) * len, oy + Math.sin(a) * len); cx.stroke();
+                    }
+                    cx.globalAlpha = 1; cx.beginPath(); cx.arc(ox, oy, mh * (0.04 + s.kick * 0.05), 0, Math.PI * 2); cx.fillStyle = col(0, s.hue, 75); cx.fill();
+                    cx.globalCompositeOperation = 'source-over';
                 }
             };
             function frame() {
@@ -2638,10 +2730,10 @@
             function setBlind(v) { p.blind = v; save(VP, p); mark(); show(v ? '🎧' : '🖼'); log('Bild ' + (v ? 'aus' : 'an')); }
             vBtn.addEventListener('click', function () { setOn(!p.on); });
             bBtn.addEventListener('click', function () { setBlind(!p.blind); });
-            if (sel) sel.addEventListener('change', function () { p.style = sel.value; stars = []; rings = []; save(VP, p); });
+            if (sel) sel.addEventListener('change', function () { p.style = sel.value; stars = []; rings = []; parts = []; wf = null; save(VP, p); });
             if (rBtn) rBtn.addEventListener('click', function () { if (real) realStop('🎚 ✕'); else realStart(); });
             mark();
-            return { toggle: function () { setOn(!p.on); }, blind: function () { setBlind(!p.blind); }, cover: function () { if (p.blind) coverFill(); } };
+            return { noVideo: realNoVideo, toggle: function () { setOn(!p.on); }, blind: function () { setBlind(!p.blind); }, cover: function () { if (p.blind) coverFill(); } };
         })();
         var keysBox = $('[data-watch-keys]', wt);
         // Capture: vor den allgemeinen Tasten der Seite (? = Übersicht, Pfeile = Treffer)

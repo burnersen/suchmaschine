@@ -1458,4 +1458,10 @@ return [
     'Echt' => 'Real',
     'echter Pegel' => 'real levels',
     'Ohne Ton geteilt: beim Teilen den Haken bei „Audio teilen“ setzen.' => 'Shared without audio: tick “Share audio” when sharing.',
+    'Berge' => 'Hills',
+    'Tunnel' => 'Tunnel',
+    'Wasserfall' => 'Waterfall',
+    'Blüte' => 'Bloom',
+    'Feuerwerk' => 'Fireworks',
+    'Laser' => 'Laser',
 ];
