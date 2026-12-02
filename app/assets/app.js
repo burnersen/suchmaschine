@@ -1904,7 +1904,7 @@
             var dq = new URL(location.href).searchParams.get('debug');
             if (dq === '1') localStorage.setItem('sm.watchdebug', '1');
             if (dq === '0') localStorage.removeItem('sm.watchdebug');
-            if (localStorage.getItem('sm.watchdebug') === '1') dbg = [];
+            var dbgWant = localStorage.getItem('sm.watchdebug') === '1';
         } catch (e) {}
         function log(msg) {
             if (!dbg) return;
@@ -1913,8 +1913,19 @@
             if (dbg.length > 600) dbg.splice(0, dbg.length - 600);
             if (!dbgT) dbgT = setTimeout(function () { dbgT = 0; if (dbgBox) { dbgBox.value = dbg.join('\n'); dbgBox.scrollTop = dbgBox.scrollHeight; } }, 300);
         }
-        if (dbg) {
+        // Auch per Knopf „Diagnose“ unter dem Player an und aus (bleibt gemerkt)
+        var dbgOnce = false, dbgEl = null;
+        function dbgStop() {
+            dbg = null; dbgBox = null;
+            if (dbgEl) { dbgEl.remove(); dbgEl = null; }
+            try { localStorage.removeItem('sm.watchdebug'); } catch (e) {}
+        }
+        function dbgStart() {
+            if (dbg) return;
+            dbg = [];
+            try { localStorage.setItem('sm.watchdebug', '1'); } catch (e) {}
             var dd = document.createElement('details'), ds = document.createElement('summary'), dc = document.createElement('button');
+            dbgEl = dd;
             dd.className = 'watch__debug'; dd.open = true;
             ds.textContent = lab('debug') || 'Diagnose';
             dc.type = 'button'; dc.className = 'btn btn--small'; dc.textContent = lab('copylog') || 'Copy';
@@ -1930,11 +1941,21 @@
             log('Version ' + wt.getAttribute('data-version') + ' · ' + navigator.userAgent);
             log('App (PWA): ' + (standalone ? 'ja' : 'nein') + ' · Vollbild-API: ' + !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) + ' · Liste: ' + (listId || wt.getAttribute('data-own') || '–'));
             try { if (navigator.getAutoplayPolicy) log('Autoplay-Regel: ' + navigator.getAutoplayPolicy('mediaelement')); } catch (e) {}
+            if (typeof st.state === 'number') log('Zustand jetzt ' + st.state + (st.id ? ' · Video ' + st.id : ''));
+            if (dbgOnce) return;
+            dbgOnce = true;
             var ua = function () { return navigator.userActivation ? ' (Klick auf Seite: ' + (navigator.userActivation.hasBeenActive ? 'ja' : 'nein') + ')' : ''; };
             document.addEventListener('visibilitychange', function () { log('Seite ' + (document.hidden ? 'versteckt' : 'sichtbar')); });
             document.addEventListener('fullscreenchange', function () { var e = document.fullscreenElement; log('Vollbild ' + (e ? 'an: ' + (e.tagName === 'IFRAME' ? 'YouTube' : 'eigenes') : 'aus')); });
             window.addEventListener('blur', function () { log('Fenster ohne Fokus' + ua()); });
             window.addEventListener('focus', function () { log('Fenster mit Fokus' + ua()); });
+        }
+        if (dbgWant) dbgStart();
+        var dbgBtn = $('[data-watch-dbg]', wt);
+        if (dbgBtn) {
+            var dbgMark = function () { dbgBtn.setAttribute('aria-pressed', dbg ? 'true' : 'false'); };
+            dbgMark();
+            dbgBtn.addEventListener('click', function () { if (dbg) dbgStop(); else dbgStart(); dbgMark(); });
         }
         /* Browser erlaubt kein automatisches Abspielen mit Ton (Firefox: „Audio blockieren“ ist Standard): dann kann kein Titel von selbst
            weiterlaufen, das darf keine Seite umgehen. Einmal erklären, wie man es für diese Seite erlaubt (wegklickbar, bleibt gemerkt). */
@@ -2276,7 +2297,7 @@
             }
             // Schlaftimer „Ende des Titels“: in einer Playlist beginnt gleich der nächste, den anhalten
             if (changed && sleep.end && sleep.id && st.id !== sleep.id) sleepNow();
-            if (changed) { head(); mark(); remember(); spotOffer(); }
+            if (changed) { head(); mark(); remember(); spotOffer(); if (viz) viz.cover(); }
             spotSave();
         });
 
@@ -2419,6 +2440,157 @@
             if (fullBtn) fullBtn.hidden = true;
             if (/[?&]fs=0/.test(f.src)) f.src = f.src.replace(/([?&])fs=0&?/, '$1').replace(/[?&]$/, '');
         } else if (fullBtn) fullBtn.addEventListener('click', full);
+
+        /* ----- Visualizer und „Bild aus“ -----
+           Den Ton gibt der eingebettete Player nicht heraus (fremde Seite), darum ist die Bewegung nachempfunden: ein Takt aus der
+           Video-ID (84 bis 143 Schläge pro Minute), dazu Bass, Snare und Hi-Hat, an der Abspielzeit, läuft also nur, solange der Titel spielt.
+           „Bild aus“ deckt das Video ab und macht den Player klein, dann lädt YouTube nur ein kleines Bild (spart Daten, nur Ton geht nicht). */
+        var viz = (function () {
+            var vBtn = $('[data-watch-viz]', wt), bBtn = $('[data-watch-blind]', wt), sel = $('[data-watch-vizstyle]', wt), selWrap = $('[data-watch-vizwrap]', wt);
+            if (!vBtn || !bBtn || !frameEl) return null;
+            var VP = 'sm.watchviz', p = load(VP, { on: false, blind: false, style: 'bars' });
+            if (sel && !$('option[value="' + p.style + '"]', sel)) p.style = 'bars';
+            var cover = document.createElement('div'), cimg = document.createElement('img'), ctxt = document.createElement('span');
+            cover.className = 'watch__cover'; cimg.alt = ''; cimg.referrerPolicy = 'no-referrer'; ctxt.className = 'watch__covertxt';
+            cover.appendChild(cimg); cover.appendChild(ctxt);
+            var cv = document.createElement('canvas'), cx = cv.getContext('2d');
+            cv.className = 'watch__viz';
+            frameEl.appendChild(cover); frameEl.appendChild(cv);
+            // Klick auf die Abdeckung: Pause und weiter
+            cover.addEventListener('click', function () { if (st.state === 1) { send('pauseVideo'); show('⏸'); } else { send('playVideo'); show('▶'); } });
+            var N = 48, lv = new Float32Array(N), pk = new Float32Array(N), gain = 0, raf = 0, stars = [], rings = [], lastBeat = -1, W = 0, H = 0, dpr = 1;
+            function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+            function coverFill() {
+                var d = info[st.id] || {};
+                ctxt.textContent = (d.title || ($('[data-watch-title]', wt) || {}).textContent || '') + (d.author ? ' · ' + d.author : '');
+                if (d.thumb && cimg.getAttribute('src') !== d.thumb) cimg.src = d.thumb;
+                cimg.hidden = !d.thumb;
+            }
+            function mark() {
+                vBtn.setAttribute('aria-pressed', p.on ? 'true' : 'false');
+                bBtn.setAttribute('aria-pressed', p.blind ? 'true' : 'false');
+                if (selWrap) selWrap.hidden = !p.on;
+                if (sel) sel.value = p.style;
+                wt.classList.toggle('watch--blind', !!p.blind);
+                wt.classList.toggle('watch--viz', !!p.on);
+                if (p.blind) coverFill();
+                if (p.on && !raf) raf = requestAnimationFrame(frame);
+                if (!p.on) cx.clearRect(0, 0, cv.width, cv.height);
+            }
+            // Nachempfundenes Spektrum: 0 (Bass) bis 1 (Höhen)
+            function tick(t) {
+                var bpm = 84 + hash(st.id || 'x') % 60, b = t * bpm / 60, ph = b - Math.floor(b), bi = Math.floor(b);
+                var kick = Math.exp(-ph * 7), snare = bi % 2 ? Math.exp(-ph * 9) : 0, hat = Math.exp(-((ph + 0.5) % 1) * 12);
+                var bar = Math.floor(bi / 16), seed = hash((st.id || 'x') + bar) % 1000 / 1000, drive = 0.75 + 0.25 * Math.sin(bar * 1.7 + seed * 6);
+                gain += ((st.state === 1 ? 1 : 0) - gain) * 0.06;
+                for (var k = 0; k < N; k++) {
+                    var x = k / (N - 1);
+                    var n = 0.5 + 0.5 * Math.sin(t * (1.3 + k * 0.23) + k * 1.7) * Math.sin(t * (0.6 + k * 0.13) + k * 2.9 + seed * 9);
+                    var v = (1 - x * 0.6) * (0.22 + 0.32 * n) + kick * Math.pow(1 - x, 2.2) * 0.62 + snare * Math.exp(-Math.pow((x - 0.45) / 0.18, 2)) * 0.4 + hat * Math.pow(x, 1.6) * 0.38;
+                    v = Math.min(1, v * drive * gain * 1.2);
+                    lv[k] = v > lv[k] ? lv[k] + (v - lv[k]) * 0.6 : lv[k] * 0.9 + v * 0.1;
+                    pk[k] = Math.max(lv[k], pk[k] - 0.012);
+                }
+                if (bi !== lastBeat && st.state === 1) { lastBeat = bi; rings.push({ r: 0, a: 0.9, h: (t * 20 + bi * 37) % 360 }); }
+                return { kick: kick * gain, t: t, hue: (t * 12) % 360, bass: (lv[0] + lv[1] + lv[2] + lv[3]) / 4, all: lv.reduce(function (s, v) { return s + v; }, 0) / N };
+            }
+            function col(x, hue, l) { return 'hsl(' + Math.round(hue + x * 200) % 360 + ' 90% ' + (l || 58) + '%)'; }
+            var draw = {
+                bars: function (s, mh) {
+                    var bw = W / N;
+                    for (var k = 0; k < N; k++) {
+                        var x = k / (N - 1), h = lv[k] * mh;
+                        cx.fillStyle = col(x, s.hue); cx.fillRect(k * bw + bw * 0.15, H - h, bw * 0.7, h);
+                        cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(k * bw + bw * 0.15, H - pk[k] * mh - 3 * dpr, bw * 0.7, 2 * dpr);
+                    }
+                },
+                led: function (s, mh) {
+                    var cols = 24, rows = 16, bw = W / cols, rh = mh / rows;
+                    for (var c = 0; c < cols; c++) {
+                        var v = (lv[c * 2] + lv[c * 2 + 1]) / 2, on = Math.round(v * rows);
+                        for (var r = 0; r < rows; r++) {
+                            var q = r / (rows - 1);
+                            cx.fillStyle = r < on ? (q > 0.8 ? '#ff3b30' : q > 0.55 ? '#ffcc00' : '#34c759') : 'rgba(255,255,255,.07)';
+                            cx.fillRect(c * bw + bw * 0.12, H - (r + 1) * rh + rh * 0.15, bw * 0.76, rh * 0.7);
+                        }
+                    }
+                },
+                mirror: function (s, mh) {
+                    var bw = W / (N * 2), mid = H - mh / 2 - (H - mh) / 2;
+                    for (var k = 0; k < N; k++) {
+                        var x = k / (N - 1), h = lv[k] * mh / 2;
+                        cx.fillStyle = col(x, s.hue);
+                        cx.fillRect(W / 2 + k * bw, mid - h, bw * 0.75, h * 2);
+                        cx.fillRect(W / 2 - (k + 1) * bw + bw * 0.25, mid - h, bw * 0.75, h * 2);
+                    }
+                },
+                wave: function (s, mh) {
+                    var mid = H - mh / 2;
+                    for (var w = 0; w < 3; w++) {
+                        cx.beginPath();
+                        for (var i = 0; i <= 120; i++) {
+                            var x = i / 120, k = Math.min(N - 1, Math.floor(x * N)), a = lv[k] * mh * 0.45;
+                            var y = mid + Math.sin(x * (6 + w * 3) * Math.PI + s.t * (2 + w) * (w % 2 ? -1 : 1)) * a * (1 - w * 0.25);
+                            if (i) cx.lineTo(x * W, y); else cx.moveTo(0, y);
+                        }
+                        cx.strokeStyle = col(w / 3, s.hue, 62); cx.lineWidth = (3 - w * 0.7) * dpr; cx.globalAlpha = 1 - w * 0.25; cx.stroke();
+                    }
+                    cx.globalAlpha = 1;
+                },
+                circle: function (s, mh) {
+                    var cxp = W / 2, cyp = H - mh / 2, r0 = mh * (0.16 + s.kick * 0.04), len = mh * 0.3;
+                    cx.beginPath(); cx.arc(cxp, cyp, r0 * 0.9, 0, Math.PI * 2); cx.fillStyle = col(0, s.hue, 30 + s.kick * 25); cx.fill();
+                    cx.lineWidth = Math.max(2, W / 300) * dpr / 1.5; cx.lineCap = 'round';
+                    for (var k = 0; k < N * 2; k++) {
+                        var j = k < N ? k : N * 2 - 1 - k, a = k / (N * 2) * Math.PI * 2 - Math.PI / 2, l = r0 + 4 * dpr + lv[j] * len;
+                        cx.strokeStyle = col(j / (N - 1), s.hue);
+                        cx.beginPath(); cx.moveTo(cxp + Math.cos(a) * r0, cyp + Math.sin(a) * r0); cx.lineTo(cxp + Math.cos(a) * l, cyp + Math.sin(a) * l); cx.stroke();
+                    }
+                },
+                rings: function (s, mh) {
+                    var cxp = W / 2, cyp = H - mh / 2, max = Math.hypot(W, mh) / 2;
+                    for (var i = rings.length - 1; i >= 0; i--) {
+                        var g = rings[i]; g.r += max * 0.012 * (1 + s.all); g.a *= 0.975;
+                        if (g.r > max || g.a < 0.03) { rings.splice(i, 1); continue; }
+                        cx.beginPath(); cx.arc(cxp, cyp, g.r, 0, Math.PI * 2);
+                        cx.strokeStyle = 'hsl(' + Math.round(g.h) + ' 90% 60% / ' + g.a.toFixed(3) + ')'; cx.lineWidth = (2 + 6 * g.a) * dpr; cx.stroke();
+                    }
+                    cx.beginPath(); cx.arc(cxp, cyp, mh * (0.06 + s.bass * 0.12), 0, Math.PI * 2); cx.fillStyle = col(0.3, s.hue, 55); cx.fill();
+                },
+                stars: function (s, mh) {
+                    var cxp = W / 2, cyp = H - mh / 2, sp = 0.004 + s.all * 0.03 + s.kick * 0.02;
+                    while (stars.length < 220) stars.push({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() });
+                    for (var i = 0; i < stars.length; i++) {
+                        var o = stars[i], z0 = o.z; o.z -= sp * gain + 0.0005;
+                        if (o.z <= 0.02) { o.x = Math.random() * 2 - 1; o.y = Math.random() * 2 - 1; o.z = 1; continue; }
+                        var sx = cxp + o.x / o.z * W * 0.3, sy = cyp + o.y / o.z * mh * 0.3, px = cxp + o.x / z0 * W * 0.3, py = cyp + o.y / z0 * mh * 0.3;
+                        if (sx < 0 || sx > W || sy < H - mh || sy > H) { o.z = 1; continue; }
+                        cx.strokeStyle = col(i / stars.length, s.hue, 70 + s.kick * 20); cx.lineWidth = (1 - o.z) * 3 * dpr;
+                        cx.beginPath(); cx.moveTo(px, py); cx.lineTo(sx, sy); cx.stroke();
+                    }
+                }
+            };
+            function frame() {
+                raf = 0;
+                if (!p.on) return;
+                raf = requestAnimationFrame(frame);
+                dpr = Math.min(2, window.devicePixelRatio || 1);
+                var w = Math.round(frameEl.clientWidth * dpr), h = Math.round(frameEl.clientHeight * dpr);
+                if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+                W = w; H = h;
+                var s = tick(now());
+                cx.clearRect(0, 0, W, H);
+                // Über einem sichtbaren Video nur die untere Hälfte, bei „Bild aus“ fast alles
+                (draw[p.style] || draw.bars)(s, H * (p.blind ? 0.86 : 0.5));
+            }
+            function setOn(v) { p.on = v; save(VP, p); mark(); show(v ? '〰 ' + (sel ? sel.options[sel.selectedIndex].text : '') : '〰 ✕'); }
+            function setBlind(v) { p.blind = v; save(VP, p); mark(); show(v ? '🎧' : '🖼'); log('Bild ' + (v ? 'aus' : 'an')); }
+            vBtn.addEventListener('click', function () { setOn(!p.on); });
+            bBtn.addEventListener('click', function () { setBlind(!p.blind); });
+            if (sel) sel.addEventListener('change', function () { p.style = sel.value; stars = []; rings = []; save(VP, p); });
+            mark();
+            return { toggle: function () { setOn(!p.on); }, blind: function () { setBlind(!p.blind); }, cover: function () { if (p.blind) coverFill(); } };
+        })();
         var keysBox = $('[data-watch-keys]', wt);
         // Capture: vor den allgemeinen Tasten der Seite (? = Übersicht, Pfeile = Treffer)
         document.addEventListener('keydown', function (ev) {
@@ -2448,6 +2620,8 @@
                 send('setPlaybackRate', [st.rate]);
                 show(String(st.rate).replace('.', ',') + '×');
             }
+            else if ((k === 'v' || k === 'V') && viz) viz.toggle();
+            else if ((k === 'b' || k === 'B') && viz) viz.blind();
             else if (k === '?' && keysBox) keysBox.open = !keysBox.open;
             else done = false;
             if (done) { ev.preventDefault(); ev.stopPropagation(); }
