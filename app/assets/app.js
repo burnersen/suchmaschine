@@ -1920,6 +1920,21 @@
             window.addEventListener('blur', function () { log('Fenster ohne Fokus' + ua()); });
             window.addEventListener('focus', function () { log('Fenster mit Fokus' + ua()); });
         }
+        /* Browser erlaubt kein automatisches Abspielen mit Ton (Firefox: „Audio blockieren“ ist Standard): dann kann kein Titel von selbst
+           weiterlaufen, das darf keine Seite umgehen. Einmal erklären, wie man es für diese Seite erlaubt (wegklickbar, bleibt gemerkt). */
+        var apHint = function () {
+            var pol = '';
+            try { if (navigator.getAutoplayPolicy) pol = navigator.getAutoplayPolicy('mediaelement'); } catch (e) {}
+            if (!pol || pol === 'allowed' || load('sm.aphint', 0)) return;
+            var box = document.createElement('div'), x = document.createElement('button'), p = document.createElement('p');
+            box.className = 'watch__aphint';
+            p.textContent = lab(/Firefox\//.test(navigator.userAgent) ? 'ap-firefox' : 'ap-other');
+            x.type = 'button'; x.className = 'iconbtn'; x.textContent = '✕'; x.setAttribute('aria-label', lab('ap-close') || '✕');
+            x.addEventListener('click', function () { box.remove(); save('sm.aphint', 1); });
+            box.appendChild(p); box.appendChild(x);
+            $('.watch__info', wt).insertBefore(box, $('.watch__info', wt).firstChild);
+        };
+        apHint();
         // Was der Server schon kennt (die ersten 15 aus dem Feed von YouTube)
         if (itemsEl) $$('[data-id]', itemsEl).forEach(function (b) {
             var img = $('img', b);
