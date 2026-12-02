@@ -2498,7 +2498,7 @@
             function realStart() {
                 if (real || !canReal) return;
                 navigator.mediaDevices.getDisplayMedia({
-                    video: { frameRate: 1, width: { max: 320 }, height: { max: 240 } },
+                    video: { frameRate: 1 },
                     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
                     preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'include'
                 }).then(function (ms) {
@@ -2511,6 +2511,9 @@
                     real = { stream: ms, ctx: ctx, an: an, buf: new Uint8Array(an.frequencyBinCount), avg: 0.2, kick: 0, beatAt: 0 };
                     at.forEach(function (tr) { tr.addEventListener('ended', function () { realStop('🎚 ✕'); }); });
                     realMark(); show('🎚 ' + (lab('realon') || '✓')); log('Echter Pegel an, ' + ctx.sampleRate + ' Hz');
+                    // Nur der Ton wird gebraucht: geteiltes Bild gleich stoppen. Sonst zeigt Chrome Vollbild nur im Tab und in kleiner Auflösung.
+                    realNoVideo();
+                    setTimeout(function () { if (real) log('Ton nach Bild-Stopp: ' + at.map(function (tr) { return tr.readyState; }).join(',')); }, 1500);
                 }, function (e) { log('Ton teilen abgelehnt: ' + (e && e.name)); show('🎚 ✕'); });
             }
             // Chrome zeigt Vollbild nur im Tab, solange der Tab mit Bild geteilt wird: Bild abschalten, der Ton läuft weiter
