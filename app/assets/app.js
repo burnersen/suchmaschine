@@ -1671,9 +1671,12 @@
            „Video nicht verfügbar“ mit einem Link, der zu YouTube führt (am Handy in die App). Der Player meldet das per
            postMessage (enablejsapi=1): Dann erscheint ein eigener Hinweis mit Knopf, und das Video wird im Browser gemerkt,
            damit es beim nächsten Mal gleich als „nur auf YouTube“ dasteht und direkt dort öffnet. */
-        var YKEY = 'sm.ytonly', vpWatch = null, vpFallT = 0;
+        var YKEY = 'sm.ytonly2', YDAYS = 3 * 864e5, vpWatch = null, vpFallT = 0;
+        try { localStorage.removeItem('sm.ytonly'); } catch (e) {}
         var ytId = function (src) { var m = /youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})/.exec(src || ''); return m ? m[1] : ''; };
-        var ytOnly = function () { try { var l = JSON.parse(localStorage.getItem(YKEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+        // Gemerkt als [Kennung, Zeit]; nach 3 Tagen wird es wieder hier versucht (Sperren ändern sich, Fehlalarme verschwinden)
+        var ytOnlyRaw = function () { try { var l = JSON.parse(localStorage.getItem(YKEY) || '[]'); return Array.isArray(l) ? l.filter(function (x) { return Array.isArray(x) && Date.now() - x[1] < YDAYS; }) : []; } catch (e) { return []; } };
+        var ytOnly = function () { return ytOnlyRaw().map(function (x) { return x[0]; }); };
         var ytMark = function (el) {
             el.removeAttribute('data-embed');
             el.classList.add('is-ytonly');
@@ -1695,15 +1698,15 @@
         if (window.MutationObserver) new MutationObserver(function () { ytScan(); }).observe(body, { childList: true, subtree: true });
         var vpBlocked = function (code, el, href) {
             var id = ytId(el.getAttribute('data-embed') || '');
-            if ((code === 101 || code === 150) && id) {
-                var l = ytOnly().filter(function (x) { return x !== id; });
-                l.unshift(id);
+            if ((code === 101 || code === 150 || code === 152 || code === 153) && id) {
+                var l = ytOnlyRaw().filter(function (x) { return x[0] !== id; });
+                l.unshift([id, Date.now()]);
                 try { localStorage.setItem(YKEY, JSON.stringify(l.slice(0, 500))); } catch (e) {}
             }
             var box = document.createElement('div');
             box.className = 'vplayer__blocked';
             var p = document.createElement('p');
-            p.textContent = vp.getAttribute(code === 100 ? 'data-label-gone' : (code === 101 || code === 150 ? 'data-label-blocked' : 'data-label-error')).replace('%s', String(code));
+            p.textContent = vp.getAttribute(code === 100 ? 'data-label-gone' : (code === 101 || code === 150 || code === 152 || code === 153 ? 'data-label-blocked' : 'data-label-error')).replace('%s', String(code));
             var go = document.createElement('a');
             go.className = 'btn btn--primary';
             go.href = href;
@@ -1713,7 +1716,7 @@
             if (code !== 100) box.appendChild(go);
             vpFrame.textContent = '';
             vpFrame.appendChild(box);
-            if (code === 101 || code === 150) ytMark(el);
+            if (code === 101 || code === 150 || code === 152 || code === 153) ytMark(el);
             if (code === 100) return;
             // Weiter zum normalen YouTube (am Handy je nach Einstellung die App). Ersetzt den Verlaufseintrag des Players,
             // die Zurück-Taste führt also wieder zu den Treffern. Schließt man vorher, bleibt man hier.
@@ -1733,7 +1736,19 @@
             try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
             if (!d || typeof d !== 'object') return;
             vpWatch.heard = true;
-            if (d.event === 'onError') { var w = vpWatch; vpWatch = null; clearInterval(w.t); vpBlocked(parseInt(d.info, 10) || 0, w.el, w.href); }
+            if (d.event === 'onError') {
+                var w = vpWatch, code = parseInt(d.info, 10) || 0, fr = $('iframe', vpFrame);
+                clearInterval(w.t);
+                // youtube-nocookie.com sperrt manches, was über youtube.com/embed läuft: einmal dort versuchen
+                if (!w.alt && fr && /youtube-nocookie\.com/.test(fr.src) && [2, 5, 101, 150, 152, 153].indexOf(code) >= 0) {
+                    w.alt = true; w.heard = false; w.n = 0;
+                    var u = new URL(fr.src); u.host = 'www.youtube.com'; fr.src = u.toString();
+                    w.t = setInterval(w.knock, 250);
+                    return;
+                }
+                vpWatch = null;
+                vpBlocked(code, w.el, w.href);
+            }
             else if (d.event === 'onReady' || (d.event === 'infoDelivery' && d.info && d.info.playerState === 1)) { /* läuft */ }
         });
         document.addEventListener('click', function (ev) {
@@ -1759,6 +1774,7 @@
                     if (w.heard || ++w.n > 40 || !f.contentWindow) { clearInterval(w.t); return; }
                     try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), 'https://' + new URL(f.src).host); } catch (e) {}
                 };
+                w.knock = knock;
                 f.addEventListener('load', knock);
                 w.t = setInterval(knock, 250);
             }
@@ -2131,8 +2147,29 @@
             keys.slice(50).forEach(function (k) { delete all[k]; });
             save(SPOT, all);
         }
+        /* youtube-nocookie.com sperrt manche Titel (oft Musik von Labels: Fehler 150, 152, 153), die auf youtube.com/embed laufen.
+           Dann einmal auf youtube.com umsteigen, am selben Titel und an derselben Stelle der Playlist. Erst wenn es dort auch
+           scheitert, gilt der Titel als gesperrt. */
+        var altPending = null;
+        function altHost(code) {
+            if (YT !== 'https://www.youtube-nocookie.com' || [2, 5, 101, 150, 152, 153].indexOf(code) < 0) return false;
+            log('Fehler ' + code + ' bei youtube-nocookie.com, nochmal über youtube.com');
+            YT = 'https://www.youtube.com';
+            var u = new URL(f.src);
+            u.host = 'www.youtube.com';
+            u.searchParams.set('autoplay', '1');
+            u.searchParams.delete('start');
+            if (st.ownAll) { var o = st.off, k = st.index; altPending = function () { ownWin(o, k); }; }
+            else if (!listId && st.list.length > 1 && st.index > 0) { var x = st.index; altPending = function () { send('playVideoAt', [x]); }; }
+            else if (st.id) u.pathname = '/embed/' + st.id;
+            st.heard = false; st.n = 0; st.errs = 0;
+            clearInterval(knockT); knockT = setInterval(knock, 250);
+            f.src = u.toString();
+            return true;
+        }
         function blocked(code) {
-            var ytOnly = code === 101 || code === 150;
+            if (altHost(code)) return;
+            var ytOnly = code === 101 || code === 150 || code === 152 || code === 153;
             var b = itemsEl && $('.witem[data-i="' + st.index + '"]', itemsEl);
             if (b) {
                 b.classList.add('is-blocked');
@@ -2177,6 +2214,7 @@
             try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
             if (!d || typeof d !== 'object') return;
             st.heard = true;
+            if (altPending && d.event !== 'onError') { var ap = altPending; altPending = null; setTimeout(ap, 300); }
             if (d.event === 'infoDelivery' || d.event === 'initialDelivery' || d.event === 'onStateChange') st.lastMsg = Date.now();
             if (dbg) {
                 var di = d.info, dl = [];
