@@ -6,7 +6,7 @@ defined('SM_VERSION') || exit;
 
 const SM_PL_FOLDERS = 500;   // Ordner pro Konto
 const SM_PL_LISTS = 1000;    // Playlists pro Konto
-const SM_PL_ITEMS = 2000;    // Titel pro Playlist
+const SM_PL_ITEMS = 5000;    // Titel pro Playlist
 const SM_PL_DEPTH = 10;      // so tief dürfen Ordner ineinander stecken
 
 /** Name für Ordner und Playlists: Klartext, eine Zeile, höchstens 80 Zeichen ('' = ungültig) */
@@ -339,18 +339,18 @@ function smPlPost(int $uid): void
             }
             // Ganze YouTube-Playlist: alle Video-IDs, die der Player gemeldet hat
             $all = !empty($_POST['allon']) ? array_values(array_unique(array_filter(explode(',', (string)($_POST['all'] ?? '')), function ($v) { return (bool)preg_match('/^[A-Za-z0-9_-]{11}$/', $v); }))) : [];
-            // Vom Player kommen höchstens 200: die Playlist dann selbst vollständig holen
+            // Vom Player kommen höchstens 200: die Playlist selbst vollständig holen
             $yl = (string)($_POST['yl'] ?? '');
-            if (count($all) >= 150 && preg_match('/^[A-Za-z0-9_-]{10,80}$/', $yl)) {
+            if ($all && preg_match('/^[A-Za-z0-9_-]{10,80}$/', $yl)) {
                 $full = smWatchYtListIds($yl);
                 if (count($full) > count($all)) $all = $full;
             }
-            // Link auf eine ganze YouTube-Playlist (z. B. aus der Suche): in einzelne Titel auflösen
+            // Link mit YouTube-Playlist (aus der Suche, „Titel hinzufügen“, auch watch?v=…&list=…): in einzelne Titel auflösen. Mixe (RD…) nicht.
             if (!$all) {
                 $u = trim($url);
                 if (!preg_match('~^https?://~i', $u)) $u = 'https://' . $u;
                 $w = smWatchParse($u);
-                if ($w && in_array($w['svc'], ['youtube', 'ytmusic'], true) && $w['list'] !== '' && $w['id'] === '') $all = smWatchYtListIds($w['list']);
+                if ($w && in_array($w['svc'], ['youtube', 'ytmusic'], true) && $w['list'] !== '' && strpos($w['list'], 'RD') !== 0) $all = smWatchYtListIds($w['list']);
             }
             if (count($all) > 1) {
                 $e = ''; $cnt = 0;
