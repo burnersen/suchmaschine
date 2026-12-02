@@ -2337,6 +2337,39 @@
             .observe(body, { childList: true, subtree: true });
     })();
 
+    /* ---------- Eigene Playlist: Titel löschen und verschieben ohne Neuladen (die Stelle auf der Seite bleibt) ---------- */
+    document.addEventListener('submit', function (ev) {
+        var f = ev.target, b = ev.submitter;
+        if (ev.defaultPrevented || !f.classList || !f.classList.contains('pl__itemacts') || !b || !window.fetch) return;
+        var act = b.value, li = f.closest('li'), ol = li && li.parentNode;
+        if (!li || ['itemdel', 'itemup', 'itemdown'].indexOf(act) < 0) return;
+        ev.preventDefault();
+        var fd = new FormData(f);
+        fd.set('do', act);
+        // Sofort umbauen, bei Fehler die Seite neu laden (dann stimmt sie wieder)
+        if (act === 'itemdel') { li.style.transition = 'opacity .2s'; li.style.opacity = '0'; setTimeout(function () { ol.removeChild(li); renum(); }, 200); }
+        else if (act === 'itemup' && li.previousElementSibling) ol.insertBefore(li, li.previousElementSibling);
+        else if (act === 'itemdown' && li.nextElementSibling) ol.insertBefore(li.nextElementSibling, li);
+        if (act !== 'itemdel') renum();
+        if (typeof loading === 'function') setTimeout(function () { loading(false); }, 0);
+        fetch(f.action, { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) throw 0; })
+            .catch(function () { location.reload(); });
+        function renum() {
+            var all = $$('.pl__item', ol);
+            all.forEach(function (x, i) {
+                var n = $('.witem__n', x); if (n) n.textContent = String(i + 1);
+                var a = $('a.pl__play', x);
+                if (a) { var u = new URL(a.href, location.href); if (i) u.searchParams.set('i', String(i)); else u.searchParams.delete('i'); a.href = u.pathname + u.search; }
+                var up = $('[value=itemup]', x), dn = $('[value=itemdown]', x);
+                if (up) up.disabled = i === 0;
+                if (dn) dn.disabled = i === all.length - 1;
+            });
+            var sm = $('.pl__title small');
+            if (sm) sm.textContent = sm.textContent.replace(/\d+/, String(all.length));
+        }
+    });
+
     /* ---------- Hintergrundarbeit (Bang-Liste aktualisieren, Erreichbarkeit prüfen): kurz nach dem Laden, ohne auf die Antwort zu warten ---------- */
     var tick = body.getAttribute('data-tick');
     if (tick && window.fetch) setTimeout(function () { fetch(tick, { credentials: 'same-origin', keepalive: true }).catch(function () {}); }, 2500);
