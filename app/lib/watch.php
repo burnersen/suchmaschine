@@ -147,38 +147,26 @@ function smWatchYtFeed(string $list): array
 function smWatchYtListIds(string $list): array
 {
     if (!preg_match('/^[A-Za-z0-9_-]{10,80}$/', $list)) return [];
-    $ck = 'ytlistids2|' . $list;
+    $ck = 'ytlistids3|' . $list;
     if (($hit = smCacheGet($ck)) !== null) return $hit['ids'] ?? [];
-    $ids = [];
-    $req = ['p' => ['url' => 'https://www.youtube.com/playlist?' . http_build_query(['list' => $list, 'hl' => 'de']), 'method' => 'GET',
-                    'headers' => ['Accept-Language: de,en;q=0.8', 'Cookie: SOCS=CAI; CONSENT=YES+1', 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36']]];
-    $r = smHttpMulti($req, 8)['p'] ?? ['status' => 0, 'body' => ''];
-    if ($r['status'] === 200 && preg_match_all('~"videoId":"([A-Za-z0-9_-]{11})"~', $r['body'], $mm)) {
-        $ids = array_values(array_unique($mm[1]));
-        // YouTube zeigt nur 100 Titel pro Seite, den Rest gibt es Stück für Stück über die Fortsetzung (wie beim Runterscrollen)
-        $ver = preg_match('~"clientVersion":"([0-9.]+)"~', $r['body'], $vm) ? $vm[1] : '2.20250101.00.00';
-        $vis = preg_match('~"visitorData":"([A-Za-z0-9_%=-]+)"~', $r['body'], $xm) ? urldecode($xm[1]) : '';
-        preg_match_all('~"continuationCommand":\{"token":"([A-Za-z0-9_%=-]+)"~', $r['body'], $tm);
-        $tokens = array_values(array_unique($tm[1]));
-        for ($round = 0; $tokens && $round < 30 && count($ids) < 2000; $round++) {
-            $next = [];
-            foreach ($tokens as $tok) {
-                $client = ['clientName' => 'WEB', 'clientVersion' => $ver, 'hl' => 'de', 'gl' => 'DE'] + ($vis !== '' ? ['visitorData' => $vis] : []);
-                $body = json_encode(['context' => ['client' => $client], 'continuation' => urldecode($tok)]);
-                $c = smHttpMulti(['c' => ['url' => 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', 'method' => 'POST', 'body' => $body,
-                                          'headers' => array_merge(['Content-Type: application/json', 'Cookie: SOCS=CAI; CONSENT=YES+1', 'Origin: https://www.youtube.com', 'X-YouTube-Client-Name: 1', 'X-YouTube-Client-Version: ' . $ver, 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'], $vis !== '' ? ['X-Goog-Visitor-Id: ' . $vis] : [])]], 8)['c'] ?? ['status' => 0, 'body' => ''];
-                if ($c['status'] !== 200 || !preg_match_all('~"videoId":"([A-Za-z0-9_-]{11})"~', $c['body'], $cm)) continue;
-                $before = count($ids);
-                $ids = array_values(array_unique(array_merge($ids, $cm[1])));
-                if (count($ids) === $before) continue;
-                // Nur diese Fortsetzung hat Titel der Playlist geliefert: mit ihrem nächsten Stück weiter
-                preg_match_all('~"(?:continuationCommand":\{"token|continuation)":"([A-Za-z0-9_%=-]{20,})"~', $c['body'], $nm);
-                $next = array_values(array_unique($nm[1]));
-                break;
-            }
-            $tokens = $next;
+    // Wie die YouTube-Webseite beim Scrollen: erst die Playlist (auch nicht überall verfügbare Videos), dann Stück für Stück weiter
+    $ctx = ['client' => ['clientName' => 'WEB', 'clientVersion' => '2.20261130.09.00', 'hl' => 'de', 'gl' => 'DE']];
+    $ask = function (array $body): string {
+        $r = smHttpMulti(['b' => ['url' => 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', 'method' => 'POST',
+                                  'body' => json_encode($body), 'headers' => ['Content-Type: application/json']]], 20)['b'] ?? [];
+        return ($r['status'] ?? 0) === 200 ? (string)$r['body'] : '';
+    };
+    $byIdx = [];
+    $body = $ask(['context' => $ctx, 'browseId' => 'VL' . $list, 'params' => 'wgYCCAA=']);
+    for ($round = 0; $body !== '' && $round < 60 && count($byIdx) < 5000; $round++) {
+        if (preg_match_all('~"watchEndpoint":\{"videoId":"([A-Za-z0-9_-]{11})","playlistId":"' . preg_quote($list, '~') . '","index":(\d+)~', $body, $mm, PREG_SET_ORDER)) {
+            foreach ($mm as $m) $byIdx[(int)$m[2]] = $m[1];
         }
+        if (!preg_match('~"continuationCommand":\{"token":"([^"]+)"~', $body, $tm)) break;
+        $body = $ask(['context' => $ctx, 'continuation' => $tm[1]]);
     }
+    ksort($byIdx);
+    $ids = array_values(array_unique($byIdx));
     if (!$ids) $ids = array_map(function ($it) { return $it[0]; }, smWatchYtFeed($list));
     smCacheSet($ck, ['ids' => $ids], $ids ? 3600 : 300);
     return $ids;
