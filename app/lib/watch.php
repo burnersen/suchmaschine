@@ -147,7 +147,7 @@ function smWatchYtFeed(string $list): array
 function smWatchYtListIds(string $list): array
 {
     if (!preg_match('/^[A-Za-z0-9_-]{10,80}$/', $list)) return [];
-    $ck = 'ytlistids3|' . $list;
+    $ck = 'ytlistids4|' . $list;
     if (($hit = smCacheGet($ck)) !== null) return $hit['ids'] ?? [];
     // Wie die YouTube-Webseite beim Scrollen: erst die Playlist (auch nicht überall verfügbare Videos), dann Stück für Stück weiter
     $ctx = ['client' => ['clientName' => 'WEB', 'clientVersion' => '2.20261130.09.00', 'hl' => 'de', 'gl' => 'DE']];
@@ -156,20 +156,54 @@ function smWatchYtListIds(string $list): array
                                   'body' => json_encode($body), 'headers' => ['Content-Type: application/json']]], 20)['b'] ?? [];
         return ($r['status'] ?? 0) === 200 ? (string)$r['body'] : '';
     };
-    $byIdx = [];
+    $byIdx = []; $dead = [];
     $body = $ask(['context' => $ctx, 'browseId' => 'VL' . $list, 'params' => 'wgYCCAA=']);
     for ($round = 0; $body !== '' && $round < 60 && count($byIdx) < 5000; $round++) {
         if (preg_match_all('~"watchEndpoint":\{"videoId":"([A-Za-z0-9_-]{11})","playlistId":"' . preg_quote($list, '~') . '","index":(\d+)~', $body, $mm, PREG_SET_ORDER)) {
             foreach ($mm as $m) $byIdx[(int)$m[2]] = $m[1];
         }
+        // Gelöschte und private Videos haben kein Abzeichen mit der Laufzeit: gar nicht erst übernehmen
+        foreach (array_slice(explode('"lockupViewModel":{', $body), 1) as $chunk) {
+            if (strpos($chunk, 'thumbnailBadgeViewModel') === false && preg_match('~"playlistId":"' . preg_quote($list, '~') . '","index":(\d+)~', $chunk, $dm)) $dead[(int)$dm[1]] = true;
+        }
         if (!preg_match('~"continuationCommand":\{"token":"([^"]+)"~', $body, $tm)) break;
         $body = $ask(['context' => $ctx, 'continuation' => $tm[1]]);
     }
+    $byIdx = array_diff_key($byIdx, $dead);
     ksort($byIdx);
     $ids = array_values(array_unique($byIdx));
     if (!$ids) $ids = array_map(function ($it) { return $it[0]; }, smWatchYtFeed($list));
     smCacheSet($ck, ['ids' => $ids], $ids ? 3600 : 300);
     return $ids;
+}
+
+/**
+ * Welche YouTube-Videos gibt es nicht mehr (gelöscht oder privat)? oEmbed antwortet dann mit 400, 403 oder 404
+ * (401 heißt nur „nicht einbettbar“, das Video gibt es noch). Gemerkt: vorhanden 14 Tage, weg 30 Tage.
+ * Höchstens $max neue Abfragen pro Aufruf. Liefert [id => true] für die, die weg sind.
+ */
+function smWatchYtGone(array $ids, int $max = 150): array
+{
+    $gone = []; $ask = [];
+    foreach (array_unique($ids) as $id) {
+        if (!preg_match('/^[A-Za-z0-9_-]{11}$/', $id)) continue;
+        $c = smCacheGet('ytgone|' . $id);
+        if ($c !== null) { if (!empty($c['gone'])) $gone[$id] = true; continue; }
+        if (count($ask) < $max) $ask[$id] = ['url' => 'https://www.youtube.com/oembed?' . http_build_query(['url' => 'https://www.youtube.com/watch?v=' . $id, 'format' => 'json']), 'method' => 'GET', 'headers' => ['Accept: application/json']];
+    }
+    if (!$ask) return $gone;
+    $res = [];
+    foreach (array_chunk($ask, 50, true) as $part) $res += smHttpMulti($part, 6);
+    $dead = [];
+    foreach ($res as $id => $r) {
+        $st = (int)($r['status'] ?? 0);
+        if ($st === 200 || $st === 401) smCacheSet('ytgone|' . $id, ['gone' => false], 14 * 86400);
+        elseif (in_array($st, [400, 403, 404], true)) $dead[] = $id;
+    }
+    // Sicherung: meldet YouTube gerade alles als weg (Störung, Sperre), nichts glauben
+    if (count($dead) >= 5 && count($dead) === count($res)) return $gone;
+    foreach ($dead as $id) { smCacheSet('ytgone|' . $id, ['gone' => true], 30 * 86400); $gone[$id] = true; }
+    return $gone;
 }
 
 /** Vorschaubild eines YouTube-Videos über den eigenen Bild-Proxy ('' ohne Proxy) */
@@ -255,7 +289,7 @@ function smPageWatchList(array $me): void
         smRedirect(smUrl(['a' => 'playlists']));
     }
     $items = [];
-    foreach (smPlItems($pl['id']) as $r) {
+    foreach (smPlPrune($pl['id'], smPlItems($pl['id'])) as $r) {
         $w = smWatchParse($r['url']);
         if ($w) $items[] = $r + ['w' => $w, 'thumb' => $w['api'] && $w['id'] !== '' ? smWatchThumb($w['id']) : ''];
     }
