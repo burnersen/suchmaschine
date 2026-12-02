@@ -1315,6 +1315,7 @@ return [
     'Beim Anbieter ansehen' => 'Watch on the site',
     'Dieses Video lässt sich nur bei YouTube abspielen, der Kanal hat es auf anderen Seiten gesperrt. Es geht gleich bei YouTube weiter …' => 'This video can only be played on YouTube, the channel has blocked it on other sites. Taking you to YouTube …',
     'Dieses Video gibt es nicht mehr oder es ist privat.' => 'This video no longer exists or is private.',
+    'Es geht nicht von selbst weiter. Tippe auf „Weiter“ oder drücke N.' => 'It does not continue on its own. Tap “Next” or press N.',
     'YouTube hat das Video hier nicht geladen (Fehler %s). Es geht gleich bei YouTube weiter …' => 'YouTube did not load the video here (error %s). Taking you to YouTube …',
     'Bei YouTube ansehen' => 'Watch on YouTube',
     'nur auf YouTube' => 'YouTube only',
