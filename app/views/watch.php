@@ -13,7 +13,8 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
 ?>
 <main class="watch<?= $hasList ? ' watch--list' : '' ?><?= $w['audio'] ? ' watch--audio' : '' ?>" data-watch<?= $yt ? ' data-api' : '' ?>
       data-list="<?= h($hasList ? $w['list'] : '') ?>" data-vid="<?= h($w['id']) ?>" data-page="<?= h($w['page']) ?>"<?php if ($own): ?> data-own="pl<?= $own['id'] ?>" data-own-ids="<?= h(implode(',', array_map(function ($it) { return (int)$it['id']; }, $own['items']))) ?>"<?php endif; ?>
-<?php if ($native): ?>      data-start="<?= $own['i'] ?>"
+<?php if ($native): ?>      data-start="<?= $own['i'] - $own['off'] ?>"<?php if ($own['all']): ?> data-own-all="<?= h(implode(',', $own['all'])) ?>" data-own-off="<?= $own['off'] ?>"<?php endif; ?>
+
 <?php elseif ($step): ?>      data-own-step data-own-base="<?= h($own['base']) ?>" data-own-i="<?= $own['i'] ?>" data-own-n="<?= $own['n'] ?>" data-own-svc="<?= h($own['items'][$own['i']]['w']['svc']) ?>" data-own-sub="<?= $w['list'] !== '' ? '1' : '' ?>"
 <?php endif; ?>
       data-titles="<?= h(smUrl(['a' => 'watch', 'titles' => '1'])) ?>"

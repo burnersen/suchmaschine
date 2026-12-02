@@ -1943,7 +1943,7 @@
             info[b.getAttribute('data-id')] = { title: $('.witem__title', b).textContent, author: $('.witem__by', b).textContent, thumb: img ? img.getAttribute('src') : '' };
         });
         function send(func, args) {
-            log('→ ' + func + (args && args.length ? ' ' + JSON.stringify(args) : ''));
+            if (dbg) { var ja = args && args.length ? JSON.stringify(args) : ''; log('→ ' + func + (ja ? ' ' + (ja.length > 120 ? ja.slice(0, 117) + '…' : ja) : '')); }
             try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' }), YT); } catch (e) {}
         }
         // Der Player hört erst zu, wenn man sich meldet: kurz hintereinander anklopfen, bis er antwortet
@@ -1987,6 +1987,9 @@
         }
         // Große YouTube-Playlists: der Player kennt nur 200 Titel, die ganze Liste kommt vom eigenen Server (st.full, st.off = Lage des Player-Ausschnitts)
         st.full = []; st.off = 0;
+        // Eigene Playlist über 200 Titel: alle Video-IDs vom Server, der Player bekommt Ausschnitte (st.off = Lage des Ausschnitts)
+        var ownAll = (wt.getAttribute('data-own-all') || '').split(',').filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); });
+        if (ownAll.length) { st.full = ownAll; st.off = parseInt(wt.getAttribute('data-own-off') || '0', 10) || 0; st.ownAll = true; }
         function vl() { return st.full.length > st.list.length ? st.full : st.list; }
         function ci() { return vl() === st.full ? st.off + st.index : st.index; }
         // Gleich beim Öffnen die ganze Liste holen, wie beim Hinzufügen (nicht auf den Player warten)
@@ -2003,7 +2006,26 @@
                 }).catch(function () { if (++fullTry < 6) setTimeout(fetchFull, 30000 * fullTry); });
         }
         if (listId && !ownStep && itemsEl) setTimeout(fetchFull, 0);
-        function fullAt(n) { send('loadPlaylist', [{ list: listId, listType: 'playlist', index: n }]); }
+        // An Stelle n der ganzen Liste springen, im selben Player (YouTube-Playlist über ihre Kennung, eigene über einen neuen Ausschnitt)
+        function fullAt(n) {
+            if (st.ownAll) { ownWin(n, 0); return; }
+            send('loadPlaylist', [{ list: listId, listType: 'playlist', index: n }]);
+        }
+        // Eigene Playlist: Ausschnitt ab Stelle off in den Player, darin bei Nr. k anfangen
+        function ownWin(off, k) {
+            st.off = Math.max(0, Math.min(off, st.full.length - 1));
+            send('loadPlaylist', [st.full.slice(st.off, st.off + 200), k || 0]);
+        }
+        // Einen Titel zurück, auch über den Anfang des Ausschnitts hinaus
+        function prevSmart() {
+            var c = ci();
+            if (!pref.shuffle && st.index === 0 && vl() === st.full && c > 0) {
+                if (st.ownAll) { var o = Math.max(0, c - 199); ownWin(o, c - 1 - o); }
+                else fullAt(c - 1);
+                return;
+            }
+            send('previousVideo');
+        }
         function render() {
             if (!itemsEl) return;
             var wait = $('[data-watch-wait]', wt);
@@ -2084,24 +2106,27 @@
             // Nur Playlist ohne bestimmtes Video geöffnet: anbieten, wo es beim letzten Mal war
             var spot = load(SPOT, {})[spotKey];
             var rb = $('[data-watch-resume]', wt);
-            if (rb && spot && !wt.getAttribute('data-vid') && spot.i > 0 && spot.i < st.list.length && st.index <= 0) {
+            if (rb && spot && !wt.getAttribute('data-vid') && spot.i > 0 && spot.i < vl().length && ci() <= 0) {
                 st.resume = spot.i;
                 resumeText();
                 rb.hidden = false;
-                rb.addEventListener('click', function () { send('playVideoAt', [spot.i]); rb.hidden = true; });
+                rb.addEventListener('click', function () {
+                    if (spot.i >= st.off && spot.i < st.off + st.list.length) send('playVideoAt', [spot.i - st.off]); else fullAt(spot.i);
+                    rb.hidden = true;
+                });
             }
         }
         // „Weiter bei Nr. 6: Titel“, der Titel kommt evtl. erst mit dem nächsten Päckchen
         function resumeText() {
             var rb = $('[data-watch-resume]', wt);
             if (!rb || st.resume === undefined) return;
-            var d = info[st.list[st.resume]];
+            var d = info[vl()[st.resume]];
             rb.textContent = '▶ ' + lab('resume').replace('%s', String(st.resume + 1)) + (d && d.title ? ': ' + d.title : '');
         }
         function remember() {
             if (!spotKey || st.index < 0) return;
             var all = load(SPOT, {});
-            all[spotKey] = { i: st.index, id: st.id, t: Date.now() };
+            all[spotKey] = { i: ci(), id: st.id, t: Date.now() };
             var keys = Object.keys(all).sort(function (a, b) { return all[b].t - all[a].t; });
             keys.slice(50).forEach(function (k) { delete all[k]; });
             save(SPOT, all);
@@ -2171,8 +2196,13 @@
             if (!i || typeof i !== 'object') return;
             if (Array.isArray(i.playlist) && i.playlist.length && i.playlist.join(',') !== st.list.join(',')) {
                 st.list = i.playlist.filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); }).slice(0, 500);
-                if (st.full.length) st.off = Math.max(0, st.full.indexOf(st.list[0]));
+                if (st.full.length && !st.ownAll) st.off = Math.max(0, st.full.indexOf(st.list[0]));
                 render();
+                // Neuer Ausschnitt: Zufall und Wiederholen gelten wieder, und ggf. an die gewünschte Stelle darin
+                if (st.applied) {
+                    if (pref.shuffle) send('setShuffle', [true]);
+                    if (pref.loop) send('setLoop', [true]);
+                }
                 apply();
             }
             var changed = false;
@@ -2239,6 +2269,7 @@
             if (ownStep || st.list.length < 2) { wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'end' })); return; }
             // Ende des Ausschnitts von 200: gleich an die nächste Stelle der ganzen Liste
             if (!pref.shuffle && st.index === st.list.length - 1 && vl() === st.full && ci() < st.full.length - 1) { fullAt(ci() + 1); }
+            else if (pref.loop && !pref.shuffle && vl() === st.full && st.index === st.list.length - 1) { fullAt(0); }
             else if (atLastOfAll()) return;
             watchOver(st.id, st.index, 0);
         }
@@ -2260,7 +2291,7 @@
                     if (step >= 5) { log('Wächter: kein Weiterkommen, Knopf zeigen'); playBtn(nextSmart); return; }
                     log('Wächter: kein neuer Titel nach dem Ende, Schritt ' + step);
                     if (step === 1 && !pref.shuffle && st.index >= 0 && st.index < st.list.length - 1) send('playVideoAt', [st.index + 1]);
-                    else if (step >= 3 && listId && !pref.shuffle && ci() + 1 < vl().length) fullAt(ci() + 1); // Player neu mit der Playlist ab der nächsten Stelle
+                    else if (step >= 3 && (listId || st.ownAll) && !pref.shuffle && ci() + 1 < vl().length) fullAt(ci() + 1); // Player neu mit der Playlist ab der nächsten Stelle
                     else nextSmart();
                 }
                 watchOver(endId, endIdx, step + 1);
@@ -2369,7 +2400,7 @@
             }
             else if (k === 'm' || k === 'M') { send(st.muted ? 'unMute' : 'mute'); st.muted = !st.muted; show(st.muted ? '🔇' : '🔊 ' + st.vol + ' %'); }
             else if (k === 'n' || k === 'N') { st.errs = 0; nextSmart(); show('⏭'); }
-            else if (k === 'p' || k === 'P') { st.errs = 0; send('previousVideo'); show('⏮'); }
+            else if (k === 'p' || k === 'P') { st.errs = 0; prevSmart(); show('⏮'); }
             else if (k === 'f' || k === 'F') full();
             else if (/^[0-9]$/.test(k) && st.dur) { var p = seek(st.dur * parseInt(k, 10) / 10); show(k + '0 % · ' + clock(p)); }
             else if (k === '>' || k === '<') {
@@ -2460,7 +2491,7 @@
             b.addEventListener('click', function () {
                 var c = b.getAttribute('data-watch-cmd');
                 st.errs = 0;
-                if (c === 'nextVideo') nextSmart(); else send(c);
+                if (c === 'nextVideo') nextSmart(); else if (c === 'previousVideo') prevSmart(); else send(c);
             });
         });
         $$('[data-watch-toggle]', wt).forEach(function (b) {

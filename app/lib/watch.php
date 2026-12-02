@@ -307,12 +307,18 @@ function smPageWatchList(array $me): void
     }
     $n = count($items);
     $i = max(0, min($n - 1, (int)($_GET['i'] ?? 0)));
-    $native = $n <= 200 && !array_filter($items, function ($it) { return !$it['w']['api'] || $it['w']['id'] === '' || $it['w']['list'] !== ''; });
+    // Nur YouTube-Videos (auch mit Playlist-Anhang im Link, gespielt wird das Video): ein einziger Player für die ganze Liste,
+    // er bleibt beim Weiterspringen stehen (Vollbild bleibt an). Der Player kennt höchstens 200 Titel: bei größeren Listen bekommt
+    // er einen Ausschnitt, app.js lädt den nächsten Ausschnitt in denselben Player (data-own-all, data-own-off).
+    $native = !array_filter($items, function ($it) { return !$it['w']['api'] || $it['w']['id'] === ''; });
+    $off = 0;
     if ($native) {
-        // Ein Player für alles: erstes Video in der Adresse, die übrigen als playlist=… (so beschreibt es YouTube)
         $ids = array_map(function ($it) { return $it['w']['id']; }, $items);
-        $qs = ['autoplay' => $i === 0 ? 1 : 0, 'rel' => 0, 'playsinline' => 1, 'enablejsapi' => 1, 'playlist' => $n > 1 ? implode(',', array_slice($ids, 1)) : null];
-        $w = ['embed' => 'https://www.youtube-nocookie.com/embed/' . $ids[0] . '?' . http_build_query(array_filter($qs, function ($v) { return $v !== null; })),
+        if ($n > 200) $off = max(0, min($i - 20, $n - 200));
+        $win = array_slice($ids, $off, 200);
+        // Ein Player für alles: erstes Video in der Adresse, die übrigen als playlist=… (so beschreibt es YouTube)
+        $qs = ['autoplay' => $i === $off ? 1 : 0, 'rel' => 0, 'playsinline' => 1, 'enablejsapi' => 1, 'playlist' => count($win) > 1 ? implode(',', array_slice($win, 1)) : null];
+        $w = ['embed' => 'https://www.youtube-nocookie.com/embed/' . $win[0] . '?' . http_build_query(array_filter($qs, function ($v) { return $v !== null; })),
               'id' => $i > 0 ? $ids[$i] : '', 'list' => '', 'start' => 0, 'page' => 'https://www.youtube.com/watch?v=' . $ids[$i]] + $items[0]['w'];
     } else {
         $w = $items[$i]['w'];
@@ -322,7 +328,7 @@ function smPageWatchList(array $me): void
     if ($info['title'] === '') $info = smWatchOembed($cur['w']);
     $GLOBALS['sm_csp_frames'] = [$w['frame']];
     $name = smWatchNames()[$cur['w']['svc']] ?? $cur['w']['svc'];
-    $own = ['id' => $pl['id'], 'name' => $pl['name'], 'native' => $native, 'i' => $i, 'n' => $n, 'items' => $items,
+    $own = ['id' => $pl['id'], 'name' => $pl['name'], 'native' => $native, 'off' => $off, 'all' => $native && $n > 200 ? $ids : [], 'i' => $i, 'n' => $n, 'items' => $items,
             'base' => smUrl(['a' => 'watch', 'pl' => $pl['id']]), 'path' => smPlFolderLabel(smPlFolders($uid), $pl['folder'])];
     header('X-Robots-Tag: noindex, nofollow, noarchive');
     smRender('watch', ['me' => $me, 'prefs' => smPrefs($me), 'w' => $w, 'info' => $info, 'items' => [], 'listTitle' => $pl['name'], 'svcName' => $name,
