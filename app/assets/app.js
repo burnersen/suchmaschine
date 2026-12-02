@@ -1926,18 +1926,33 @@
             }
             if (d.ok === false) b.classList.add('is-blocked');
         }
+        // Große YouTube-Playlists: der Player kennt nur 200 Titel, die ganze Liste kommt vom eigenen Server (st.full, st.off = Lage des Player-Ausschnitts)
+        st.full = []; st.off = 0;
+        function vl() { return st.full.length > st.list.length ? st.full : st.list; }
+        function ci() { return vl() === st.full ? st.off + st.index : st.index; }
+        // Gleich beim Öffnen die ganze Liste holen, wie beim Hinzufügen (nicht auf den Player warten)
+        if (listId && !ownStep && itemsEl) setTimeout(function () {
+            fetch(wt.getAttribute('data-titles').replace('titles=1', 'ytlist=' + encodeURIComponent(listId)), { credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.json() : []; })
+                .then(function (ids) {
+                    if (!Array.isArray(ids) || ids.length <= st.list.length) return;
+                    st.full = ids; st.off = st.list.length ? Math.max(0, ids.indexOf(st.list[0])) : 0;
+                    render();
+                }).catch(function () {});
+        }, 0);
+        function fullAt(n) { send('loadPlaylist', [{ list: listId, listType: 'playlist', index: n }]); }
         function render() {
             if (!itemsEl) return;
             var wait = $('[data-watch-wait]', wt);
             if (wait) wait.remove();
             itemsEl.textContent = '';
-            st.list.forEach(function (id, i) { itemsEl.appendChild(itemHtml(id, i)); });
+            vl().forEach(function (id, i) { itemsEl.appendChild(itemHtml(id, i)); });
             mark(true);
             titles();
         }
         // Fehlende Titel in Päckchen zu 25 beim eigenen Server holen (der fragt YouTube und merkt sich die Antwort)
         function titles() {
-            var need = st.list.filter(function (id) { return !info[id] && !asked[id]; }).slice(0, 25);
+            var need = vl().filter(function (id) { return !info[id] && !asked[id]; }).slice(0, 25);
             if (!need.length) return;
             need.forEach(function (id) { asked[id] = 1; });
             fetch(wt.getAttribute('data-titles') + '&titles=' + need.join(','), { credentials: 'same-origin' })
@@ -1957,14 +1972,14 @@
             if (!itemsEl) return;
             var cur = null;
             $$('.witem', itemsEl).forEach(function (b) {
-                var on = parseInt(b.getAttribute('data-i'), 10) === st.index;
+                var on = parseInt(b.getAttribute('data-i'), 10) === ci();
                 b.classList.toggle('is-current', on);
                 if (on) { b.setAttribute('aria-current', 'true'); cur = b; } else b.removeAttribute('aria-current');
             });
             // Nur die Liste scrollen, nie die ganze Seite
             if (cur && scroll !== false) itemsEl.scrollTop = cur.offsetTop - itemsEl.offsetTop - itemsEl.clientHeight / 3;
             var pos = $('[data-watch-pos]', wt);
-            if (pos && st.list.length) pos.textContent = (st.index + 1) + ' / ' + st.list.length;
+            if (pos && st.list.length) pos.textContent = (ci() + 1) + ' / ' + vl().length;
         }
         function head() {
             var d = info[st.id] || {};
@@ -1992,7 +2007,7 @@
                 var yl = $('[data-pl-yl]', wt); if (yl) yl.value = listId;
                 pb.hidden = false;
                 var tx = $('[data-pl-alltxt]', wt);
-                if (tx) tx.textContent = (document.documentElement.lang === 'en' ? 'Add whole playlist (' : 'Ganze Playlist hinzufügen (') + st.list.length + ')';
+                if (tx) tx.textContent = (document.documentElement.lang === 'en' ? 'Add whole YouTube playlist (' : 'Ganze YouTube-Playlist hinzufügen (') + vl().length + ')';
             }
         }
         function apply() {
@@ -2079,6 +2094,7 @@
             if (!i || typeof i !== 'object') return;
             if (Array.isArray(i.playlist) && i.playlist.length && i.playlist.join(',') !== st.list.join(',')) {
                 st.list = i.playlist.filter(function (x) { return /^[A-Za-z0-9_-]{11}$/.test(x); }).slice(0, 500);
+                if (st.full.length) st.off = Math.max(0, st.full.indexOf(st.list[0]));
                 render();
                 apply();
             }
@@ -2105,6 +2121,7 @@
                 // Zu Ende: Schlaftimer „am Ende des Titels“ hält an, sonst darf eine eigene Playlist weiter
                 if (i.playerState === 0 && st.state !== 0) {
                     if (sleep.end) sleepNow();
+                    else if (vl() === st.full && st.index === st.list.length - 1 && ci() < st.full.length - 1) fullAt(ci() + 1);
                     // Läuft in diesem Player eine YouTube-Playlist, erst nach ihrem letzten Titel weiter
                     else if (!(st.list.length > 1 && st.index >= 0 && st.index < st.list.length - 1)) wt.dispatchEvent(new CustomEvent('smwatch', { detail: 'end' }));
                 }
@@ -2245,6 +2262,10 @@
             if (!b) return;
             var n = parseInt(b.getAttribute('data-i'), 10);
             st.errs = 0;
+            if (st.heard && vl() === st.full) {
+                if (n >= st.off && n < st.off + st.list.length) send('playVideoAt', [n - st.off]); else fullAt(n);
+                return;
+            }
             if (st.heard && st.list.length) { send('playVideoAt', [n]); return; }
             // Player antwortet (noch) nicht: das Video mit der Playlist neu laden
             var u = new URL(f.src);
