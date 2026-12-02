@@ -143,6 +143,22 @@ function smWatchYtFeed(string $list): array
     return $items;
 }
 
+/** Alle Video-IDs einer YouTube-Playlist (Seite der Playlist, sonst Feed). Reihenfolge wie bei YouTube. */
+function smWatchYtListIds(string $list): array
+{
+    if (!preg_match('/^[A-Za-z0-9_-]{10,80}$/', $list)) return [];
+    $ck = 'ytlistids|' . $list;
+    if (($hit = smCacheGet($ck)) !== null) return $hit['ids'] ?? [];
+    $ids = [];
+    $req = ['p' => ['url' => 'https://www.youtube.com/playlist?' . http_build_query(['list' => $list, 'hl' => 'de']), 'method' => 'GET',
+                    'headers' => ['Accept-Language: de,en;q=0.8', 'Cookie: SOCS=CAI; CONSENT=YES+1']]];
+    $r = smHttpMulti($req, 8)['p'] ?? ['status' => 0, 'body' => ''];
+    if ($r['status'] === 200 && preg_match_all('~"videoId":"([A-Za-z0-9_-]{11})"~', $r['body'], $mm)) $ids = array_values(array_unique($mm[1]));
+    if (!$ids) $ids = array_map(function ($it) { return $it[0]; }, smWatchYtFeed($list));
+    smCacheSet($ck, ['ids' => $ids], $ids ? 3600 : 300);
+    return $ids;
+}
+
 /** Vorschaubild eines YouTube-Videos über den eigenen Bild-Proxy ('' ohne Proxy) */
 function smWatchThumb(string $id): string
 {
