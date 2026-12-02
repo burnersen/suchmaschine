@@ -1388,6 +1388,8 @@ return [
     'Playlist verschoben.' => 'Playlist moved.',
     'Playlist gelöscht.' => 'Playlist deleted.',
     'Zu „%s“ hinzugefügt.' => 'Added to “%s”.',
+    '%d Titel zu „%s“ hinzugefügt.' => '%d tracks added to “%s”.',
+    'Ganze Playlist hinzufügen' => 'Add whole playlist',
     'Die Playlist ist noch leer.' => 'The playlist is still empty.',
     'In die Playlist' => 'To the playlist',
     'Hinzufügen' => 'Add',

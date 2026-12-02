@@ -185,7 +185,7 @@ function smPlDeleteUser(int $uid): void
  * Titel ans Ende einer Playlist. Nur Links, die ?a=watch abspielen kann. Ohne Titel fragt der Server den Dienst (oEmbed).
  * Liefert Fehlertext oder ''.
  */
-function smPlAdd(int $uid, int $listId, string $url, string $title = '', string $author = ''): string
+function smPlAdd(int $uid, int $listId, string $url, string $title = '', string $author = '', bool $lookup = true): string
 {
     $url = trim($url);
     if (!preg_match('~^https?://~i', $url) && preg_match('~^[a-z0-9-]+(\.[a-z0-9-]+)+/~i', $url)) $url = 'https://' . $url;
@@ -196,7 +196,7 @@ function smPlAdd(int $uid, int $listId, string $url, string $title = '', string 
     if ($n >= SM_PL_ITEMS) return t('Höchstens %d Titel pro Playlist.', SM_PL_ITEMS);
     $title = mb_substr(smPlain($title), 0, 200);
     $author = mb_substr(smPlain($author), 0, 120);
-    if ($title === '') {
+    if ($title === '' && $lookup) {
         $info = smWatchOembed($w);
         $title = $info['title'];
         if ($author === '') $author = $info['author'];
@@ -336,6 +336,20 @@ function smPlPost(int $uid): void
             if ($newName !== '') {
                 [$id, $e] = smPlListCreate($uid, $f, $newName);
                 if ($e !== '') $err($e, $to ?: $toFolder($f));
+            }
+            // Ganze YouTube-Playlist: alle Video-IDs, die der Player gemeldet hat
+            $all = !empty($_POST['allon']) ? array_values(array_unique(array_filter(explode(',', (string)($_POST['all'] ?? '')), function ($v) { return (bool)preg_match('/^[A-Za-z0-9_-]{11}$/', $v); }))) : [];
+            if (count($all) > 1) {
+                $e = ''; $cnt = 0;
+                foreach (array_slice($all, 0, SM_PL_ITEMS) as $v) {
+                    $e = smPlAdd($uid, $id, 'https://www.youtube.com/watch?v=' . $v, '', '', false);
+                    if ($e !== '') break;
+                    $cnt++;
+                }
+                if ($cnt === 0 && $e !== '') $err($e, $to ?: ($id ? $toList($id) : $toFolder(0)));
+                $l = smPlList($uid, $id);
+                smFlash($e === '' ? 'ok' : 'error', t('%d Titel zu „%s“ hinzugefügt.', $cnt, $l['name'] ?? '') . ($e !== '' ? ' ' . $e : ''));
+                smRedirect($to ?: $toList($id));
             }
             $e = smPlAdd($uid, $id, $url, (string)($_POST['t'] ?? ''), (string)($_POST['au'] ?? ''));
             if ($e !== '') $err($e, $to ?: ($id ? $toList($id) : $toFolder(0)));

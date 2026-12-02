@@ -1985,6 +1985,14 @@
                 $('[data-pl-t]', wt).value = d.title || '';
                 $('[data-pl-au]', wt).value = d.author || '';
             }
+            // Ganze YouTube-Playlist anbieten
+            var pa = $('[data-pl-all]', wt), pb = $('[data-pl-allbox]', wt);
+            if (pa && pb && listId && !ownStep && st.list.length > 1) {
+                pa.value = st.list.join(',');
+                pb.hidden = false;
+                var tx = $('[data-pl-alltxt]', wt);
+                if (tx) tx.textContent = (document.documentElement.lang === 'en' ? 'Add whole playlist (' : 'Ganze Playlist hinzufügen (') + st.list.length + ')';
+            }
         }
         function apply() {
             if (st.applied || !st.list.length) return;
