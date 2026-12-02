@@ -6,7 +6,8 @@ $native = $own && $own['native'];        // eigene Playlist, nur YouTube: ein Pl
 $step = $own && !$own['native'];         // eigene Playlist, gemischt: ein Titel pro Seite
 $hasList = ($yt && $w['list'] !== '') || $own;
 $origin = (string)preg_replace('~^(https?://[^/]+).*$~', '$1', smOrigin());
-$src = $w['embed'] . ($yt ? '&origin=' . rawurlencode($origin) : '');
+// YouTube: eigenes Vollbild statt dem von YouTube (das verlässt YouTube am Ende jedes Titels), app.js nimmt fs=0 wieder raus, wo es kein Vollbild für Elemente gibt (iPhone)
+$src = $w['embed'] . ($yt ? '&fs=0&origin=' . rawurlencode($origin) : '');
 $heading = $info['title'] !== '' ? $info['title'] : $svcName;
 $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg>'; };
 ?>
@@ -18,6 +19,8 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
       data-titles="<?= h(smUrl(['a' => 'watch', 'titles' => '1'])) ?>"
       data-label-blocked="<?= h(t('Dieses Video lässt sich nur bei YouTube abspielen, der Kanal hat es auf anderen Seiten gesperrt.')) ?>"
       data-label-stuck="<?= h(t('Es geht nicht von selbst weiter. Tippe auf „Weiter“ oder drücke N.')) ?>"
+      data-label-debug="<?= h(t('Diagnose')) ?>" data-label-copylog="<?= h(t('Protokoll kopieren')) ?>" data-version="<?= h(SM_VERSION) ?>"
+      data-label-play="<?= h(t('Weiter abspielen')) ?>" data-label-play-hint="<?= h(t('Der Browser hat das automatische Abspielen gestoppt.')) ?>"
       data-label-gone="<?= h(t('Dieses Video gibt es nicht mehr oder es ist privat.')) ?>"
       data-label-error="<?= h(t('YouTube hat das Video hier nicht geladen (Fehler %s).')) ?>"
       data-label-skip="<?= h(t('Nicht abspielbar, weiter mit dem nächsten …')) ?>"
@@ -51,6 +54,7 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
                 </details>
 <?php endif; ?>
 <?php if ($yt): ?>
+                <button type="button" class="btn btn--small" data-watch-full title="<?= h(t('Vollbild (Taste F)')) ?>">⛶ <?= h(t('Vollbild')) ?></button>
                 <label class="watch__sleep" title="<?= h(t('Schlaftimer')) ?>"><span aria-hidden="true">🌙</span><span class="sr"><?= h(t('Schlaftimer')) ?></span>
                     <select data-watch-sleep>
                         <option value=""><?= h(t('Schlaftimer aus')) ?></option>
