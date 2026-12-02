@@ -339,6 +339,13 @@ function smPlPost(int $uid): void
             }
             // Ganze YouTube-Playlist: alle Video-IDs, die der Player gemeldet hat
             $all = !empty($_POST['allon']) ? array_values(array_unique(array_filter(explode(',', (string)($_POST['all'] ?? '')), function ($v) { return (bool)preg_match('/^[A-Za-z0-9_-]{11}$/', $v); }))) : [];
+            // Link auf eine ganze YouTube-Playlist (z. B. aus der Suche): in einzelne Titel auflösen
+            if (!$all) {
+                $u = trim($url);
+                if (!preg_match('~^https?://~i', $u)) $u = 'https://' . $u;
+                $w = smWatchParse($u);
+                if ($w && in_array($w['svc'], ['youtube', 'ytmusic'], true) && $w['list'] !== '' && $w['id'] === '') $all = smWatchYtListIds($w['list']);
+            }
             if (count($all) > 1) {
                 $e = ''; $cnt = 0;
                 foreach (array_slice($all, 0, SM_PL_ITEMS) as $v) {
