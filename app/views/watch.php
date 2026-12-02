@@ -20,6 +20,7 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
       data-titles="<?= h(smUrl(['a' => 'watch', 'titles' => '1'])) ?>"
       data-label-blocked="<?= h(t('Dieses Video lässt sich nur bei YouTube abspielen, der Kanal hat es auf anderen Seiten gesperrt.')) ?>"
       data-label-stuck="<?= h(t('Es geht nicht von selbst weiter. Tippe auf „Weiter“ oder drücke N.')) ?>"
+      data-label-realon="<?= h(t('echter Pegel')) ?>" data-label-realnoaudio="<?= h(t('Ohne Ton geteilt: beim Teilen den Haken bei „Audio teilen“ setzen.')) ?>"
       data-label-debug="<?= h(t('Diagnose')) ?>" data-label-copylog="<?= h(t('Protokoll kopieren')) ?>" data-version="<?= h(SM_VERSION) ?>"
       data-label-ap-firefox="<?= h(t('Firefox spielt hier nur stumm von selbst ab, darum startet der nächste Titel nicht. So geht es: links neben der Adresse auf das Symbol klicken (Schloss oder durchgestrichenes Play), bei „Automatische Wiedergabe“ „Audio und Video erlauben“ wählen, Seite neu laden.')) ?>"
       data-label-ap-other="<?= h(t('Dein Browser spielt hier nur stumm von selbst ab, darum startet der nächste Titel nicht. Erlaube in den Einstellungen der Seite (Symbol links neben der Adresse) die automatische Wiedergabe mit Ton und lade die Seite neu.')) ?>"
@@ -74,6 +75,7 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
                         <option value="<?= $k ?>"><?= h($v) ?></option>
 <?php endforeach; ?>
                     </select></label>
+                <button type="button" class="btn btn--small" data-watch-vizreal aria-pressed="false" hidden title="<?= h(t('Echter Pegel: Der Browser fragt, ob er den Ton dieses Tabs teilen darf. Haken bei „Audio teilen“ setzen. Der Ton bleibt in deinem Browser.')) ?>">🎚 <?= h(t('Echt')) ?></button>
                 <button type="button" class="btn btn--small" data-watch-blind aria-pressed="false" title="<?= h(t('Nur hören: Bild aus, YouTube lädt dann nur ein kleines Bild (Taste B)')) ?>">🎧 <?= h(t('Bild aus')) ?></button>
                 <button type="button" class="btn btn--small" data-watch-dbg aria-pressed="false" title="<?= h(t('Protokoll für die Fehlersuche unter dem Player')) ?>">🐞 <?= h(t('Diagnose')) ?></button>
 <?php endif; ?>
