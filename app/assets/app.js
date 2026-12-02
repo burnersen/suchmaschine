@@ -1828,6 +1828,7 @@
                 try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) {}
             });
         });
+        wt.addEventListener('smownupd', function (ev) { i = ev.detail.i; n = ev.detail.n; });
         wt.addEventListener('smwatch', function (ev) {
             if (ev.detail === 'end') next();
             else if (ev.detail === 'skip' && skips + 1 < n) next(skips + 1);
@@ -2369,6 +2370,85 @@
             if (sm) sm.textContent = sm.textContent.replace(/\d+/, String(all.length));
         }
     });
+
+    /* ---------- Player-Ansicht einer eigenen Playlist: ✕ ↑ ↓ an jedem Titel, ohne Neuladen und ohne die Wiedergabe zu stören ---------- */
+    (function () {
+        var ow = $('[data-watch][data-own-ids]'), of = ow && $('[data-own-form]', ow);
+        var list = ow && ($('[data-own-items]', ow) || $('[data-watch-items]', ow));
+        if (!of || !list || !window.fetch) return;
+        var ids = (ow.getAttribute('data-own-ids') || '').split(','), step = ow.hasAttribute('data-own-step'), gone = {};
+        var lab = { del: 'Aus der Playlist nehmen', up: 'Nach oben', down: 'Nach unten' };
+        if (document.documentElement.lang === 'en') lab = { del: 'Remove from playlist', up: 'Move up', down: 'Move down' };
+        function pid(li) {
+            if (li.hasAttribute('data-pid')) return li.getAttribute('data-pid');
+            var b = $('.witem', li), k = b ? parseInt(b.getAttribute('data-i'), 10) : -1;
+            return k >= 0 && k < ids.length ? ids[k] : '';
+        }
+        function vis() { return $$('li', list).filter(function (li) { return !li.hidden; }); }
+        function btn(txt, act, title) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'iconbtn'; b.textContent = txt; b.title = title; b.setAttribute('aria-label', title); b.setAttribute('data-own-act', act);
+            return b;
+        }
+        function decorate() {
+            $$('li', list).forEach(function (li) {
+                var p = pid(li);
+                if (!p) return;
+                if (gone[p]) { li.hidden = true; return; }
+                if (li.classList.contains('has-acts')) return;
+                var box = document.createElement('span');
+                box.className = 'witem__acts';
+                box.appendChild(btn('↑', 'itemup', lab.up)); box.appendChild(btn('↓', 'itemdown', lab.down)); box.appendChild(btn('✕', 'itemdel', lab.del));
+                li.appendChild(box);
+                li.classList.add('has-acts');
+            });
+        }
+        function renum() {
+            var v = vis(), cur = -1;
+            v.forEach(function (li, k) {
+                var n = $('.witem__n', li); if (n) n.textContent = String(k + 1);
+                if ($('.witem.is-current', li)) cur = k;
+                if (step) { var a = $('a.witem', li); if (a) { var u = new URL(a.href, location.href); if (k) u.searchParams.set('i', String(k)); else u.searchParams.delete('i'); a.href = u.pathname + u.search; } }
+            });
+            if (step) ow.dispatchEvent(new CustomEvent('smownupd', { detail: { i: Math.max(0, cur), n: v.length } }));
+            return cur;
+        }
+        function save(act, p) {
+            var fd = new FormData(of);
+            fd.set('do', act); fd.set('item', p);
+            return fetch(of.action, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw 0; });
+        }
+        list.addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-own-act]');
+            if (!b) return;
+            ev.preventDefault(); ev.stopPropagation();
+            var li = b.closest('li'), p = pid(li), act = b.getAttribute('data-own-act'), v = vis(), k = v.indexOf(li);
+            if (!p || k < 0) return;
+            if (act === 'itemdel') {
+                var wasCur = !!$('.witem.is-current', li);
+                gone[p] = true; li.hidden = true;
+                var cur = renum();
+                var done = save(act, p);
+                if (wasCur) {
+                    if (step) done.then(function () { var nx = Math.min(k, vis().length - 1); if (nx >= 0) location.href = ow.getAttribute('data-own-base') + (nx ? '&i=' + nx : ''); });
+                    else { var nb = $('[data-watch-cmd="nextVideo"]', ow); if (nb) nb.click(); }
+                }
+                done.catch(function () { location.reload(); });
+                return;
+            }
+            var other = act === 'itemup' ? v[k - 1] : v[k + 1];
+            if (!other) return;
+            if (act === 'itemup') list.insertBefore(li, other); else list.insertBefore(other, li);
+            renum();
+            save(act, p).catch(function () { location.reload(); });
+        }, true);
+        // Der Player baut die Liste neu (YouTube): wieder Knöpfe dran, Gelöschte bleiben weg, läuft ein gelöschter Titel: weiter
+        new MutationObserver(function () {
+            decorate();
+            if (!step) { var c = $('.witem.is-current', list), li = c && c.closest('li'); if (li && li.hidden) { var nb = $('[data-watch-cmd="nextVideo"]', ow); if (nb) nb.click(); } }
+        }).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        decorate();
+    })();
 
     /* ---------- Hintergrundarbeit (Bang-Liste aktualisieren, Erreichbarkeit prüfen): kurz nach dem Laden, ohne auf die Antwort zu warten ---------- */
     var tick = body.getAttribute('data-tick');
