@@ -207,6 +207,26 @@ function smPlAdd(int $uid, int $listId, string $url, string $title = '', string 
     return '';
 }
 
+/** Gelöschte oder private YouTube-Videos still aus der Playlist nehmen. Liefert die übrigen Einträge. */
+function smPlPrune(int $listId, array $items): array
+{
+    $byId = [];
+    foreach ($items as $k => $it) {
+        $w = smWatchParse((string)$it['url']);
+        if ($w && in_array($w['svc'], ['youtube', 'ytmusic'], true) && $w['id'] !== '' && $w['list'] === '') $byId[$w['id']][] = $k;
+    }
+    if (!$byId) return $items;
+    $gone = smWatchYtGone(array_keys($byId));
+    if (!$gone) return $items;
+    foreach ($gone as $id => $_) {
+        foreach ($byId[$id] ?? [] as $k) {
+            smQ('DELETE FROM pl_items WHERE id = ? AND list_id = ?', [$items[$k]['id'], $listId]);
+            unset($items[$k]);
+        }
+    }
+    return array_values($items);
+}
+
 /** Titel eine Stelle nach oben (-1) oder unten (+1) */
 function smPlItemMove(int $listId, int $itemId, int $dir): void
 {
@@ -266,7 +286,7 @@ function smPagePlaylists(array $me, bool $post = false): void
             smRedirect(smUrl(['a' => 'playlists']));
         }
         $vars['list'] = $list;
-        $vars['items'] = smPlItems($list['id']);
+        $vars['items'] = smPlPrune($list['id'], smPlItems($list['id']));
         $vars['f'] = $list['folder'];
         $vars['title'] = $list['name'] . ' – ' . smSiteName();
     } else {
