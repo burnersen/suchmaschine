@@ -8,7 +8,7 @@ $plHas = (bool)$plPick['lists'];
     <input type="hidden" name="t" value="<?= h($plTitle) ?>" data-pl-t>
     <input type="hidden" name="au" value="<?= h($plAuthor) ?>" data-pl-au>
     <input type="hidden" name="all" value="" data-pl-all><input type="hidden" name="yl" value="" data-pl-yl>
-    <label class="check" data-pl-allbox hidden><input type="checkbox" name="allon" value="1" checked> <span data-pl-alltxt><?= h(t('Ganze Playlist hinzufügen')) ?></span></label>
+    <label class="check" data-pl-allbox hidden><input type="checkbox" name="allon" value="1" checked> <span data-pl-alltxt><?= h(t('Ganze YouTube-Playlist hinzufügen')) ?></span></label>
     <input type="hidden" name="back" value="<?= h($plBack) ?>">
 <?php if ($plHas): ?>
     <div class="pladd__row">

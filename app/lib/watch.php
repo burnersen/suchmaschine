@@ -209,6 +209,14 @@ function smServeWatchTitles(?array $me): void
 function smPageWatch(?array $me): void
 {
     if (isset($_GET['titles'])) smServeWatchTitles($me);
+    // Ganze YouTube-Playlist (der Player selbst meldet höchstens 200 Titel)
+    if (isset($_GET['ytlist'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, max-age=3600');
+        $l = (string)$_GET['ytlist'];
+        echo json_encode(preg_match('/^[A-Za-z0-9_-]{10,80}$/', $l) && smRateOk('watchytlist', 20, 600, $me) ? smWatchYtListIds($l) : []);
+        exit;
+    }
     if (isset($_GET['pl']) && $me) {
         smPageWatchList($me);
         return;
