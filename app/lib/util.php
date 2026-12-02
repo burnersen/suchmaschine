@@ -90,7 +90,7 @@ function smHeaders(bool $html = false): void
         $media = !empty($GLOBALS['sm_csp_media']);
         header("Content-Security-Policy: default-src 'none'; script-src 'self'" . (!empty($GLOBALS['sm_csp_wasm']) ? " 'wasm-unsafe-eval'" : '') . "; style-src 'self'; worker-src 'self'; "
             . "img-src 'self' data: blob: https://imgs.search.brave.com; font-src 'self'; media-src 'self'" . ($media ? ' blob: https:' : '') . "; connect-src " . $connect . ($media ? ' https:' : '') . "; manifest-src 'self'; "
-            . (!empty($GLOBALS['sm_csp_frames']) ? 'frame-src ' . (is_array($GLOBALS['sm_csp_frames']) ? implode(' ', $GLOBALS['sm_csp_frames']) : 'https://www.youtube-nocookie.com https://player.vimeo.com') . '; ' : '')
+            . (!empty($GLOBALS['sm_csp_frames']) ? 'frame-src ' . smCspFrames($GLOBALS['sm_csp_frames']) . '; ' : '')
             . "frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     } else {
         header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
@@ -381,4 +381,13 @@ function smExternalRedirect(string $url, string $title, string $msg = '', int $d
        . '<p><a class="btn btn--primary" href="' . h($url) . '" rel="noopener noreferrer">' . h($msg !== '' ? t('Jetzt weiter') : t('Weiter')) . '</a>'
        . ($msg !== '' ? ' <a class="btn" href="' . h(smBase()) . '">' . h(t('Abbrechen')) . '</a>' : '') . '</p></main>';
     exit;
+}
+
+/** Erlaubte Rahmen für die CSP. YouTube ohne Cookies sperrt manche Musikvideos (Fehler 150/152/153), die über youtube.com/embed laufen:
+    dorthin weicht app.js dann aus, darum ist es neben youtube-nocookie.com immer mit erlaubt. */
+function smCspFrames($f): string
+{
+    $l = is_array($f) ? $f : ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'];
+    if (in_array('https://www.youtube-nocookie.com', $l, true)) $l[] = 'https://www.youtube.com';
+    return implode(' ', array_unique($l));
 }
