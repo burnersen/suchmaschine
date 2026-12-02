@@ -1881,6 +1881,45 @@
         var load = function (k, d) { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (e) { return d; } };
         var save = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
         var pref = load(PREF, { shuffle: false, loop: false });
+
+        /* Diagnose (?…&debug=1 schaltet ein, &debug=0 aus, bleibt im Browser gemerkt): Protokoll unter dem Player zum Kopieren */
+        var dbg = null, dbgBox = null, dbgT = 0;
+        try {
+            var dq = new URL(location.href).searchParams.get('debug');
+            if (dq === '1') localStorage.setItem('sm.watchdebug', '1');
+            if (dq === '0') localStorage.removeItem('sm.watchdebug');
+            if (localStorage.getItem('sm.watchdebug') === '1') dbg = [];
+        } catch (e) {}
+        function log(msg) {
+            if (!dbg) return;
+            var d = new Date();
+            dbg.push(('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + '.' + ('00' + d.getMilliseconds()).slice(-3) + ' ' + msg);
+            if (dbg.length > 600) dbg.splice(0, dbg.length - 600);
+            if (!dbgT) dbgT = setTimeout(function () { dbgT = 0; if (dbgBox) { dbgBox.value = dbg.join('\n'); dbgBox.scrollTop = dbgBox.scrollHeight; } }, 300);
+        }
+        if (dbg) {
+            var dd = document.createElement('details'), ds = document.createElement('summary'), dc = document.createElement('button');
+            dd.className = 'watch__debug'; dd.open = true;
+            ds.textContent = lab('debug') || 'Diagnose';
+            dc.type = 'button'; dc.className = 'btn btn--small'; dc.textContent = lab('copylog') || 'Copy';
+            dbgBox = document.createElement('textarea'); dbgBox.readOnly = true;
+            dc.addEventListener('click', function () {
+                dbgBox.value = dbg.join('\n'); dbgBox.select();
+                var done = function () { dc.textContent = '✓'; setTimeout(function () { dc.textContent = lab('copylog') || 'Copy'; }, 1500); };
+                if (navigator.clipboard) navigator.clipboard.writeText(dbgBox.value).then(done, function () { document.execCommand('copy'); done(); }); else { document.execCommand('copy'); done(); }
+            });
+            dd.appendChild(ds); dd.appendChild(dc); dd.appendChild(dbgBox);
+            $('.watch__info', wt).appendChild(dd);
+            var standalone = !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true;
+            log('Version ' + wt.getAttribute('data-version') + ' · ' + navigator.userAgent);
+            log('App (PWA): ' + (standalone ? 'ja' : 'nein') + ' · Vollbild-API: ' + !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) + ' · Liste: ' + (listId || wt.getAttribute('data-own') || '–'));
+            try { if (navigator.getAutoplayPolicy) log('Autoplay-Regel: ' + navigator.getAutoplayPolicy('mediaelement')); } catch (e) {}
+            var ua = function () { return navigator.userActivation ? ' (Klick auf Seite: ' + (navigator.userActivation.hasBeenActive ? 'ja' : 'nein') + ')' : ''; };
+            document.addEventListener('visibilitychange', function () { log('Seite ' + (document.hidden ? 'versteckt' : 'sichtbar')); });
+            document.addEventListener('fullscreenchange', function () { var e = document.fullscreenElement; log('Vollbild ' + (e ? 'an: ' + (e.tagName === 'IFRAME' ? 'YouTube' : 'eigenes') : 'aus')); });
+            window.addEventListener('blur', function () { log('Fenster ohne Fokus' + ua()); });
+            window.addEventListener('focus', function () { log('Fenster mit Fokus' + ua()); });
+        }
         // Was der Server schon kennt (die ersten 15 aus dem Feed von YouTube)
         if (itemsEl) $$('[data-id]', itemsEl).forEach(function (b) {
             var img = $('img', b);
@@ -1889,6 +1928,7 @@
             info[b.getAttribute('data-id')] = { title: $('.witem__title', b).textContent, author: $('.witem__by', b).textContent, thumb: img ? img.getAttribute('src') : '' };
         });
         function send(func, args) {
+            log('→ ' + func + (args && args.length ? ' ' + JSON.stringify(args) : ''));
             try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' }), YT); } catch (e) {}
         }
         // Der Player hört erst zu, wenn man sich meldet: kurz hintereinander anklopfen, bis er antwortet
@@ -2097,7 +2137,20 @@
             try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
             if (!d || typeof d !== 'object') return;
             st.heard = true;
-            st.lastMsg = Date.now();
+            if (d.event === 'infoDelivery' || d.event === 'initialDelivery' || d.event === 'onStateChange') st.lastMsg = Date.now();
+            if (dbg) {
+                var di = d.info, dl = [];
+                if (di && typeof di === 'object') {
+                    if (typeof di.playerState === 'number' && di.playerState !== st.state) dl.push('Zustand ' + di.playerState + ' (' + ({ '-1': 'nicht gestartet', 0: 'Ende', 1: 'läuft', 2: 'Pause', 3: 'lädt', 5: 'bereit' }[di.playerState] || '?') + ')');
+                    if (typeof di.playlistIndex === 'number' && di.playlistIndex !== st.index) dl.push('Nr ' + di.playlistIndex);
+                    if (di.videoData && di.videoData.video_id && di.videoData.video_id !== st.id) dl.push('Video ' + di.videoData.video_id);
+                    if (Array.isArray(di.playlist) && di.playlist.length !== st.list.length) dl.push('Playlist ' + di.playlist.length);
+                    if (typeof di.duration === 'number' && di.duration > 0 && Math.abs(di.duration - (st.dur || 0)) > 1) dl.push('Länge ' + Math.round(di.duration));
+                    if (typeof di.muted === 'boolean' && di.muted !== st.muted) dl.push(di.muted ? 'stumm' : 'Ton an');
+                }
+                if (d.event === 'onStateChange' || d.event === 'apiInfoDelivery') dl = null;
+                if (dl && (d.event !== 'infoDelivery' || dl.length)) log('← ' + d.event + (d.event === 'onError' ? ' ' + d.info : '') + (dl.length ? ' · ' + dl.join(' · ') : ''));
+            }
             if (d.event === 'onError') { blocked(parseInt(d.info, 10) || 0); return; }
             var i = d.info;
             if (!i || typeof i !== 'object') return;
@@ -2135,7 +2188,7 @@
                 // Bildschirm aus oder App im Hintergrund: hält der Player gleich danach von selbst an, wieder anstoßen
                 // (klappt je nach Handy und Browser, auf dem iPhone lässt das System es meist nicht zu)
                 else if (i.playerState === 2 && st.state === 1 && document.hidden && Date.now() - hiddenAt < 2500 && !st.stopped) send('playVideo');
-                else if (i.playerState === 1) { st.played = true; st.stopped = false; st.kick = 0; }
+                else if (i.playerState === 1) { st.played = true; st.stopped = false; st.kick = 0; playBtnOff(); }
                 st.state = i.playerState;
             }
             // Schlaftimer „Ende des Titels“: in einer Playlist beginnt gleich der nächste, den anhalten
@@ -2148,7 +2201,7 @@
            YouTube springt in einer Playlist meist von selbst weiter, aber nicht immer: am Ende der 200 Titel, die der Player kennt,
            nach einem gesperrten Titel, wenn der nächste nur „bereit“ dasteht (Autoplay verweigert) oder die Meldung „Ende“ fehlt.
            Darum schauen wir nach dem Ende kurz zu und schieben nach, erst sanft (nächstes Video), dann deutlicher (an die Stelle springen). */
-        var guardT = 0, hiddenAt = 0;
+        var guardT = 0, hiddenAt = 0, frameEl = $('[data-watch-frame]', wt);
         document.addEventListener('visibilitychange', function () { if (document.hidden) hiddenAt = Date.now(); });
         st.lastMsg = 0; st.stateAt = Date.now(); st.played = false; st.stopped = false; st.hold = 0; st.kick = 0;
         // Weiter um einen Titel, auch über den Ausschnitt von 200 hinaus
@@ -2174,7 +2227,9 @@
             else if (atLastOfAll()) return;
             watchOver(st.id, st.index, 0);
         }
-        // Nach dem Ende im Auge behalten: läuft nach ein paar Sekunden nichts Neues, nachhelfen (bis zu 6 Mal)
+        // Nach dem Ende im Auge behalten: läuft nach ein paar Sekunden nichts Neues, nachhelfen.
+        // Steht der nächste Titel schon da und startet nur nicht, verweigert meist der Browser das automatische Abspielen (normale Webseite,
+        // installierte App darf es): zweimal anstoßen, dann einen großen Knopf im Bild zeigen. Dabei nie Titel überspringen.
         function watchOver(endId, endIdx, step) {
             clearTimeout(guardT);
             guardT = setTimeout(function () {
@@ -2182,33 +2237,63 @@
                 if (st.stopped || st.state === 2) return;
                 var moved = (st.id && st.id !== endId) || st.index !== endIdx;
                 if (moved && st.state === 1) return;
-                if (step >= 6) { toast(lab('stuck')); return; }
-                if (moved) send('playVideo');                       // nächster Titel steht nur bereit: anstoßen
-                else if (step === 1 && !pref.shuffle && st.index >= 0 && st.index < st.list.length - 1) send('playVideoAt', [st.index + 1]);
-                else if (step >= 3 && listId && !pref.shuffle && ci() + 1 < vl().length) fullAt(ci() + 1); // Player neu mit der Playlist ab der nächsten Stelle
-                else nextSmart();
+                if (moved) {
+                    if (step >= 2) { log('Wächter: nächster Titel startet nicht, Knopf zeigen'); playBtn(function () { send('playVideo'); }); return; }
+                    log('Wächter: nächster Titel steht da, anstoßen');
+                    send('playVideo');
+                } else {
+                    if (step >= 5) { log('Wächter: kein Weiterkommen, Knopf zeigen'); playBtn(nextSmart); return; }
+                    log('Wächter: kein neuer Titel nach dem Ende, Schritt ' + step);
+                    if (step === 1 && !pref.shuffle && st.index >= 0 && st.index < st.list.length - 1) send('playVideoAt', [st.index + 1]);
+                    else if (step >= 3 && listId && !pref.shuffle && ci() + 1 < vl().length) fullAt(ci() + 1); // Player neu mit der Playlist ab der nächsten Stelle
+                    else nextSmart();
+                }
                 watchOver(endId, endIdx, step + 1);
             }, step ? 3000 : 3500);
         }
+        // Großer Knopf mitten im Bild (auch im Vollbild): ein Klick und es geht weiter
+        var playEl = null;
+        function playBtn(fn) {
+            if (!playEl) {
+                playEl = document.createElement('button');
+                playEl.type = 'button';
+                playEl.className = 'watch__play';
+                playEl.innerHTML = '<b></b><span></span>';
+                $('b', playEl).textContent = '▶ ' + (lab('play') || '▶');
+                $('span', playEl).textContent = lab('play-hint');
+                frameEl.appendChild(playEl);
+            }
+            playEl.hidden = false;
+            playEl.onclick = function () { log('Klick auf „Weiter abspielen“'); playEl.hidden = true; st.errs = 0; st.kick = 0; fn(); };
+        }
+        function playBtnOff() { if (playEl && !playEl.hidden) playEl.hidden = true; }
+        var helloAt = 0;
         setInterval(function () {
             var t = Date.now();
             if (!st.heard) return;
-            // Der Player meldet sich nicht mehr (etwa nach Wechsel ins Vollbild oder im Hintergrund): neu anmelden
-            if (t - st.lastMsg > 6000) hello();
+            // Der Player meldet sich beim Abspielen nicht mehr: neu anmelden (höchstens alle 15 Sekunden)
+            if (st.state === 1 && t - st.lastMsg > 6000 && t - helloAt > 15000) { helloAt = t; log('Player schweigt, neu anmelden'); hello(); }
             if (!st.played || st.stopped || guardT) return;
             // Ende ohne Meldung: Zeit ist um, aber kein „Ende“ gekommen
-            if (st.state === 1 && st.dur > 0 && now() > st.dur + 4 && t - st.lastMsg > 4000) { st.state = 0; st.stateAt = t; ended(); return; }
-            // Nächster Titel geladen, aber er startet nicht (Autoplay verweigert, hängt ohne Fehlermeldung)
-            if ((st.state === -1 || st.state === 5) && t - st.stateAt > 6000) {
+            // (erst nachfragen und noch ein paar Sekunden warten, damit ein kurz hängender Player keinen Titel überspringt)
+            if (st.state === 1 && st.dur > 0 && now() > st.dur + 4 && t - st.lastMsg > 4000) {
+                if (!st.suspect) { st.suspect = t; hello(); return; }
+                if (t - st.suspect < 5000) return;
+                st.suspect = 0;
+                log('Zeit um ohne Ende-Meldung'); st.state = 0; st.stateAt = t; ended(); return;
+            }
+            st.suspect = 0;
+            // Titel geladen, aber er startet nicht: zweimal anstoßen, dann den Knopf (nicht überspringen)
+            if ((st.state === -1 || st.state === 5) && t - st.stateAt > 6000 && st.kick < 3) {
                 st.stateAt = t;
-                if (++st.kick <= 2) send('playVideo');
-                else { st.kick = 0; nextSmart(); }
+                if (++st.kick <= 2) { log('Titel startet nicht, anstoßen'); send('playVideo'); }
+                else { log('Titel startet nicht, Knopf zeigen'); playBtn(function () { send('playVideo'); }); }
             }
         }, 1000);
 
         /* ----- Kleiner Media Player: Tasten, Anzeige im Bild, Schlaftimer, Weiterschauen ----- */
         st.time = 0; st.at = Date.now(); st.dur = 0; st.vol = 100; st.muted = false; st.rate = 1; st.state = -1;
-        var frameEl = $('[data-watch-frame]', wt), osd = null, osdT = 0;
+        var osd = null, osdT = 0;
         function now() { return st.state === 1 ? st.time + (Date.now() - st.at) / 1000 * (st.rate || 1) : st.time; }
         function clock(s) {
             s = Math.max(0, Math.floor(s));
@@ -2243,6 +2328,13 @@
             var go = frameEl.requestFullscreen || frameEl.webkitRequestFullscreen;
             if (go) go.call(frameEl);
         }
+        // Eigenes Vollbild (YouTube-Knopf ist mit fs=0 aus, denn YouTube verlässt sein Vollbild am Ende jedes Titels).
+        // Kann der Browser kein Vollbild für Elemente (iPhone), bekommt der Player seinen eigenen Knopf zurück.
+        var fullBtn = $('[data-watch-full]', wt);
+        if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+            if (fullBtn) fullBtn.hidden = true;
+            if (/[?&]fs=0/.test(f.src)) f.src = f.src.replace(/([?&])fs=0&?/, '$1').replace(/[?&]$/, '');
+        } else if (fullBtn) fullBtn.addEventListener('click', full);
         var keysBox = $('[data-watch-keys]', wt);
         // Capture: vor den allgemeinen Tasten der Seite (? = Übersicht, Pfeile = Treffer)
         document.addEventListener('keydown', function (ev) {
