@@ -89,7 +89,7 @@ function smImgFetch(string $url): array
         ]);
         $body = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) curl_close($ch);
         if ($body === false) throw new RuntimeException('fetch');
         if ($status >= 300 && $status < 400 && $loc !== '') {
             $url = smResolveUrl($url, $loc);

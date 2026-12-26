@@ -30,7 +30,7 @@ $total = smBangSysCount();
             <input type="search" name="bq" value="<?= h($bq) ?>" placeholder="<?= h(t('Kürzel, Name oder Domain, z. B. wiki, !yt, amazon')) ?>" aria-label="<?= h(t('Bangs suchen')) ?>"
                    autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60">
             <select name="bf" aria-label="<?= h(t('Anzeigen')) ?>">
-<?php foreach (['' => t('Bekannte'), 'all' => t('Komplette Liste'), 'own' => $all ? t('Für alle angelegt oder geändert') : t('Eigene und geänderte'), 'off' => t('Gelöschte'), 'dead' => t('Nicht erreichbar')] as $k => $v): ?>
+<?php foreach (['' => t('Bekannte'), 'all' => t('Komplette Liste'), 'own' => $all ? t('Für alle angelegt oder geändert') : t('Eigene und geänderte'), 'off' => t('Gelöschte'), 'dead' => t('Nicht erreichbar'), 'broken' => t('Suche nicht gefunden')] as $k => $v): ?>
                 <option value="<?= h($k) ?>"<?= $k === $bf ? ' selected' : '' ?>><?= h($v) ?></option>
 <?php endforeach; ?>
             </select>
@@ -87,8 +87,7 @@ $total = smBangSysCount();
         </form>
     </section>
 <?php if ($all):
-    $upd = json_decode(smSetting('bang_upd'), true) ?: [];
-    [$chk, $chkAll, $dead] = smBangCheckStats(); ?>
+    $upd = json_decode(smSetting('bang_upd'), true) ?: []; ?>
 
     <section class="panel">
         <h2><?= h(t('Liste und Erreichbarkeit')) ?></h2>
@@ -98,22 +97,23 @@ $total = smBangSysCount();
 <?php if (!empty($upd['err'])): ?>
         <p class="small error-text"><?= h(t('Letzter Versuch fehlgeschlagen: %s', (string)$upd['err'])) ?></p>
 <?php endif; ?>
-        <p class="small"><?= h(t('Erreichbarkeit: %d von %d Domains geprüft, %d gerade nicht erreichbar.', $chk, $chkAll, $dead)) ?>
-<?php if ($dead): ?> <a href="<?= h(smUrl($bbase + ['bf' => 'dead'])) ?>"><?= h(t('Anzeigen')) ?></a><?php endif; ?></p>
+        <p class="small" data-bangcheck-line><?= smBangCheckLine() ?></p>
         <form method="post" action="<?= h($burl()) ?>" class="form" data-busy>
             <?= smCsrfField($me) ?><input type="hidden" name="do" value="bang_cfg">
             <label class="check"><input type="checkbox" name="bang_auto" value="1"<?= smSetting('bang_auto') === '1' ? ' checked' : '' ?>> <?= h(t('Liste einmal pro Woche von Kagi (GitHub) aktualisieren')) ?></label>
             <label class="check"><input type="checkbox" name="bang_check" value="1"<?= smSetting('bang_check') === '1' ? ' checked' : '' ?>> <?= h(t('Zielseiten nach und nach auf Erreichbarkeit prüfen')) ?></label>
             <label class="check"><input type="checkbox" name="bang_autodel" value="1"<?= smBangAutoOn() ? ' checked' : '' ?>> <?= h(t('Bangs, deren Seite per https mehrmals hintereinander nicht antwortet, für alle automatisch löschen')) ?></label>
             <small class="muted"><?= h(t('Bangs ohne https gibt es grundsätzlich nicht mehr. Automatisch gelöschte stehen unter „Gelöschte“ und kommen von selbst zurück, sobald die Seite wieder antwortet. Gerade automatisch gelöscht: %d.', count(smBangAutoList()))) ?></small>
-            <small class="muted"><?= h(t('Beides läuft im Hintergrund, während jemand die Suchmaschine benutzt, und verbraucht keine Suchanfragen. Geprüft wird nur, ob die Startseite der Domain antwortet.')) ?></small>
+            <small class="muted"><?= h(t('Beides läuft im Hintergrund, während jemand die Suchmaschine benutzt, und verbraucht keine Suchanfragen. Geprüft wird, ob die Domain antwortet und ob es ihre Suchadresse noch gibt (mit dem Testwort „test“). Bangs mit fehlender Suchadresse werden nur markiert, nie gelöscht.')) ?></small>
             <label class="check"><input type="checkbox" name="bang_ref" value="1"<?= smSetting('bang_ref') === '1' ? ' checked' : '' ?>> <?= h(t('Beim Weiterleiten die Adresse dieser Suchmaschine als Herkunft mitschicken')) ?></label>
             <small class="muted"><?= h(t('Wie bei DuckDuckGo und Kagi: Die Zielseite sieht nur, von welcher Suchmaschine du kommst, nie den Suchbegriff. Manche Seiten (z. B. Reddit) sperren Aufrufe ganz ohne Herkunft als vermeintliche Bots. Aus: keinerlei Herkunft.')) ?></small>
             <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button></div>
         </form>
         <div class="form__actions">
             <form method="post" action="<?= h($burl()) ?>" data-busy><?= smCsrfField($me) ?><input type="hidden" name="do" value="bang_refresh"><button type="submit" class="btn"><?= h(t('Liste jetzt aktualisieren')) ?></button></form>
-            <form method="post" action="<?= h($burl()) ?>" data-busy><?= smCsrfField($me) ?><input type="hidden" name="do" value="bang_checknow"><button type="submit" class="btn"><?= h(t('Jetzt 60 Domains prüfen')) ?></button></form>
+            <form method="post" action="<?= h($burl()) ?>" data-bangcheck data-run="<?= h(t('%s von %s Domains geprüft, noch etwa %s')) ?>" data-start="<?= h(t('Prüfung läuft …')) ?>" data-stopped="<?= h(t('Angehalten. Beim nächsten Mal geht es mit den übrigen weiter.')) ?>"
+                  data-done="<?= h(t('Fertig in %s: %s Domains geprüft, %s ohne Antwort. Als nicht erreichbar gelten sie erst nach drei Ausfällen mit je sechs Stunden Abstand.')) ?>" data-fail="<?= h(t('Die Prüfung wurde unterbrochen. Bitte noch einmal starten.')) ?>" data-stop="<?= h(t('Anhalten')) ?>"><?= smCsrfField($me) ?><input type="hidden" name="do" value="bang_checknow"><button type="submit" class="btn"><?= h(t('Alle prüfen')) ?></button></form>
         </div>
+        <div class="bangcheck" data-bangcheck-box hidden><progress class="meter" max="1" value="0" aria-label="<?= h(t('Alle prüfen')) ?>"></progress><p class="small" role="status"></p></div>
     </section>
 <?php endif; ?>

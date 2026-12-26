@@ -714,7 +714,7 @@ function smHttpMulti(array $reqs, int $timeout): array
     foreach ($hs as $id => [$ch, $t0]) {
         $out[$id] = smCurlResult($ch, $t0, $hdr[$id]);
         curl_multi_remove_handle($mh, $ch);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) curl_close($ch);
     }
     curl_multi_close($mh);
     return $out;

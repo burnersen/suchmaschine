@@ -3,7 +3,7 @@
 $all = ($for ?? '') === 'all';
 $bq = mb_substr((string)($_GET['bq'] ?? ''), 0, 60);
 $bf = (string)($_GET['bf'] ?? '');
-if (!in_array($bf, ['', 'all', 'own', 'off', 'dead'], true)) $bf = '';
+if (!in_array($bf, ['', 'all', 'own', 'off', 'dead', 'broken'], true)) $bf = '';
 $bl = (string)($_GET['bl'] ?? '');
 if (!isset(smBangLangs()[$bl])) $bl = '';
 $bp = max(1, (int)($_GET['bp'] ?? 1));
@@ -23,7 +23,7 @@ $pager = function () use ($res, $keep): string {
 $canDel = $bf !== 'off';
 ?>
 <?php if (!$res['rows']): ?>
-            <p class="muted"><?= h($bf === 'dead' ? t('Alle bisher geprüften Seiten antworten.') : ($bq !== '' || $bf !== '' || $bl !== '' ? t('Nichts gefunden.') : t('Noch keine eigenen Bangs.'))) ?></p>
+            <p class="muted"><?= h($bf === 'dead' ? t('Alle bisher geprüften Seiten antworten.') : ($bf === 'broken' ? t('Alle bisher geprüften Suchadressen gibt es noch.') : ($bq !== '' || $bf !== '' || $bl !== '' ? t('Nichts gefunden.') : t('Noch keine eigenen Bangs.')))) ?></p>
 <?php else: ?>
 <?php if ($bq === '' && $bf === '' && $bl === ''): ?>
             <p class="muted small"><?= h(t('Hier stehen deine eigenen Bangs und die deutschen Extras. Alle anderen findest du über die Suche oben oder mit „Komplette Liste“.')) ?></p>
@@ -54,6 +54,7 @@ $canDel = $bf !== 'off';
                     <code class="bang__t">!<?= h($b['t']) ?></code>
                     <span class="list__main"><strong><?= h($b['n']) ?></strong><?php foreach ($tags as $tg): ?> <span class="tag"><?= h($tg) ?></span><?php endforeach; ?>
 <?php if ($b['dead']): ?> <span class="tag tag--warn" title="<?= h(t('Die Startseite hat mehrmals hintereinander nicht geantwortet.')) ?>"><?= h(t('nicht erreichbar')) ?></span><?php endif; ?>
+<?php if (!$b['dead'] && $b['broken']): ?> <span class="tag tag--warn" title="<?= h(t('Die Suchadresse hat beim Testwort „test“ mit %d geantwortet. Bitte einmal selbst ausprobieren.', $b['broken'])) ?>"><?= h(t('Suche nicht gefunden')) ?></span><?php endif; ?>
                         <br><small class="muted list__url"><?= h($b['d'] !== '' ? $b['d'] : $b['u']) ?><?php if ($b['a']): ?> · <?= h(t('auch')) ?> <?= h(implode(' ', array_map(function ($a) { return '!' . $a; }, $b['a']))) ?><?php endif; ?></small></span>
                     <span class="bang__acts">
 <?php if ($b['hidden']): ?>

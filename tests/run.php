@@ -983,6 +983,24 @@ same('Zugang: zurück auf Empfehlung', [[], 'public', 'login'], [smToolAccessMap
 check('Tempo-Bremse: nach der erlaubten Zahl ist Schluss', smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, null) && !smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, $acct));
 same('Netz: Verbindungen nur zu erlaubten Ports und öffentlichen Rechnern', ['blocked', 'blocked'], [smNetSocket('example.org', 22)[2], smNetSocket('127.0.0.1', 443)[2]]);
 
+/* ---------- Bang-Prüfung (4.19): welche Suchadressen aussagekräftig sind, privates bleibt zu, kaputte werden markiert ---------- */
+$pb = function (string $u, string $x = ''): array { $r = smBangProbe(['u' => $u, 'x' => $x, 'd' => 'example.org']) ?? []; return [$r['u'] ?? '', $r['judge'] ?? null]; };
+same('Bang-Prüfung: Suchadresse mit ?q=', ['https://example.org/s?q=test', true], $pb('https://example.org/s?q={q}#x'));
+same('Bang-Prüfung: /search/… im Pfad zählt', ['https://example.org/search/test', true], $pb('https://example.org/search/{q}'));
+same('Bang-Prüfung: Begriff als Seitenname sagt nichts aus', ['https://example.org/test', false], $pb('https://example.org/{q}'));
+same('Bang-Prüfung: Nummern sagen nichts aus', ['https://example.org/p?id=test', false], $pb('https://example.org/p?id={q}'));
+same('Bang-Prüfung: Bang mit Muster nimmt die Startseite', ['https://example.org/', false], $pb('https://example.org/$1/$2', '(a) (b)'));
+same('Bang-Prüfung: interne Suche wird nicht abgerufen', ['', null], $pb('/search?q={q}'));
+$jobs = [['u' => 'https://127.0.0.1/'], ['u' => 'https://192.168.1.1/x'], ['u' => 'https://nas.local/'], ['u' => 'ftp://example.org/'], ['u' => 'https://example.org:22/'], ['u' => 'https://[::1]/']];
+$seen = [];
+smNetProbe(function () use (&$jobs) { return array_shift($jobs); }, function (array $j, int $st, string $err) use (&$seen) { $seen[] = $st . $err; }, ['budget' => 5]);
+same('Bang-Prüfung: private Ziele, fremde Ports und Protokolle bleiben zu', ['0blocked', '0blocked', '0blocked', '0scheme', '0port', '0blocked'], $seen);
+$bt = (string)smQ("SELECT t FROM bang_list WHERE t = main AND u LIKE 'https://%?%={q}%' AND x = '' ORDER BY t LIMIT 1 OFFSET 40")->fetchColumn();
+smQ('INSERT OR REPLACE INTO bang_broken (t, status, at) VALUES (?, 404, 1)', [$bt]);
+same('Bang-Prüfung: Filter „Suche nicht gefunden“ zeigt genau die markierten', [[$bt, 404]], array_map(function ($r) { return [$r['t'], $r['broken']]; }, smBangSearch('', $acct, 'mine', 'broken')['rows']));
+check('Bang-Prüfung: markiert heißt nicht gelöscht', smBangFind($bt, $acct) !== null);
+smQ('DELETE FROM bang_broken');
+
 /* ---------- Komplettsicherung: Schnipsel und Bilder-Sammlungen (ab 4.18) sind dabei ---------- */
 foreach (['users', 'notes', 'picsets'] as $tab) smQ('DELETE FROM ' . $tab);
 smQ('INSERT INTO users (id, name, pass, is_admin, created_at) VALUES (1, ?, ?, 1, ?)', ['Admin', password_hash('geheim-123', PASSWORD_BCRYPT), time()]);

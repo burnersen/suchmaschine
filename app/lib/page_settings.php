@@ -175,8 +175,10 @@ function smPageSettings(array $me, bool $post, string $adminTab = ''): void
                     $ok = t('Bang-Liste aktualisiert: %d Bangs, %d neu, %d weggefallen.', (int)($u['n'] ?? 0), (int)($u['add'] ?? 0), (int)($u['del'] ?? 0));
                 } else {
                     @set_time_limit(120);
-                    [$n, $bad] = smBangCheck(60);
-                    $ok = t('%d Domains geprüft, davon %d gerade nicht erreichbar.', $n, $bad);
+                    if (!empty($_POST['json'])) smServeBangCheckAll((int)($_POST['since'] ?? 0));   // Knopf mit Fortschritt (app.js)
+                    $r = smBangCheck(3000, 20, 0, 40);                                              // ohne JavaScript: eine Portion
+                    $err = $r['err'];
+                    $ok = t('%d Domains geprüft, davon %d gerade nicht erreichbar.', $r['n'], $r['bad']);
                     if (($m = smBangAutoSweep()) > 0) $ok .= ' ' . t('%d Bangs automatisch gelöscht.', $m);
                 }
                 break;

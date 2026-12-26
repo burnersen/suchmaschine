@@ -1802,3 +1802,7 @@ a.witem { text-decoration: none; }
 @media (max-width: 640px) { .seg span { padding: 6px 8px; } .form .seg { width: 100%; } .form .seg--small { width: auto; } }
 /* 4.18.0: Reiter der Suche am Handy: Platz für die Pfeile, nichts angeschnitten */
 @media (max-width: 999px) { .tabs__inner { padding-left: 14px; padding-right: 14px; scroll-padding: 0 14px; } }
+/* 4.19.0: „Alle prüfen“ bei den Bangs */
+.bangcheck { margin-top: 14px; }
+.bangcheck .meter { width: 100%; }
+.bangcheck p { margin: 6px 0 0; }

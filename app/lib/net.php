@@ -37,12 +37,19 @@ function smNetIpPublic(string $ip): bool
     return smPublicIp((string)inet_ntop($bin));
 }
 
+/** Verrät schon der Name (oder die nackte Adresse), dass das Ziel nicht öffentlich ist? */
+function smNetNamePrivate(string $h): bool
+{
+    if (filter_var($h, FILTER_VALIDATE_IP)) return !smNetIpPublic($h);
+    return $h === '' || $h === 'localhost' || strpos($h, '.') === false || preg_match('/\.(local|localhost|internal|lan|home|intranet|corp)$/', $h) === 1;
+}
+
 /** Name → ['state' => ok|private|nx, 'ip' => erste Adresse, 'ips' => alle]. Alle Adressen müssen öffentlich sein. */
 function smNetHost(string $host): array
 {
     $h = strtolower(trim($host, '[]'));
     if (filter_var($h, FILTER_VALIDATE_IP)) return smNetIpPublic($h) ? ['state' => 'ok', 'ip' => $h, 'ips' => [$h]] : ['state' => 'private', 'ip' => '', 'ips' => []];
-    if ($h === '' || $h === 'localhost' || strpos($h, '.') === false || preg_match('/\.(local|localhost|internal|lan|home|intranet|corp)$/', $h)) return ['state' => 'private', 'ip' => '', 'ips' => []];
+    if (smNetNamePrivate($h)) return ['state' => 'private', 'ip' => '', 'ips' => []];
     $h = smNetAscii($h);
     $all = @gethostbynamel($h) ?: [];
     if (function_exists('dns_get_record')) {
@@ -278,6 +285,87 @@ function smNetCheckMany(array $urls, int $timeout = 8): array
     return array_values($res);
 }
 
+/** Namen beim Abrufen von curl auflösen lassen (viele gleichzeitig) und das Ziel trotzdem vor der Anfrage prüfen? Geht ab PHP 8.4. */
+function smNetFastDns(): bool
+{
+    if (!defined('CURLOPT_PREREQFUNCTION') || !function_exists('curl_version')) return false;
+    $v = curl_version();
+    return (bool)(($v['features'] ?? 0) & CURL_VERSION_ASYNCHDNS) && ($v['version_number'] ?? 0) >= 0x075000;
+}
+
+/**
+ * Sehr viele Adressen nur kurz antippen: Kommt eine Antwort, und welche? Weiterleitungen werden nicht verfolgt.
+ * Rollendes Fenster: Sobald eine Antwort da ist, rückt die nächste Adresse nach, so hält eine lahme Seite die anderen nicht auf.
+ * $next() liefert die nächste Aufgabe ['u' => Adresse, 'get' => bool, …] oder null (gerade keine), $done($aufgabe, $status, $fehler, $verbunden) nimmt das Ergebnis an und
+ * darf neue Aufgaben bereitstellen. $o: window (gleichzeitig), host (gleichzeitig je Rechner), connect und timeout (Sekunden), budget (Sekunden, danach wird alles
+ * Offene ohne Ergebnis verworfen).
+ */
+function smNetProbe(callable $next, callable $done, array $o = []): void
+{
+    $o += ['window' => 40, 'host' => 4, 'connect' => 4, 'timeout' => 6, 'budget' => 20];
+    $fast = smNetFastDns();
+    $end = microtime(true) + (float)$o['budget'];
+    $mh = curl_multi_init();
+    $run = [];      // Nummer => [Handle, Aufgabe, Rechner]
+    $busy = [];     // Rechner => laufende Abrufe
+    $wait = [];     // zurückgestellt, weil der Rechner gerade genug zu tun hat
+    $host = function (array $j): string { return strtolower((string)parse_url($j['u'], PHP_URL_HOST)); };
+    while (true) {
+        $now = microtime(true);
+        // Nachrücken lassen
+        while ($now < $end && count($run) < $o['window']) {
+            $j = null;
+            foreach ($wait as $k => $w) if (($busy[$host($w)] ?? 0) < $o['host']) { $j = $w; unset($wait[$k]); break; }
+            if ($j === null) {
+                if (count($wait) > 1000) break;
+                $j = $next();
+                if ($j === null) break;
+                if (($busy[$host($j)] ?? 0) >= $o['host']) { $wait[] = $j; continue; }
+            }
+            $opt = [];
+            if ($fast) {
+                $p = parse_url($j['u']);
+                $h = strtolower((string)($p['host'] ?? ''));
+                $err = !$p || $h === '' || !in_array(strtolower($p['scheme'] ?? ''), ['http', 'https'], true) || isset($p['user']) || isset($p['pass']) ? 'scheme'
+                    : (!in_array((int)($p['port'] ?? (strtolower($p['scheme']) === 'https' ? 443 : 80)), SM_NET_PORTS, true) ? 'port'
+                    : (smNetNamePrivate(trim($h, '[]')) ? 'blocked' : (smNetIsSelf($p) ? 'self' : '')));
+                // Die Verbindung steht, aber es ist noch nichts gesendet: nur bei einer öffentlichen Adresse weitermachen
+                $opt[CURLOPT_PREREQFUNCTION] = function ($c, string $ip) { return smNetIpPublic(trim($ip, '[]')) ? CURL_PREREQFUNC_OK : CURL_PREREQFUNC_ABORT; };
+            } else {
+                [$err, $p, $ip] = smNetPrepare($j['u']);
+                if ($err === '') $opt[CURLOPT_RESOLVE] = [smNetAscii(trim((string)$p['host'], '[]')) . ':' . (int)($p['port'] ?? (strtolower($p['scheme']) === 'https' ? 443 : 80)) . ':' . (strpos($ip, ':') !== false ? '[' . $ip . ']' : $ip)];
+            }
+            if ($err !== '') { $done($j, 0, $err, false); $now = microtime(true); continue; }
+            $ch = curl_init($j['u']);
+            curl_setopt_array($ch, $opt + [
+                CURLOPT_NOBODY => empty($j['get']), CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => $o['connect'], CURLOPT_TIMEOUT => $o['timeout'],
+                CURLOPT_USERAGENT => SM_NET_UA, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'Accept-Language: de-DE,de;q=0.9,en;q=0.6'],
+                CURLOPT_WRITEFUNCTION => function () { return 0; },   // der Inhalt interessiert nicht: nach dem Kopf ist Schluss
+            ]);
+            curl_multi_add_handle($mh, $ch);
+            $run[(int)$ch] = [$ch, $j, $host($j)];
+            $busy[$host($j)] = ($busy[$host($j)] ?? 0) + 1;
+        }
+        if (!$run && !$wait || $now >= $end) break;
+        curl_multi_exec($mh, $active);
+        while ($info = curl_multi_info_read($mh)) {
+            $ch = $info['handle'];
+            [, $j, $h] = $run[(int)$ch];
+            unset($run[(int)$ch]);
+            $busy[$h]--;
+            $st = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $no = (int)$info['result'];
+            $up = curl_getinfo($ch, CURLINFO_APPCONNECT_TIME) > 0;
+            curl_multi_remove_handle($mh, $ch);
+            $done($j, $st, $st > 0 ? '' : ($no === 42 ? 'blocked' : ($no === 6 ? 'nx' : ($no === 28 ? 'timeout' : ($no === 60 || $no === 51 || $no === 35 ? 'tls' : 'connect')))), $up);
+        }
+        if ($run) curl_multi_select($mh, 0.2);
+    }
+    foreach ($run as $r) curl_multi_remove_handle($mh, $r[0]);
+    curl_multi_close($mh);
+}
+
 /** Verständlicher Text zu einem Fehlercode aus smNetOnce */
 function smNetErrText(string $e): string
 {
@@ -339,7 +427,7 @@ function smFetchJson(string $url, int $ttl, int $timeout = 5): ?array
     ]);
     $body = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
+    if (PHP_VERSION_ID < 80000) curl_close($ch);
     $d = $status === 200 ? json_decode((string)$body, true) : null;
     if (!is_array($d)) return null;
     smCacheSet($ck, $d, $ttl);

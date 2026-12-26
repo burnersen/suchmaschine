@@ -44,7 +44,7 @@ function smHttpGet(string $url, int $max): string
     ]);
     $body = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
+    if (PHP_VERSION_ID < 80000) curl_close($ch);
     if ($body === false || $status !== 200) throw new RuntimeException(t('GitHub ist gerade nicht erreichbar (HTTP %d).', $status));
     return (string)$body;
 }
@@ -316,7 +316,7 @@ function smProtectionCheck(bool $force = false): array
             CURLOPT_FOLLOWLOCATION => false, CURLOPT_USERAGENT => 'Suchmaschine-Selbsttest']);
         $body = trim((string)curl_exec($ch));
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) curl_close($ch);
         if ($status === 0) { $res['ok'] = null; break; }
         if ($status === 200 && (!$php || $body !== '')) { $res = ['ok' => false, 'at' => time(), 'leak' => $f === 'app/lib/db.php' ? 'app/' : 'data/']; break; }
     }

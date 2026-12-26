@@ -2,7 +2,7 @@
 /* Suchmaschine – Datenordner, Datenbank (SQLite), Einstellungen, Cache, Zähler */
 defined('SM_VERSION') || exit;
 
-define('SM_SCHEMA', 12);
+define('SM_SCHEMA', 13);
 
 function smFatal(string $msg): void
 {
@@ -237,6 +237,10 @@ function smMigrate(PDO $pdo, int $from): void
         $pdo->exec("CREATE TABLE IF NOT EXISTS pl_items (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL, pos INTEGER NOT NULL,
             url TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '', added INTEGER NOT NULL)");
         $pdo->exec('CREATE INDEX IF NOT EXISTS pl_items_list ON pl_items (list_id, pos)');
+    }
+    if ($from < 13) {
+        // 4.19: Bangs, deren Suchadresse „nicht gefunden“ (404 oder 410) meldet, obwohl die Domain antwortet
+        $pdo->exec("CREATE TABLE IF NOT EXISTS bang_broken (t TEXT PRIMARY KEY, status INTEGER NOT NULL, at INTEGER NOT NULL)");
     }
     $pdo->exec('PRAGMA user_version = ' . SM_SCHEMA);
     $pdo->commit();
