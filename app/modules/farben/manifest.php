@@ -9,6 +9,7 @@ return [
     'kw'      => 'farbe hex rgb hsl kontrast wcag palette',
     'bangs'   => ['farbe' => '', 'color' => ''],
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

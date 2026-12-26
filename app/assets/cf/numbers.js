@@ -316,7 +316,22 @@ function detect(input, lang) {
     return out;
 }
 
+/**
+ * Geldbetrag, wie Menschen ihn tippen: 12,5 · 12.50 · 1.234,50 · 1,234.50 · 1.234 (Tausenderpunkt) · 50 €
+ * Leer = null, unverständlich, null oder zu groß für eine Überweisung = NaN. Nie raten: lieber NaN und nachfragen.
+ */
+function amount(s) {
+    const t = String(s == null ? '' : s).replace(/€|EUR|Euro/gi, '').replace(/[\s'’]/g, '');
+    if (!t) return null;
+    let v = NaN;
+    if (/^\d+([.,]\d{1,2})?$/.test(t)) v = +t.replace(',', '.');
+    else if (/^[1-9]\d{0,2}(\.\d{3})+(,\d{1,2})?$/.test(t)) v = +t.replace(/\./g, '').replace(',', '.');
+    else if (/^[1-9]\d{0,2}(,\d{3})+(\.\d{1,2})?$/.test(t)) v = +t.replace(/,/g, '');
+    return v >= 0.01 && v <= 999999999.99 ? v : NaN;
+}
+
 CF.Num = {
+    amount,
     digitsOnly, gtinCheck, gtinValid, gtinComplete, isbn10Check, isbn10Valid, isbn10To13, isbn13To10, isbnPretty,
     issnCheck, issnValid, issnToEan, eanToIssn, pznCheck, pznValid, luhnValid, luhnCheck,
     ibanValid, ibanFormat, ibanClean, upcEToA, upcAToE, gs1Prefix, detect,

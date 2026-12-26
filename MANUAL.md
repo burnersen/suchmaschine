@@ -449,7 +449,7 @@ The files in `app/` do nothing when opened directly, everything runs through `in
 
 ### Who may use which tool?
 
-Under *Admin → Tools* the administrator sets every tool to **public** (every visitor), **accounts only** or **off**. A recommendation with a short reason is preselected: tools that run entirely in the browser are public, tools that fetch other sites through your server (DNS, WHOIS, SSL, headers, link checker …) are for accounts only. Short links, text snippets and “Big images” store data in the account and therefore always need a sign-in. “Off” removes a tool including its shortcut and instant answer for everyone and survives updates.
+Under *Admin → Tools* the administrator sets every tool to **public** (every visitor), **accounts only** or **off**. A recommendation with a short reason is preselected: tools that run entirely in the browser are public, tools that fetch other sites through your server (DNS, WHOIS, SSL, headers, link checker …) are for accounts only. Short links, text snippets and “Big images” store data in the account and therefore always need a sign-in. “Off” removes a tool including its shortcut and instant answer for everyone and survives updates. The **Tidy up** button switches off 30 rarely used tools at once, and back on, while the instant answers in the search box stay.
 
 ## Building it yourself
 

@@ -202,7 +202,7 @@ CF.resultCard = (text, meta, opts) => {
         case 'sms': acts.append(btn(T('SMS schreiben'), 'btn-primary', () => { location.href = 'sms:' + d.num + (d.body ? (/iPhone|iPad/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(d.body) : ''); }, 'sms')); break;
         case 'email': acts.append(btn(T('E-Mail schreiben'), 'btn-primary', () => { location.href = d.href; }, 'mail')); break;
         case 'girocode': acts.append(btn(T('IBAN kopieren'), 'btn-primary', () => CF.copy(d.iban), 'copy')); break;
-        case 'number': acts.append(btn(T('Im Nummern-Detektiv'), 'btn-second', () => CF.go('nummern', { q: text }), 'hash')); break;
+        case 'number': if (CF.has('nummern')) acts.append(btn(T('Im Nummern-Detektiv'), 'btn-second', () => CF.go('nummern', { q: text }), 'hash')); break;
     }
     const sq = CF.searchQuery(text, p);
     if (sq) acts.prepend(btn(T('Suchen'), acts.querySelector('.btn-primary') ? 'btn-second' : 'btn-primary', () => CF.searchFor(sq), 'search', { title: sq }));

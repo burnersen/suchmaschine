@@ -9,6 +9,7 @@ return [
     'kw'     => 'dns mx txt spf dmarc nameserver',
     'bangs'  => ['dns' => 'q'],
     'access' => 'login',
+    'rare'    => true,
     'advice' => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',
     'app'     => true,
     'uses'    => ['kit/net'],

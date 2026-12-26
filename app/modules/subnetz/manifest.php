@@ -8,6 +8,7 @@ return [
     'order'   => 110,
     'kw'      => 'subnetz cidr netzmaske ipv4 ipv6 broadcast',
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

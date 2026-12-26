@@ -36,6 +36,7 @@ CF.EN = {
     'Alle kopieren': 'Copy all',
     'Als Code 39 (PZN)': 'As Code 39 (PZN)',
     'Als GiroCode erstellen': 'Create as GiroCode',
+    'Den Betrag verstehe ich nicht. Bitte so eintragen: 1234,50': 'I do not understand the amount. Please enter it like this: 1234.50',
     'amazon.de': 'amazon.de',
     'An': 'To',
     'Anbieter': 'Issuer',

@@ -9,6 +9,7 @@ return [
     'kw'      => 'weltzeit zeitzone uhrzeit new york tokio meeting',
     'bangs'   => ['tz' => '', 'zeitzone' => ''],
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

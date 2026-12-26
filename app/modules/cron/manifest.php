@@ -9,6 +9,7 @@ return [
     'kw'      => 'cron crontab zeitplan erklären',
     'bangs'   => ['cron' => 'text'],
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

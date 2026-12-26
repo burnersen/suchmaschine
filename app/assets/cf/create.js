@@ -33,7 +33,7 @@ async function generate(text, format, design) {
     if (format === 'QRCode') {
         const st = Object.assign({}, design);
         let ecl = st.ecl || 'M';
-        if (st.logo && st.logo.src && (ecl === 'L' || ecl === 'M')) ecl = 'H';
+        if (st.logo && st.logo.src) ecl = 'H';
         const q = CF.QR.encode(text, { ecl, boost: true, eci: !!st.eci });
         const r = CF.Render.qr(q, st);
         return { svg: r.svg, W: r.W, H: r.H, kind: 'qr', qr: q, modules: q.size, quiet: st.margin,
@@ -59,5 +59,11 @@ async function generate(text, format, design) {
     return { svg: r.svg, W: r.W, H: r.H, kind: 'linear', bars: code, modules: code.modules.length, info: CF.Bars.FORMATS[format].name + ' · ' + code.modules.length + ' ' + T('Module') + (code.value !== text ? ' · ' + T('Prüfziffer ergänzt: %s', code.value) : '') };
 }
 CF.generate = generate;
+
+/** Adresse für einen Link-Code: ohne „https://“ zeigt das Handy nur Text statt eines Links. „example.org:8080“ ist eine Adresse, kein Protokoll. */
+const HOST = /^(localhost|[^\s\/:?#]+\.[^\s\/:?#]+)(:\d+)?([\/?#]|$)/i;
+CF.webLink = s => { const u = String(s || '').trim(); return u && (HOST.test(u) || !/^[a-z][a-z0-9+.\-]*:/i.test(u)) ? 'https://' + u : u; };
+/** Dasselbe für Felder, in denen auch einfacher Text stehen darf: nur ergänzen, was klar nach einer Adresse aussieht */
+CF.maybeLink = s => (/^([\w\-]+\.)+[a-z]{2,}(:\d+)?([\/?#]\S*)?$/i.test(String(s || '').trim()) ? CF.webLink(s) : String(s || '').trim());
 CF.FORMAT_GROUPS = FORMAT_GROUPS;
 })();

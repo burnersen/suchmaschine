@@ -9,10 +9,12 @@ const { el, fill, btn, T, field, input, select, MATRIX, FORMAT_GROUPS, generate 
 const esc = s => String(s || '').replace(/([\\;,:"])/g, '\\$1');
 const vesc = s => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
 const icsDate = (d, t) => (d ? d.replace(/-/g, '') + (t ? 'T' + t.replace(':', '') + '00' : '') : '');
+/** Breiten- oder Längengrad mit Komma oder Punkt, außerhalb von ±max oder unverständlich = null */
+const coord = (s, max) => { const t = String(s || '').trim().replace(',', '.'); return /^[-+]?\d+(\.\d+)?$/.test(t) && Math.abs(+t) <= max ? +t : null; };
 
 const TEMPLATES = {
     text: { name: 'Text', icon: 'text', fields: [['t', 'Text', 'area']], build: v => v.t || '' },
-    url: { name: 'Link', icon: 'link', fields: [['u', 'Adresse', 'url', 'https://']], build: v => { const u = (v.u || '').trim(); return u && !/^[a-z][a-z0-9+.\-]*:/i.test(u) ? 'https://' + u : u; } },
+    url: { name: 'Link', icon: 'link', fields: [['u', 'Adresse', 'url', 'https://']], build: v => CF.webLink(v.u) },
     wifi: { name: 'WLAN', icon: 'wifi', fields: [['s', 'Netzwerkname (SSID)'], ['p', 'Passwort', 'password'], ['e', 'Verschlüsselung', 'select', [['WPA', 'WPA/WPA2/WPA3'], ['WEP', 'WEP (alt)'], ['nopass', 'Keine']]], ['h', 'Verstecktes Netzwerk', 'check']],
         build: v => v.s ? 'WIFI:T:' + (v.e || 'WPA') + ';S:' + esc(v.s) + ';' + (v.e !== 'nopass' && v.p ? 'P:' + esc(v.p) + ';' : '') + (v.h ? 'H:true;' : '') + ';' : '' },
     vcard: { name: 'Kontakt', icon: 'user', fields: [['fn', 'Vorname'], ['ln', 'Nachname'], ['org', 'Firma'], ['title', 'Funktion'], ['tel', 'Telefon', 'tel'], ['mob', 'Mobil', 'tel'], ['mail', 'E-Mail', 'email'], ['web', 'Webseite', 'url'], ['street', 'Straße'], ['zip', 'PLZ'], ['city', 'Ort'], ['country', 'Land'], ['note', 'Notiz', 'area']],
@@ -45,14 +47,16 @@ const TEMPLATES = {
             return L.join('\r\n');
         } },
     geo: { name: 'Ort', icon: 'pin', fields: [['lat', 'Breitengrad', 'num', '52.5200'], ['lon', 'Längengrad', 'num', '13.4050'], ['q', 'Bezeichnung (optional)']],
-        build: v => (v.lat && v.lon && isFinite(+v.lat) && isFinite(+v.lon)) ? 'geo:' + (+v.lat) + ',' + (+v.lon) + (v.q ? '?q=' + encodeURIComponent(v.q) : '') : '' },
+        build: v => { const a = coord(v.lat, 90), b = coord(v.lon, 180); return a !== null && b !== null ? 'geo:' + a + ',' + b + (v.q ? '?q=' + encodeURIComponent(v.q) : '') : ''; },
+        check: v => ((v.lat && coord(v.lat, 90) === null) || (v.lon && coord(v.lon, 180) === null) ? 'Breitengrad von -90 bis 90 und Längengrad von -180 bis 180 eintragen, zum Beispiel 52,52 und 13,405.' : '') },
     girocode: { name: 'GiroCode', icon: 'bank', fields: [['name', 'Empfänger'], ['iban', 'IBAN', 'text', 'DE…'], ['bic', 'BIC (optional)'], ['amount', 'Betrag in Euro (optional)', 'num'], ['purpose', 'Verwendungszweck']],
         build: v => {
-            if (!v.name || !v.iban) return '';
-            const amt = v.amount ? (+String(v.amount).replace(',', '.')).toFixed(2) : '';
-            return ['BCD', '002', '1', 'SCT', (v.bic || '').toUpperCase().replace(/\s/g, ''), v.name.slice(0, 70), CF.Num.ibanClean(v.iban), amt && +amt > 0 ? 'EUR' + amt : '', '', '', (v.purpose || '').slice(0, 140), ''].join('\n').replace(/\n+$/, '');
+            const amt = CF.Num.amount(v.amount);
+            if (!v.name || !v.iban || Number.isNaN(amt)) return '';   // unklarer Betrag: lieber kein Code als einer ohne oder mit falschem Betrag
+            return ['BCD', '002', '1', 'SCT', (v.bic || '').toUpperCase().replace(/\s/g, ''), v.name.slice(0, 70), CF.Num.ibanClean(v.iban), amt ? 'EUR' + amt.toFixed(2) : '', '', '', (v.purpose || '').slice(0, 140), ''].join('\n').replace(/\n+$/, '');
         },
-        check: v => (v.iban && !CF.Num.ibanValid(v.iban) ? 'Die IBAN ist ungültig (Prüfsumme falsch).' : '') },
+        note: v => { const amt = CF.Num.amount(v.amount); return amt ? T('Betrag: %s', amt.toLocaleString(CF.locale(), { style: 'currency', currency: 'EUR' })) : ''; },
+        check: v => (Number.isNaN(CF.Num.amount(v.amount)) ? 'Den Betrag verstehe ich nicht. Bitte so eintragen: 1234,50' : v.iban && !CF.Num.ibanValid(v.iban) ? 'Die IBAN ist ungültig (Prüfsumme falsch).' : '') },
     dyn: { name: 'Dynamisch', icon: 'refresh', fields: [], build: v => v.short || '' },
     otp: { name: '2FA-Schlüssel', icon: 'key', fields: [['issuer', 'Dienst (z. B. Nextcloud)'], ['account', 'Konto (z. B. name@example.org)'], ['secret', 'Geheimer Schlüssel (Base32)', 'text', 'JBSWY3DPEHPK3PXP'],
         ['digits', 'Stellen', 'select', [['6', '6'], ['8', '8']]], ['period', 'Gültig (Sekunden)', 'select', [['30', '30'], ['60', '60']]]],
@@ -82,8 +86,8 @@ const PRESETS = [
     { id: 'modern', name: 'Modern', st: { fg: '#4f46e5', bg: '#ffffff', gradient: { type: 'linear', c1: '#06b6d4', c2: '#7c3aed', angle: 45 }, dots: 'rounded', eyeFrame: 'rounded', eyeBall: 'rounded', eyeColor: '' } },
     { id: 'dots', name: 'Punkte', st: { fg: '#111827', bg: '#ffffff', gradient: null, dots: 'dots', eyeFrame: 'circle', eyeBall: 'circle', eyeColor: '#e11d48' } },
     { id: 'leaf', name: 'Blatt', st: { fg: '#065f46', bg: '#ecfdf5', gradient: { type: 'radial', c1: '#059669', c2: '#064e3b' }, dots: 'classy', eyeFrame: 'leaf', eyeBall: 'leaf', eyeColor: '' } },
-    { id: 'neon', name: 'Neon', st: { fg: '#22d3ee', bg: '#0b1020', gradient: { type: 'linear', c1: '#22d3ee', c2: '#e879f9', angle: 135 }, dots: 'dots', eyeFrame: 'rounded', eyeBall: 'circle', eyeColor: '' } },
-    { id: 'sunset', name: 'Sunset', st: { fg: '#ea580c', bg: '#fff7ed', gradient: { type: 'linear', c1: '#f43f5e', c2: '#f59e0b', angle: 90 }, dots: 'diamond', eyeFrame: 'rounded', eyeBall: 'diamond', eyeColor: '' } },
+    { id: 'neon', name: 'Neon', st: { fg: '#22d3ee', bg: '#0b1020', gradient: { type: 'linear', c1: '#22d3ee', c2: '#e879f9', angle: 135 }, dots: 'rounded', eyeFrame: 'rounded', eyeBall: 'circle', eyeColor: '' } },
+    { id: 'sunset', name: 'Sunset', st: { fg: '#ea580c', bg: '#fff7ed', gradient: { type: 'linear', c1: '#be123c', c2: '#c2410c', angle: 90 }, dots: 'diamond', eyeFrame: 'rounded', eyeBall: 'rounded', eyeColor: '' } },
     { id: 'mono', name: 'Minimal', st: { fg: '#000000', bg: '#ffffff', gradient: null, dots: 'pixel', eyeFrame: 'dots', eyeBall: 'square', eyeColor: '' } },
 ];
 const DOT_STYLES = [['square', 'Eckig'], ['rounded', 'Fließend'], ['dots', 'Punkte'], ['classy', 'Elegant'], ['diamond', 'Raute'], ['pixel', 'Pixel']];
@@ -193,7 +197,7 @@ function normalize(s, format) {
     return s;
 }
 
-function verdict(res, gen, format) {
+function verdict(res, gen, format, colors) {
     const passed = res.filter(r => r.ok).length;
     const score = Math.round(passed / res.length * 100);
     const get = id => (res.find(r => r.id === id) || {}).ok;
@@ -202,6 +206,13 @@ function verdict(res, gen, format) {
     else if (score >= 85) { label = T('Sehr robust'); kind = 'ok'; }
     else if (score >= 60) { label = T('Gut lesbar'); kind = 'ok'; }
     else { label = T('Empfindlich'); kind = 'warn'; }
+    // Die eingebaute Engine liest mehr als manche Kamera-App: heller Code auf dunklem Grund und blasse Farben nie als „robust“ durchwinken
+    let hint = '';
+    if (kind !== 'danger' && colors) {
+        if (colors.inverse) hint = T('Heller Code auf dunklem Grund: Manche Kamera-Apps lesen das nicht. Sicher ist dunkel auf hell.');
+        else if (colors.ratio < 2.2) hint = T('Wenig Kontrast: Manche Kamera-Apps lesen das nicht. Dunklere Farbe oder hellerer Hintergrund hilft.');
+        if (hint) { label = T('Empfindlich'); kind = 'warn'; }
+    }
     // Druckgröße: Modulgröße in mm je nach Testergebnis
     let size = '';
     if (get('clean')) {
@@ -222,7 +233,7 @@ function verdict(res, gen, format) {
             size = T('Druckgröße ab ca. %s cm Kantenlänge, aus bis zu ca. %s cm lesbar.', cm.toFixed(1).replace('.', CF.lang === 'en' ? '.' : ','), Math.round(cm * 10));
         }
     }
-    return { passed, score, label, kind, size };
+    return { passed, score, label, kind, size, hint };
 }
 
 /* ---------- Ansicht: Erstellen ---------- */
@@ -381,15 +392,24 @@ CF.views.qr = {
                 return el('button', { type: 'button', class: 'preset', onclick: () => { Object.assign(design, JSON.parse(JSON.stringify(p.st))); saveDesign(); renderDesign(); update(); } }, sw, el('span', { text: T(p.name) }));
             }));
             const grad = design.gradient || { type: 'linear', c1: '#06b6d4', c2: '#7c3aed', angle: 45 };
+            const gradSwitch = CF.toggle(T('Farbverlauf'), !!design.gradient, c => { design.gradient = c ? grad : null; saveDesign(); renderDesign(); update(); });
+            const gradBox = design.gradient ? el('div', { class: 'grid3' },
+                field(T('Von'), CF.colorField(grad.c1, c => { grad.c1 = c; saveDesign(); update(); })),
+                field(T('Nach'), CF.colorField(grad.c2, c => { grad.c2 = c; saveDesign(); update(); })),
+                field(T('Art'), select([['linear', T('Linear')], ['radial', T('Kreisförmig')]], grad.type, v => { grad.type = v; saveDesign(); update(); }))) : null;
+            const eyeReset = btn(T('wie Punkte'), 'btn-ghost btn-sm', () => { design.eyeColor = ''; saveDesign(); renderDesign(); update(); });
+            eyeReset.hidden = !design.eyeColor;
+            const eyeField = qr ? CF.colorField(design.eyeColor || design.fg, c => { design.eyeColor = c; eyeReset.hidden = false; saveDesign(); update(); }) : null;
             const colors = el('div', { class: 'stack' },
                 el('div', { class: 'grid2' },
-                    field(T('Vordergrund'), CF.colorField(design.fg, c => { design.fg = c; if (design.gradient) design.gradient = null; saveDesign(); renderDesign(); update(); })),
+                    field(T('Vordergrund'), CF.colorField(design.fg, c => {
+                        // Nicht neu aufbauen: sonst schließt sich beim Ziehen die Farbauswahl des Browsers
+                        design.fg = c; design.gradient = null; gradSwitch.querySelector('input').checked = false; if (gradBox) gradBox.hidden = true;
+                        if (!design.eyeColor && eyeField) eyeField.setValue(c);
+                        saveDesign(); update();
+                    })),
                     field(T('Hintergrund'), CF.colorField(design.bg, c => { design.bg = c; saveDesign(); update(); }))),
-                CF.toggle(T('Farbverlauf'), !!design.gradient, c => { design.gradient = c ? grad : null; saveDesign(); renderDesign(); update(); }),
-                design.gradient ? el('div', { class: 'grid3' },
-                    field(T('Von'), CF.colorField(grad.c1, c => { design.gradient.c1 = c; saveDesign(); update(); })),
-                    field(T('Nach'), CF.colorField(grad.c2, c => { design.gradient.c2 = c; saveDesign(); update(); })),
-                    field(T('Art'), select([['linear', T('Linear')], ['radial', T('Kreisförmig')]], grad.type, v => { design.gradient.type = v; saveDesign(); update(); }))) : null,
+                gradSwitch, gradBox,
                 CF.toggle(T('Transparenter Hintergrund'), !!design.transparent, c => { design.transparent = c; saveDesign(); update(); }));
             const logoInfo = el('div', { class: 'small muted' });
             const logo = el('div', { class: 'stack' },
@@ -426,8 +446,7 @@ CF.views.qr = {
                     el('div', { class: 'grid2' },
                         el('div', {}, el('div', { class: 'small muted', style: { marginBottom: '.4rem' }, text: T('Ecken außen') }), styleGrid(EYE_FRAMES, 'eyeFrame', 'frame')),
                         el('div', {}, el('div', { class: 'small muted', style: { marginBottom: '.4rem' }, text: T('Ecken innen') }), styleGrid(EYE_BALLS, 'eyeBall', 'ball'))),
-                    field(T('Eigene Farbe für die Ecken'), el('div', { class: 'row nw' }, CF.colorField(design.eyeColor || design.fg, c => { design.eyeColor = c; saveDesign(); update(); }),
-                        design.eyeColor ? btn(T('wie Punkte'), 'btn-ghost btn-sm', () => { design.eyeColor = ''; saveDesign(); renderDesign(); update(); }) : null)),
+                    field(T('Eigene Farbe für die Ecken'), el('div', { class: 'row nw' }, eyeField, eyeReset)),
                     colors,
                     el('div', {}, el('div', { class: 'small muted', style: { marginBottom: '.4rem' }, text: T('Logo in der Mitte') }), logo),
                     el('div', {}, el('div', { class: 'small muted', style: { marginBottom: '.4rem' }, text: T('Rahmen mit Text') }), frameBox),
@@ -455,7 +474,7 @@ CF.views.qr = {
             const warn = !CF.isLinear(format) && t.check ? t.check(values[tpl] || {}) : '';
             if (!text) {
                 current = null;
-                fill(preview, el('div', { class: 'err', style: { color: '#64748b' }, text: T('Gib links einen Inhalt ein, die Vorschau erscheint sofort.') }));
+                fill(preview, el('div', { class: 'err', style: { color: '#64748b' }, text: warn ? T(warn) : T('Gib einen Inhalt ein, die Vorschau erscheint sofort.') }));
                 info.textContent = '';
                 fill(testBox); renderExport();
                 return;
@@ -466,7 +485,8 @@ CF.views.qr = {
                 current.text = text;
                 if (token !== testToken) return;
                 preview.innerHTML = current.svg;
-                info.textContent = current.info;
+                const note = !CF.isLinear(format) && t.note ? t.note(values[tpl] || {}) : '';
+                info.textContent = (note ? note + ' · ' : '') + current.info;
             } catch (e) {
                 current = null;
                 const m = e.code === 'too_long' ? T('Der Inhalt ist zu lang für einen QR-Code (höchstens etwa 2.900 Bytes).') : (e.tpl ? T(e.tpl, ...(e.args || [])) : T(e.message || String(e)));
@@ -482,10 +502,11 @@ CF.views.qr = {
                 await CF.Engine.ready();
                 const res = await readTest(current, text, format);
                 if (token !== testToken) return;
-                const v = verdict(res, current, format);
+                const v = verdict(res, current, format, current.kind === 'linear' ? CF.Render.contrast({ fg: design.barFg, bg: design.barBg, transparent: design.transparent }) : CF.Render.contrast(current.kind === 'qr' ? design : Object.assign({}, design, { eyeColor: '' })));
                 fill(testBox, warn ? CF.msg('warn', T(warn)) : null,
                     el('div', { class: 'verdict' }, el('div', { class: 'score', text: v.score + ' %' }), el('div', { class: 'grow' }, el('b', { text: v.label }), el('div', { class: 'meter', style: { marginTop: '.35rem' } }, el('span', { style: { width: v.score + '%' } })))),
                     el('div', { class: 'test' }, res.map(r => CF.badge((r.ok ? '✓ ' : '✗ ') + T(r.label), r.ok ? 'ok' : 'danger'))),
+                    v.hint ? CF.msg('warn', v.hint) : null,
                     v.size ? CF.msg(v.kind === 'danger' ? 'danger' : 'info', v.size, 'printer') : null,
                     v.kind === 'danger' ? CF.msg('danger', T('Die Scan-Engine kann diesen Code nicht lesen. Kontrast erhöhen, Logo verkleinern oder ein schlichteres Design wählen.')) : null);
             } catch (e) {
@@ -531,7 +552,7 @@ CF.views.qr = {
 
         fill(root,
             CF.viewHead(T('Erstellen'), T('QR-Codes mit eigenem Design, dazu Data Matrix, Aztec, PDF417 und alle gängigen Strichcodes. Jeder Code wird automatisch auf Lesbarkeit geprüft.')),
-            el('div', { class: 'layout' },
+            el('div', { class: 'layout layout--result' },
                 el('div', { class: 'stack lg' },
                     CF.card(T('Inhalt'), 'edit', el('div', { class: 'stack' }, field(T('Format'), fmtSel), fmtHint, tplBox, formBox)),
                     CF.card(T('Design'), 'palette', designBox)),

@@ -18,7 +18,7 @@ CF.EN = Object.assign(CF.EN || {}, {
     'Aus dem Verlauf': 'From history',
     'Beginnen bei Etikett': 'Start at label',
     'Bewertung': 'Review',
-    'Bitte die Felder links ausfüllen.': 'Please fill in the fields on the left.',
+    'Bitte die Felder ausfüllen.': 'Please fill in the fields.',
     'Bogen oder Etikettendrucker': 'Sheet or label printer',
     'CSV-Datei laden': 'Load CSV file',
     'Danke für deine Unterstützung!': 'Thank you for your support!',

@@ -9,6 +9,7 @@ return [
     'kw'      => 'http header weiterleitung redirect sicherheit hsts csp',
     'bangs'   => ['header' => 'q'],
     'access'  => 'login',
+    'rare'    => true,
     'advice'  => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',
     'app'     => true,
     'uses'    => ['kit/net'],

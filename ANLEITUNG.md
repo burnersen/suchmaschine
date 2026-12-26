@@ -449,7 +449,7 @@ Die Dateien in `app/` tun nichts, wenn man sie direkt aufruft, alles läuft übe
 
 ### Wer darf welches Werkzeug benutzen?
 
-Unter *Verwaltung → Werkzeuge* legt der Administrator für jedes Werkzeug fest: **öffentlich** (jeder Besucher), **nur mit Konto** oder **aus**. Vorausgewählt ist eine Empfehlung mit kurzer Begründung: Was ganz im Browser läuft, ist öffentlich. Was über deinen Server fremde Seiten abruft (DNS, WHOIS, SSL, Header, Link-Checker …), nur mit Konto. Kurzlinks, Text-Schnipsel und „Bilder groß“ speichern im Konto und brauchen darum immer eine Anmeldung. „Aus“ nimmt ein Werkzeug samt Kürzel und Sofort-Antwort für alle weg und übersteht auch Updates.
+Unter *Verwaltung → Werkzeuge* legt der Administrator für jedes Werkzeug fest: **öffentlich** (jeder Besucher), **nur mit Konto** oder **aus**. Vorausgewählt ist eine Empfehlung mit kurzer Begründung: Was ganz im Browser läuft, ist öffentlich. Was über deinen Server fremde Seiten abruft (DNS, WHOIS, SSL, Header, Link-Checker …), nur mit Konto. Kurzlinks, Text-Schnipsel und „Bilder groß“ speichern im Konto und brauchen darum immer eine Anmeldung. „Aus“ nimmt ein Werkzeug samt Kürzel und Sofort-Antwort für alle weg und übersteht auch Updates. Der Knopf **Aufräumen** schaltet 30 selten gebrauchte Werkzeuge auf einmal aus und wieder ein, die Sofort-Antworten im Suchfeld bleiben dabei.
 
 ## Selbst bauen
 

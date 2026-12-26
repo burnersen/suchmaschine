@@ -9,6 +9,7 @@ return [
     'kw'      => 'iban ean isbn imei prüfziffer gtin upc pzn kreditkarte',
     'bangs'   => ['iban' => 'q', 'ean' => 'q', 'isbn' => 'q'],
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

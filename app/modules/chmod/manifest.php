@@ -8,6 +8,7 @@ return [
     'order'   => 120,
     'kw'      => 'chmod rechte rwx 755 644 linux',
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

@@ -9,6 +9,7 @@ return [
     'kw'      => 'jwt token json web token decode',
     'bangs'   => ['jwt' => 'text'],
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

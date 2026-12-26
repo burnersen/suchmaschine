@@ -8,6 +8,7 @@ return [
     'order'   => 130,
     'kw'      => 'htpasswd htaccess passwortschutz apache bcrypt',
     'access'  => 'login',
+    'rare'    => true,
     'advice'  => 'Rechnet Passwort-Prüfsummen auf dem Server, das kostet Rechenzeit. Empfehlung: nur mit Konto.',
     'app'     => true,
     'uses'    => ['kit/dev'],

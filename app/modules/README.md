@@ -47,6 +47,7 @@ return [
     'bangs'   => ['w' => 'text'],                // !w hallo öffnet ?a=tools&tool=<id>&text=hallo. !<id> gibt es immer.
     'access'  => 'public',                       // Empfehlung: 'public' (jeder) oder 'login' (nur mit Konto)
     'account' => false,                          // true = braucht technisch ein Konto, nie öffentlich
+    'rare'    => true,                           // optional: selten gebraucht, Verwaltung → Werkzeuge → Aufräumen schaltet es mit aus
     'advice'  => 'Ein Satz für die Verwaltung, warum öffentlich oder nicht.',
     'app'     => true,                           // Browser-App: lädt cf/ui.js, 'uses', 'scripts', cf/boot.js
     'uses'    => ['kit/calc'],                   // gemeinsame Bausteine (siehe unten)

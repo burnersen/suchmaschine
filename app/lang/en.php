@@ -1519,4 +1519,14 @@ return [
     'Lautstärke' => 'Volume',
     'Tempo' => 'Speed',
     'Optionen' => 'Options',
+    // 4.21.0
+    'Aufräumen' => 'Tidy up',
+    'Welche sind das?' => 'Which ones are these?',
+    'Blendet aus, was im Alltag kaum jemand braucht. Rechner, Umrechnen, Wetter und die anderen Sofort-Antworten im Suchfeld bleiben.' => 'Hides what hardly anyone needs day to day. Calculator, conversions, weather and the other instant answers in the search box stay.',
+    'Die selten gebrauchten Werkzeuge sind ausgeschaltet.' => 'The rarely used tools are switched off.',
+    '%d selten gebrauchte ausschalten' => 'Switch off %d rarely used tools',
+    '%d selten gebrauchte wieder einschalten' => 'Switch %d rarely used tools back on',
+    '%d selten gebrauchte Werkzeuge ausschalten? Gelöscht wird nichts, hier lassen sie sich jederzeit wieder einschalten.' => 'Switch off %d rarely used tools? Nothing is deleted, you can switch them back on here at any time.',
+    '%d selten gebrauchte Werkzeuge ausgeschaltet.' => '%d rarely used tools switched off.',
+    '%d selten gebrauchte Werkzeuge wieder eingeschaltet.' => '%d rarely used tools switched back on.',
 ];

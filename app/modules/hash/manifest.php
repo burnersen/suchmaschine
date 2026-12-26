@@ -8,6 +8,7 @@ return [
     'order'   => 30,
     'kw'      => 'hash sha256 md5 prüfsumme checksumme hmac datei',
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

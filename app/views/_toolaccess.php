@@ -12,7 +12,20 @@ foreach (smModules() as $id => $m) {
     $sum[smToolAccess($id)]++;
 }
 $changed = smToolAccessMap();
+$rare = array_filter(smModules(), function ($m) { return !empty($m['rare']); });
+$rareOn = array_filter(array_keys($rare), function ($id) { return smToolAccess($id) !== 'off'; });
 ?>
+<?php if ($rare): ?>
+    <form method="post" action="<?= h($aurl('tools')) ?>" class="form"<?php if ($rareOn): ?> data-confirm="<?= h(t('%d selten gebrauchte Werkzeuge ausschalten? Gelöscht wird nichts, hier lassen sie sich jederzeit wieder einschalten.', count($rare))) ?>"<?php endif; ?>>
+        <?= smCsrfField($me) ?><input type="hidden" name="do" value="tools_rare"><input type="hidden" name="off" value="<?= $rareOn ? '1' : '0' ?>">
+        <section class="panel">
+            <h2><?= h(t('Aufräumen')) ?></h2>
+            <p class="muted small"><?= h($rareOn ? t('Blendet aus, was im Alltag kaum jemand braucht. Rechner, Umrechnen, Wetter und die anderen Sofort-Antworten im Suchfeld bleiben.') : t('Die selten gebrauchten Werkzeuge sind ausgeschaltet.')) ?></p>
+            <details><summary><?= h(t('Welche sind das?')) ?></summary><p class="muted small"><?= h(implode(', ', array_map(function ($m) { return t($m['name']); }, $rare))) ?></p></details>
+            <div class="form__actions"><button type="submit" class="btn"><?= h($rareOn ? t('%d selten gebrauchte ausschalten', count($rare)) : t('%d selten gebrauchte wieder einschalten', count($rare))) ?></button></div>
+        </section>
+    </form>
+<?php endif; ?>
     <form method="post" action="<?= h($aurl('tools')) ?>" class="form" data-busy>
         <?= smCsrfField($me) ?><input type="hidden" name="do" value="tools">
         <section class="panel">

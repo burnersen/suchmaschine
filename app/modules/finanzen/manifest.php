@@ -8,6 +8,7 @@ return [
     'order'   => 50,
     'kw'      => 'zinsen zinseszins sparplan kredit rate tilgung darlehen',
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

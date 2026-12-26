@@ -8,6 +8,7 @@ return [
     'order'   => 60,
     'kw'      => 'sprit benzin fahrtkosten verbrauch rechnung teilen trinkgeld',
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,
