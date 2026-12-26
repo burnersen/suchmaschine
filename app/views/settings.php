@@ -34,7 +34,7 @@ $lists = smDomainLists($me);
                     <label><input type="radio" name="engine" value="<?= h($k) ?>"<?= $k === $prefs['engine'] ? ' checked' : '' ?>><span><?= h($v) ?></span></label>
 <?php endforeach; ?>
                 </div>
-                <small class="muted"><?= h(t('Gilt für „Alle“. Bilder, News und Videos kommen immer von Google und YouTube. Standard ist %s.', $engs[smProvEngineFor(null, $engProv)] ?? '')) ?></small>
+                <small class="muted"><?php if (!empty(smProviders()[$engProv]['engines_help'])): ?><?= h(smProviders()[$engProv]['engines_help']) ?> <?= h(t('Standard ist %s.', $engs[smProvEngineFor(null, $engProv)] ?? '')) ?><?php else: ?><?= h(t('Gilt für „Alle“. Bilder, News und Videos kommen immer von Google und YouTube. Standard ist %s.', $engs[smProvEngineFor(null, $engProv)] ?? '')) ?><?php endif; ?></small>
             </fieldset>
 <?php endif; ?>
             <div class="form__row">

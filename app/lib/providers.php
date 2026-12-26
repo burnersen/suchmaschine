@@ -101,6 +101,23 @@ function smProvKinds(string $id): array
 }
 
 /**
+ * Kann der Dienst des Kontos diesen Reiter nicht (z. B. Perplexity: nur Web), sucht dafür ein anderer eingerichteter Dienst des Kontos
+ * (z. B. Brave für Bilder). Gilt nur für diese Suche, gespeichert wird nichts. Liefert das Konto mit der Wahl oder unverändert.
+ */
+function smProvForKind(?array $me, string $kind): ?array
+{
+    $own = smProvFor($me);
+    if ($own === '' || in_array($kind, smProvKinds($own), true)) return $me;
+    foreach (smProvChoices((int)$me['id']) as $id) {
+        if (!smProvActive($id) || !in_array($kind, smProvKinds($id), true)) continue;
+        $me['prefs']['provider'] = $id;
+        unset($me['prefs']['engine']);
+        return $me;
+    }
+    return $me;
+}
+
+/**
  * Suchmaschinen, zwischen denen ein Dienst wählen kann (engines, z. B. DataForSEO: Google, Yahoo, Bing). Leer = keine Wahl.
  * Gilt für den Reiter Web, die anderen Reiter nimmt der Dienst selbst.
  */

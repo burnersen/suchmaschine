@@ -30,7 +30,7 @@ Every detail, more screenshots and tips are in the **[full manual](MANUAL.md)**.
 ## What it does
 
 - **Web, images, news, videos** with mixed results like the big ones: top stories, “People also ask”, overview panel at the side.
-- **Brave or real Google results** (through DataForSEO, also Yahoo and Bing), switchable per search.
+- **Brave or real Google results** (through DataForSEO, also Yahoo and Bing) **or Perplexity**, switchable per search.
 - **Fallback search engine of your choice** when there is no key, the limit is reached, or for guests: Startpage, DuckDuckGo, Ecosia, Qwant, Google and more.
 - **Like paid search engines:** block or boost domains, over 10,800 **bangs** (`!w`, `!yt` …), your own **lenses** for topics.
 - **Image preview** in full resolution with full screen and slideshow, play videos and playlists right there.
@@ -65,4 +65,4 @@ PHP and SQLite, no dependencies. Structure: [ARCHITECTURE.md](ARCHITECTURE.md), 
 
 ## License and disclaimer
 
-GNU AGPL v3.0, see [LICENSE](LICENSE). Free hobby software, without warranty and at your own risk. Not affiliated with Brave Software, DataForSEO, Google, Yahoo or Microsoft.
+GNU AGPL v3.0, see [LICENSE](LICENSE). Free hobby software, without warranty and at your own risk. Not affiliated with Brave Software, DataForSEO, Perplexity, Google, Yahoo or Microsoft.

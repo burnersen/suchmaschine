@@ -412,6 +412,51 @@ smProvSet('dataforseo', 'key', '');
 smProvSetEnabled(['brave']);
 putenv('SM_DFS_NORESOLVE');
 
+/* ---------- Perplexity (Search API) ---------- */
+check('Perplexity kommt als Modul, nur Web', isset(smProviders()['perplexity']) && smProvKinds('perplexity') === ['web']);
+$pb = function (string $q, array $o = []) { return json_decode(smPplxRequest(smSearchParams('web', $q, $o), 'pplx-x')['body'], true); };
+$pr = smPplxRequest(smSearchParams('web', 'klima', ['country' => 'DE', 'search_lang' => 'de']), 'pplx-x');
+same('Perplexity: POST mit Key im Kopf', ['https://api.perplexity.ai/search', 'POST', true], [$pr['url'], $pr['method'], in_array('Authorization: Bearer pplx-x', $pr['headers'], true)]);
+same('Perplexity: schnell ab Werk, Region dabei, Sprache nicht hart gefiltert', ['klima', 'fast', 'DE', false], [$pb('klima', ['country' => 'DE'])['query'], $pb('klima')['search_type'], $pb('klima', ['country' => 'DE'])['country'], isset($pb('klima', ['search_lang' => 'de'])['search_language_filter'])]);
+same('Perplexity: gründlich, alle Regionen, Sprache gewählt', ['web', false, ['pt'], ['ja']], [$pb('x', ['engine' => 'deep'])['search_type'], isset($pb('x', ['country' => 'ALL'])['country']), $pb('x', ['lr' => 'pt-br'])['search_language_filter'], $pb('x', ['lr' => 'jp'])['search_language_filter']]);
+same('Perplexity: Zeitraum', ['week', '01/05/2026', '02/01/2026', false], [$pb('x', ['freshness' => 'pw'])['search_recency_filter'], $pb('x', ['from' => '2026-01-05', 'to' => '2026-02-01'])['search_after_date_filter'],
+    $pb('x', ['from' => '2026-01-05', 'to' => '2026-02-01'])['search_before_date_filter'], isset($pb('x', ['from' => '2026-01-05', 'freshness' => 'pw'])['search_recency_filter'])]);
+same('Perplexity: site: wird zur Domainliste', [['klima', ['zeit.de', 'spiegel.de']], ['klima', ['-pinterest.de']], ['a filetype:pdf', ['x.de']], ['klima', []], ['wwf.de', ['wwf.de']], ['x', ['.de']], ['mysite:a.de OR b', []]],
+    array_map('smPplxSites', ['klima (site:zeit.de OR site:spiegel.de)', 'klima -site:pinterest.de', 'a site:https://x.de/pfad filetype:pdf', 'klima', 'site:wwf.de', 'x site:de', 'mysite:a.de OR b']));
+smProvSet('perplexity', 'credit', '');
+$pd1 = smPplxNormalize(smSearchParams('web', 'x', []), ['id' => '1', 'results' => [
+    ['title' => 'Klima & <b>Co</b>', 'url' => 'https://www.wwf.de/a', 'snippet' => "## Titel\n**Fett** und [Link](https://x.example/) | --- | Ende", 'date' => '2026-12-01'],
+    ['title' => 'Doppelt', 'url' => 'https://www.wwf.de/a', 'snippet' => ''], ['title' => 'Böse', 'url' => 'javascript:alert(1)', 'snippet' => ''],
+    ['title' => '', 'url' => 'https://zeit.de/b', 'snippet' => str_repeat('Wort ', 200), 'date' => null, 'last_updated' => null]]]);
+same('Perplexity: Treffer ohne Doppelte und böse Adressen', [2, 'Klima & Co', 'wwf.de', 'https://zeit.de/b', 0], [count($pd1['results']), $pd1['results'][0]['title'], $pd1['results'][0]['host'], $pd1['results'][1]['title'], $pd1['results'][1]['ts']]);
+same('Perplexity: Auszug ohne Markdown, gekürzt', ['Titel Fett und Link Ende', true], [$pd1['results'][0]['desc'], mb_strlen($pd1['results'][1]['desc']) <= 302]);
+same('Perplexity: Titel ohne Brotkrume', ['Klimawandel: News', 'www.x.de · a', 'Normal · Titel'], [smPplxTitle('www.zeit.de · thema · klimawandelKlimawandel: News', 'https://www.zeit.de/thema/klimawandel'), smPplxTitle('www.x.de · a', 'https://www.x.de/b'), smPplxTitle('Normal · Titel', 'https://x.de/')]);
+same('Perplexity: Auszug wiederholt den Titel nicht', 'Erster Satz. … Zweiter Satz.', smPplxText("Klimafolgen in Deutschland | Umweltbundesamt\n...\n# Klimafolgen in Deutschland\n...\nErster Satz.\n...\n…\nZweiter Satz.\n...", 'Klimafolgen in Deutschland'));
+same('Perplexity: letzter Besuch zählt nicht als Datum', 0, smPplxNormalize(smSearchParams('web', 'x', []), ['results' => [['title' => 'a', 'url' => 'https://a.de/', 'snippet' => '', 'last_updated' => '2026-12-20']]])['results'][0]['ts']);
+same('Perplexity: Kosten gezählt, kein Guthaben ohne Eintrag', [0.002, null], [round(smPlanRealUsd('perplexity'), 4), smPplxBalance()]);
+$_POST = ['pplx_engine' => 'deep', 'pplx_credit' => '9,50 $'];
+same('Perplexity: Guthaben und Standard gespeichert', ['', 'deep', 9.5], [smPplxAdminSave(), smProvEngineFor(null, 'perplexity'), smPplxBalance()['balance']]);
+$pe = smPplxNormalize(smSearchParams('web', 'x', ['engine' => 'deep', 'page' => 2]), ['results' => [['title' => 'a', 'url' => 'https://a.de/', 'snippet' => '']]]);
+same('Perplexity: Suche vom Guthaben abgezogen, Seite 2 gibt es nicht', [9.495, 0.005, []], [smPplxBalance()['balance'], smPplxBalance()['today'], $pe['results']]);
+$_POST = ['pplx_credit' => 'viel'];
+check('Perplexity: Unsinn beim Guthaben wird abgelehnt', smPplxAdminSave() !== '' && smPplxBalance()['balance'] === 9.495);
+$_POST = [];
+$derr = '';
+try { smPplxNormalize(smSearchParams('web', 'x', []), ['error' => 'x']); } catch (SmSearchError $e) { $derr = $e->getMessage(); }
+check('Perplexity: unverständliche Antwort wird zur Meldung', $derr !== '');
+smProvSet('perplexity', 'engine', '');
+smProvSet('perplexity', 'credit', '');
+smProvSetEnabled(['brave', 'perplexity']);
+$pme = ['id' => 1, 'is_admin' => 0, 'prefs' => ['provider' => 'perplexity', 'engine' => 'deep']];
+same('Perplexity allein eingerichtet: nur „Alle“', ['web'], array_keys(smTabsFor($pme)));
+smProvSet('brave', 'key', 'BSAtest');
+same('Perplexity mit Brave: alle Reiter bleiben', ['web', 'images', 'news', 'videos'], array_keys(smTabsFor($pme)));
+same('Bilder holt Brave, „Alle“ bleibt bei Perplexity', ['brave', '', 'perplexity', 'deep'], [smProvFor(smProvForKind($pme, 'images')), smProvEngineFor(smProvForKind($pme, 'images')), smProvFor(smProvForKind($pme, 'web')), smProvEngineFor(smProvForKind($pme, 'web'))]);
+same('Brave-Konto und Gäste: unverändert', ['brave', null], [smProvFor(smProvForKind(['prefs' => ['provider' => 'brave']] + $pme, 'images')), smProvForKind(null, 'images')]);
+same('Quellen: Brave und beide Stufen von Perplexity', ['brave', 'perplexity.fast', 'perplexity.deep'], array_keys(smSrcChoices($pme)));
+smProvSet('brave', 'key', '');
+smProvSetEnabled(['brave']);
+
 /* ---------- Videos und Musik hier abspielen (?a=watch) ---------- */
 $wp = function (string $u) { $w = smWatchParse($u); return $w ? [$w['svc'], $w['id'], $w['list'], $w['embed']] : null; };
 same('YouTube: Video aus Playlist, startet dort und spielt die Liste weiter', ['youtube', 'iXupmtWXNsY', 'PLS5trNoLrShc', 'https://www.youtube-nocookie.com/embed/iXupmtWXNsY?autoplay=1&rel=0&playsinline=1&enablejsapi=1&list=PLS5trNoLrShc'],
