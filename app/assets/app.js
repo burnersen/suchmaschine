@@ -534,17 +534,44 @@
         });
     }
 
-    /* ---------- Reiter (Einstellungen, Verwaltung): der aktive ist immer zu sehen, Schatten zeigen, dass man wischen kann ---------- */
-    $$('.subnav').forEach(function (bar) {
+    /* ---------- Zeilen zum Wischen: Einstellungen, Verwaltung, Gruppen der Werkzeuge, Reiter der Suche ----------
+       Nie darf ein Knopf am Rand angeschnitten sein. Darum wird die Zeile in Seiten aufgeteilt: Was nicht mehr ganz passt, rückt komplett
+       auf die nächste Seite, und beim Wischen rastet immer eine ganze Seite ein. Der aktive Punkt ist beim Laden zu sehen. */
+    $$('.subnav, .tools__jump, .tabs__inner').forEach(function (bar) {
         function edges() {
-            bar.classList.toggle('is-more-left', bar.scrollLeft > 4);
-            bar.classList.toggle('is-more-right', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4);
+            var strip = bar.classList.contains('is-strip');
+            bar.classList.toggle('is-more-left', strip && bar.scrollLeft > 4);
+            bar.classList.toggle('is-more-right', strip && bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4);
         }
-        var cur = $('.is-active, [aria-current]', bar);
-        if (cur && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2;
-        edges();
+        function layout() {
+            var items = [].slice.call(bar.children).filter(function (el) { return el.offsetWidth > 0; });
+            bar.classList.remove('is-strip');
+            items.forEach(function (el) { el.style.marginRight = ''; el.classList.remove('is-first'); });
+            if (getComputedStyle(bar).flexDirection === 'column' || bar.scrollWidth <= bar.clientWidth + 1 || !items.length) { edges(); return; }
+            var cs = getComputedStyle(bar), W = bar.clientWidth, padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
+            // Erst alles messen, dann verschieben
+            var box = items.map(function (el) { var r = el.getBoundingClientRect(); return [r.left, r.right]; });
+            var start = 0, cur = 0, first = [0];
+            for (var k = 1; k < items.length; k++) {
+                if (box[k][1] - box[start][0] <= W - padL - padR + 0.5) continue;
+                items[k - 1].style.marginRight = Math.max(0, Math.ceil(W - (box[k][0] - box[start][0]))) + 'px';   // Abstand bis zur nächsten Seite
+                start = k;
+                first.push(k);
+            }
+            var last = items.length - 1;
+            items[last].style.marginRight = Math.max(0, Math.ceil(W - padL - padR - (box[last][1] - box[start][0]))) + 'px';
+            bar.classList.add('is-strip');
+            items.forEach(function (el, n) { if (el.classList.contains('is-active') || el.hasAttribute('aria-current')) cur = n; });
+            first.forEach(function (n) { items[n].classList.add('is-first'); });
+            var page = first.filter(function (n) { return n <= cur; }).pop();
+            bar.scrollLeft = items[page].offsetLeft - items[0].offsetLeft;
+            edges();
+        }
+        layout();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
         bar.addEventListener('scroll', edges, { passive: true });
-        window.addEventListener('resize', edges);
+        var w = bar.clientWidth;
+        window.addEventListener('resize', function () { if (bar.clientWidth !== w) { w = bar.clientWidth; layout(); } });
     });
 
     /* ---------- Menüs schließen, wenn man daneben klickt ---------- */

@@ -209,13 +209,6 @@ function smPageSettings(array $me, bool $post, string $adminTab = ''): void
                 $on = is_array($_POST['on'] ?? null) ? $_POST['on'] : [];
                 $p['lens_off'] = array_values(array_diff(array_keys(smBuiltinLenses()), $on));
                 break;
-            case 'import':
-                [$in, $err] = smReadImport('file', 'suchmaschine-prefs');
-                if ($in !== null) {
-                    $p = smCleanPrefs($in);
-                    $ok = t('Einstellungen wiederhergestellt.');
-                }
-                break;
             case 'pass':
                 $row = smQ('SELECT pass FROM users WHERE id = ?', [$me['id']])->fetch();
                 $new = (string)($_POST['pass'] ?? '');

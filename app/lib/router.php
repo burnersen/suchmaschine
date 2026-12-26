@@ -180,9 +180,6 @@ function smRun(): void
         case 'bangs':
             smServeBangSuggest($me);
             return;
-        case 'export':
-            smServeExport($me);
-            return;
         case 'domain':
             smPageDomain($me, $post);
             return;

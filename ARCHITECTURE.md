@@ -114,7 +114,7 @@ Was im Kern bleibt, obwohl Werkzeuge es benutzen: Kurzlinks und Schnipsel speich
 | Werkzeug ändern | nur dessen Ordner |
 | Baustein für mehrere Werkzeuge | `app/assets/kit/` (Browser) oder `app/lib/` (Server) |
 | Neue Seite `?a=…` | `router.php`, eine `page_*.php`, eine Vorlage in `views/` |
-| Neue Einstellung der Installation | `smDefaults()` in `db.php`, Formular in `views/admin.php`, speichern in `page_admin.php`, sichern in `backup.php` |
+| Neue Einstellung der Installation | `smDefaults()` in `db.php`, Formular in `views/admin.php`, speichern in `page_admin.php` (die Komplettsicherung nimmt sie von selbst mit) |
 | Neue Tabelle | `smMigrate()` in `db.php`, `SM_SCHEMA` erhöhen |
 | Aussehen | `app/assets/app.css` (alle Seiten), `tools.css` (Werkzeug-Apps), `look.php` (Designs) |
 | Neue Version | `SM_VERSION` in `index.php`, Text in `docs/release-notes/<Version>.md` |

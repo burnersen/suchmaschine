@@ -111,7 +111,7 @@ Under *Admin → Search services* you can also enable **Perplexity** (only the r
 - **Phone and desktop**, can be added to the home screen as an app. **Installed as an app, about 30 tools also work offline**, such as Video Studio, calculator, QR codes and scanner.
 - **Default search in your browser** via OpenSearch, e.g. in Firefox with one click.
 - **Accounts:** whoever signs up first becomes the administrator and can add more accounts, e.g. for the family. Every account has its own settings (region and language, Germany and German by default, SafeSearch, new tab, pages or endless, fallback search engine, thumbnails, domain lists, bangs, lenses).
-- **Admin page:** search services with keys, reference date, limits and status, fallback search engine, name, **own logo**, **color**, defaults for everyone, usage with forecast, per-account quotas, site open to guests or sign-in only, full-resolution images on or off, settings backup.
+- **Admin page:** search services with keys, reference date, limits and status, fallback search engine, name, **own logo**, **color**, defaults for everyone, usage with forecast, per-account quotas, site open to guests or sign-in only, full-resolution images on or off, backup.
 - **One-click updates:** the search engine checks the latest release on GitHub, verifies the file by checksum, backs up the running version and installs the new one. Going back to the previous version takes one click. Optionally automatic once a day.
 - **Self-test:** the admin page checks that the internal folders are really blocked from outside and warns otherwise.
 - **No ads, no tracking, no third-party scripts.** Strict Content Security Policy, links open without referrer, thumbnails come through Brave’s image proxy or through your own server (Google, YouTube), the browser never loads directly from third-party image servers.
@@ -148,7 +148,7 @@ Some paid search engines are known for a few ideas that are available here for e
 - **Block, raise and lower domains.** Unwanted sites disappear, favorites move up with a small star, others drop to the end. Quickest via the ⋮ menu next to every result, or as lists under *Settings → Domains*. Filtering happens after fetching, so the cache stays the same for everyone.
 - **Bangs** like `!w Berlin`, `!gh`, `!yt`, `!osm`, `!so`, `!r`, `!dl`, `!leo` jump straight to another site’s search. They are handled before any service is asked and **cost no credit**. `!i`, `!n` and `!v` switch to images, news and videos. **Over 10,800 bangs** from [Kagi’s open list](https://github.com/kagisearch/bangs) (MIT) are built in, plus German extras. Typing `!` (or the `!` button) suggests bangs and shows where they lead. Under *Settings → Bangs* you can search, edit and delete any bang and restore the defaults; admins can do this for everyone. The list updates itself weekly and targets are checked for reachability step by step, both without using searches and both can be switched off. Works from the browser’s address bar too.
 - **Lenses** narrow the search to a topic such as forums, programming, wikis or science. Everyone can build **their own lenses** from domains and operators and hide the built-in ones. Pick one on the results page under “Lens”.
-- **Back up and restore:** under *Settings → Account* every account downloads its settings including lists, bangs and lenses as a file and restores them when needed, even on another installation. The administrator can also back up the installation settings.
+- **Back up and restore:** under *Admin → Backup* the administrator saves everything in one file, including all accounts and their personal settings, and restores it there, even on another installation.
 
 ## Tools
 
@@ -329,7 +329,7 @@ The simple calculation and date tools also work without JavaScript. The apps (QR
 
 ### Complete backup
 
-Under **Admin → Backup**: one file with everything (settings, all API keys, accounts with password hashes, login tokens, personal settings, quotas, short links, usage, logo). **Optionally encrypted with a password** (AES-256-GCM, key derived from the password with PBKDF2). Restoring works in the same place, afterwards everyone signs in again.
+Under **Admin → Backup**: one file with everything (settings, all API keys, accounts with password hashes, login tokens, personal settings, quotas, playlists, image collections, snippets, short links, usage, logo). **Optionally encrypted with a password** (AES-256-GCM, key derived from the password with PBKDF2). Restoring works in the same place, afterwards everyone signs in again.
 
 ## Accounts and token login
 
@@ -419,8 +419,7 @@ Everything that matters is in the folder **`data/`** and, if the database is sto
 
 Without FTP it works in the browser:
 - **Complete backup** under *Admin → Backup*: everything in one file, optionally encrypted with a password. Ideal for moving.
-- **Only the installation settings** (optionally with API keys), also under *Admin → Backup*.
-- **Personal settings** of every account (search, domain lists, bangs, lenses) under *Settings → Account*.
+- An older “installation settings” file (up to version 4.17) can still be restored there.
 
 Everything can be restored in the same place.
 

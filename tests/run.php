@@ -983,6 +983,30 @@ same('Zugang: zurück auf Empfehlung', [[], 'public', 'login'], [smToolAccessMap
 check('Tempo-Bremse: nach der erlaubten Zahl ist Schluss', smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, null) && !smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, $acct));
 same('Netz: Verbindungen nur zu erlaubten Ports und öffentlichen Rechnern', ['blocked', 'blocked'], [smNetSocket('example.org', 22)[2], smNetSocket('127.0.0.1', 443)[2]]);
 
+/* ---------- Komplettsicherung: Schnipsel und Bilder-Sammlungen (ab 4.18) sind dabei ---------- */
+foreach (['users', 'notes', 'picsets'] as $tab) smQ('DELETE FROM ' . $tab);
+smQ('INSERT INTO users (id, name, pass, is_admin, created_at) VALUES (1, ?, ?, 1, ?)', ['Admin', password_hash('geheim-123', PASSWORD_BCRYPT), time()]);
+[$nid, $nerr] = smNoteCreate(1, json_encode(['v' => 2, 'iv' => 'AAAA', 'ct' => 'BBBB', 'salt' => 'CCCC']), 24, 3, true, 'Einkauf', str_repeat('a', 64));
+$pid = smPicsetCreate(1, 'Urlaub', 'https://example.org/', [['u' => 'https://example.org/1.jpg', 't' => 'Strand'], ['u' => 'https://example.org/2.jpg']]);
+$noteRow = smQ('SELECT * FROM notes WHERE id = ?', [$nid])->fetch();
+$picRow = smQ('SELECT * FROM picsets WHERE id = ?', [$pid])->fetch();
+$bak = json_decode((string)json_encode(smBackupData()), true);
+check('Sicherung: Schnipsel und Sammlungen sind drin', $nerr === '' && count($bak['notes'] ?? []) === 1 && count($bak['picsets'] ?? []) === 1, $nerr);
+smQ('DELETE FROM notes');
+smQ('DELETE FROM picsets');
+same('Sicherung: Einspielen klappt', '', smBackupRestore($bak));
+same('Sicherung: Schnipsel kommt unverändert zurück', $noteRow, smQ('SELECT * FROM notes WHERE id = ?', [$nid])->fetch());
+same('Sicherung: Bilder-Sammlung kommt unverändert zurück', $picRow, smQ('SELECT * FROM picsets WHERE id = ?', [$pid])->fetch());
+$old = $bak;
+unset($old['notes'], $old['picsets']);
+smBackupRestore($old);
+same('Sicherung bis 4.17 ohne Schnipsel: vorhandene bleiben stehen', [1, 1], [(int)smQ('SELECT COUNT(*) FROM notes')->fetchColumn(), (int)smQ('SELECT COUNT(*) FROM picsets')->fetchColumn()]);
+$bad = $bak;
+$bad['notes'][0]['user_id'] = 99;
+$bad['picsets'][0]['id'] = '../x';
+smBackupRestore($bad);
+same('Sicherung: fremde Konten und kaputte Kennungen fallen weg', [0, 0], [(int)smQ('SELECT COUNT(*) FROM notes')->fetchColumn(), (int)smQ('SELECT COUNT(*) FROM picsets')->fetchColumn()]);
+
 if (is_dir($tmp)) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
         $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
