@@ -23,7 +23,8 @@ function smCountries(): array
     ];
     $all = ['ALL' => $c['ALL']];
     unset($c['ALL']);
-    asort($c, SORT_LOCALE_STRING);
+    $key = function (string $s): string { return strtr($s, ['Ä' => 'A', 'Ö' => 'O', 'Ü' => 'U', 'ä' => 'a', 'ö' => 'o', 'ü' => 'u']); };   // SORT_LOCALE_STRING ist ab PHP 8.6 veraltet
+    uasort($c, function ($a, $b) use ($key) { return strcasecmp($key($a), $key($b)); });
     return $all + $c;
 }
 

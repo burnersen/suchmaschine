@@ -12,6 +12,7 @@ const SM_MAX_LENSES = 50;
 const SM_LENS_SITES = 12;        // Brave nimmt höchstens 400 Zeichen pro Suche
 const SM_BANG_SRC = 'https://raw.githubusercontent.com/kagisearch/bangs/main/data/bangs.json';
 const SM_BANG_DEAD = 3;          // so oft hintereinander nicht erreichbar = „nicht erreichbar“
+const SM_BANG_RECHECK = 21600;   // Sekunden zwischen zwei Prüfungen, damit ein Ausfall noch einmal zählt
 
 /* ---------- Bangs: Grundlagen ---------- */
 
@@ -467,8 +468,8 @@ function smBangTarget(string $q, ?array $me): ?array
 /* ---------- Bangs suchen (Einstellungen und Vorschläge im Suchfeld) ---------- */
 
 /**
- * Bangs suchen. $filter: '' = alle aktiven, 'own' = eigene und geänderte, 'off' = gelöschte, 'dead' = nicht erreichbare.
- * Liefert ['rows' => [...], 'more' => bool]. Jede Zeile wie smBangRow plus 'hidden', 'edited', 'dead'.
+ * Bangs suchen. $filter: '' = alle aktiven, 'own' = eigene und geänderte, 'off' = gelöschte, 'dead' = nicht erreichbare, 'broken' = Suchadresse nicht gefunden.
+ * Liefert ['rows' => [...], 'more' => bool]. Jede Zeile wie smBangRow plus 'hidden', 'edited', 'dead', 'broken'.
  */
 function smBangSearch(string $q, ?array $me, string $scope = 'mine', string $filter = '', int $limit = 50, string $lang = '', int $page = 1): array
 {
@@ -505,6 +506,8 @@ function smBangSearch(string $q, ?array $me, string $scope = 'mine', string $fil
         }
     } elseif ($filter === 'dead') {
         foreach (smQ($sql . ' AND d IN (SELECT d FROM bang_check WHERE fails >= ?) ORDER BY t LIMIT 1000', [SM_BANG_DEAD])->fetchAll() as $r) $add(smBangRow($r, 'sys'));
+    } elseif ($filter === 'broken') {
+        foreach (smQ($sql . ' AND t IN (SELECT t FROM bang_broken) ORDER BY t LIMIT 1000')->fetchAll() as $r) $add(smBangRow($r, 'sys'));
     } elseif ($full && $q === '') {
         foreach (smQ($sql . ' ORDER BY t')->fetchAll() as $r) $add(smBangRow($r, 'sys'));
     } elseif ($filter === '' && $q !== '') {
@@ -552,6 +555,10 @@ function smBangSearch(string $q, ?array $me, string $scope = 'mine', string $fil
         }
         $rows = array_values(array_filter($rows, function ($r) use ($dead) { return isset($dead[$r['d']]); }));
     }
+    if ($filter === 'broken') {
+        $broken = smBangBroken(array_column($rows, 't'));
+        $rows = array_values(array_filter($rows, function ($r) use ($broken) { return $r['layer'] === 'sys' && isset($broken[$r['t']]); }));
+    }
     $total = count($rows);
     $pages = max(1, (int)ceil($total / max(1, $limit)));
     $page = max(1, min($pages, $page));
@@ -563,6 +570,8 @@ function smBangSearch(string $q, ?array $me, string $scope = 'mine', string $fil
         $dead = array_flip(smQ('SELECT d FROM bang_check WHERE fails >= ? AND d IN (' . implode(',', array_fill(0, count($ds), '?')) . ')', array_merge([SM_BANG_DEAD], $ds))->fetchAll(PDO::FETCH_COLUMN));
         foreach ($rows as $i => $r) $rows[$i]['dead'] = isset($dead[$r['d']]);
     }
+    $broken = smBangBroken(array_column($rows, 'main'));
+    foreach ($rows as $i => $r) $rows[$i]['broken'] = $r['layer'] === 'sys' && $r['c'] !== 'Extra' ? ($broken[$r['main']] ?? 0) : 0;
     return ['rows' => $rows, 'more' => $more, 'total' => $total, 'page' => $page, 'pages' => $pages, 'full' => $full];
 }
 
@@ -737,31 +746,125 @@ function smBangRefresh(): string
     }
 }
 
-/** Ein paar Domains auf Erreichbarkeit prüfen (die am längsten nicht geprüften zuerst, frisch ausgefallene bald noch einmal) */
-function smBangCheck(int $n = 25): array
+/**
+ * Adresse, mit der sich ein Bang ausprobieren lässt: ['u' => Adresse, 'judge' => sagt ein „nicht gefunden“ etwas aus?] oder null (interne Suche).
+ * Aussagekräftig ist es nur bei richtigen Suchadressen. Steht der Begriff irgendwo im Pfad (example.org/{q}), gibt es die Seite zum Testwort vielleicht einfach nicht.
+ */
+function smBangProbe(array $r): ?array
 {
+    $u = (string)$r['u'];
+    if (stripos($u, 'https://') !== 0) return null;
+    if ((string)$r['x'] !== '' || strpos($u, '{q}') === false) return ['u' => 'https://' . $r['d'] . '/', 'judge' => false];
+    $cut = strcspn($u, '?#');
+    $path = substr($u, 8, max(0, $cut - 8));
+    $judge = strpos($path, '{q}') === false && isset($u[$cut]) && $u[$cut] === '?' && !preg_match('/[?&](id|page|title|p|user|name)=\{q\}/i', $u)
+        || preg_match('~/(search|suche|find|recherche|buscar|ricerca|zoeken|results)[^/]*/(.*/)?[^/]*\{q\}~i', $path) === 1;
+    return ['u' => preg_replace('/#.*$/', '', str_replace('{q}', 'test', $u)), 'judge' => $judge];
+}
+
+/**
+ * Bangs prüfen: Antwortet die Domain, und gibt es die Suchadresse noch? Zuerst frisch ausgefallene, dann die am längsten nicht geprüften Domains.
+ * $n Domains höchstens, $budget Sekunden höchstens, $since > 0: nur was seit diesem Zeitpunkt noch nicht dran war (Knopf „Alle prüfen“).
+ * Liefert ['n' => geprüfte Domains, 'bad' => davon ohne Antwort, 'broken' => neu gefundene kaputte Suchadressen, 'err' => Fehlertext]
+ */
+function smBangCheck(int $n = 25, float $budget = 10, int $since = 0, int $window = 20): array
+{
+    $out = ['n' => 0, 'bad' => 0, 'broken' => 0, 'err' => ''];
+    if (!function_exists('curl_multi_init')) return ['err' => t('Auf diesem Server fehlt die PHP-Erweiterung curl.')] + $out;
     smBangSeed();
     $now = time();
     $ds = smQ("SELECT l.d FROM (SELECT DISTINCT d FROM bang_list WHERE t = main AND d <> '') l LEFT JOIN bang_check c ON c.d = l.d
-               ORDER BY CASE WHEN c.fails > 0 AND c.checked < ? THEN 0 ELSE 1 END, COALESCE(c.checked, 0), l.d LIMIT ?", [$now - 6 * 3600, $n])->fetchAll(PDO::FETCH_COLUMN);
-    if (!$ds) return [0, 0];
-    $res = smNetCheckMany(array_map(function ($d) { return 'https://' . $d . '/'; }, $ds), 8);
-    $bad = 0;
-    foreach ($ds as $i => $d) {
-        $r = $res[$i] ?? ['status' => 0, 'error' => 'connect'];
-        $st = (int)$r['status'];
-        if ($st > 0 || in_array($r['error'], ['blocked', 'self', 'port', 'scheme'], true)) {
-            smQ('INSERT INTO bang_check (d, checked, fails, status, err, ok_at) VALUES (?, ?, 0, ?, \'\', ?)
-                 ON CONFLICT(d) DO UPDATE SET checked = excluded.checked, fails = 0, status = excluded.status, err = \'\', ok_at = excluded.ok_at', [$d, $now, $st, $now]);
-            smBangAutoRestore($d);
-        } else {
-            $bad++;
-            smQ('INSERT INTO bang_check (d, checked, fails, status, err, ok_at) VALUES (?, ?, 1, 0, ?, 0)
-                 ON CONFLICT(d) DO UPDATE SET checked = excluded.checked, fails = fails + 1, status = 0, err = excluded.err', [$d, $now, (string)$r['error']]);
-            if ((int)smQ('SELECT fails FROM bang_check WHERE d = ?', [$d])->fetchColumn() >= SM_BANG_DEAD) smBangAutoDelete($d);
+               WHERE COALESCE(c.checked, 0) < CAST(? AS INTEGER)
+               ORDER BY CASE WHEN c.fails > 0 AND c.checked < ? THEN 0 ELSE 1 END, COALESCE(c.checked, 0), l.d LIMIT ?", [$since > 0 ? $since : PHP_INT_MAX, $now - SM_BANG_RECHECK, $n])->fetchAll(PDO::FETCH_COLUMN);
+    if (!$ds) return $out;
+    $pos = 0;
+    $queue = [];
+    $dom = [];      // Domain => [offen, beste Antwort, Fehler, Startseite schon probiert, Zahl der Antworten, noch zurückgehaltene Adressen]
+    $marks = [];    // Kürzel => Status (404, 410) oder 0 (in Ordnung)
+    $end = microtime(true) + $budget;
+    $next = function () use (&$queue, &$pos, &$dom, $ds, $end) {
+        if (!$queue && $pos < count($ds) && microtime(true) < $end) {
+            $d = (string)$ds[$pos++];
+            foreach (smQ('SELECT t, u, d, x FROM bang_list WHERE t = main AND d = ? ORDER BY t', [$d])->fetchAll() as $r) {
+                $j = smBangProbe($r);
+                if ($j) $queue[$j['u']] = $j + ['t' => $r['t'], 'd' => $d, 'home' => false];
+            }
+            if (!$queue) $queue[] = ['u' => 'https://' . $d . '/', 'judge' => false, 't' => '', 'd' => $d, 'home' => true];
+            // Erst eine Adresse, die übrigen Bangs dieser Domain folgen, sobald sie geantwortet hat. So hält eine tote Seite niemanden auf.
+            $rest = array_values($queue);
+            $queue = [array_shift($rest)];
+            $dom[$d] = ['open' => 1, 'st' => 0, 'err' => '', 'home' => false, 'n' => 0, 'rest' => $rest];
         }
+        return array_shift($queue);
+    };
+    $done = function (array $j, int $st, string $err, bool $up) use (&$queue, &$dom, &$marks) {
+        $x = &$dom[$j['d']];
+        $x['open']--;
+        $x['n']++;
+        if ($st > 0 || in_array($err, ['blocked', 'self', 'port', 'scheme'], true)) {
+            if ($x['st'] === 0 || $x['st'] >= 400) $x['st'] = max(1, $st);
+            if ($x['rest'] && !$j['home']) { array_push($queue, ...$x['rest']); $x['open'] += count($x['rest']); }
+            $x['rest'] = [];
+            if (!$j['judge']) return;
+            $gone = $st === 404 || $st === 410;
+            // Manche Server mögen die Kurzfrage (HEAD) nicht: erst ein richtiger Abruf zählt
+            if ($gone && empty($j['get'])) { array_unshift($queue, ['get' => true] + $j); $x['open']++; }
+            else $marks[$j['t']] = $gone ? $st : 0;
+            return;
+        }
+        $x['err'] = $err;
+        // Verbindung steht, aber die Suchadresse schweigt: Das letzte Wort hat die Startseite, sonst träfe es Seiten, deren Suche nur gerade lahmt.
+        // Kommt nicht einmal eine Verbindung zustande, wäre es bei der Startseite genauso, außer sie liegt auf einem anderen Rechner.
+        if (!$j['home'] && !$x['home'] && ($up || strtolower((string)parse_url($j['u'], PHP_URL_HOST)) !== $j['d'])) { array_unshift($queue, ['u' => 'https://' . $j['d'] . '/', 'judge' => false, 'home' => true, 'get' => false] + $j); $x['home'] = true; $x['open']++; }
+    };
+    smNetProbe($next, $done, ['window' => $window, 'budget' => $budget + 2.5]);   // angefangene Domains dürfen noch fertig werden
+
+    // Nur fertige Domains zählen, der Rest ist beim nächsten Mal als Erstes dran. Lahme Domains mit vielen Bangs gelten nach vier Antworten als erreichbar.
+    $dom = array_filter($dom, function ($x) { return $x['open'] <= 0 || $x['st'] > 0 && $x['n'] >= 4; });
+    $bad = array_filter($dom, function ($x) { return $x['st'] === 0; });
+    // Antwortet fast niemand, liegt es an der Leitung dieses Servers und nicht an den Seiten: dann nichts eintragen
+    if (count($dom) >= 10 && count($bad) > count($dom) * 0.7) return ['err' => t('Von diesem Server aus antwortet gerade fast keine Seite. Es wurde nichts eingetragen.')] + $out;
+    $pdo = smDb();
+    $pdo->beginTransaction();
+    try {
+        foreach ($dom as $d => $x) {
+            if ($x['st'] > 0) {
+                smQ('INSERT INTO bang_check (d, checked, fails, status, err, ok_at) VALUES (?, ?, 0, ?, \'\', ?)
+                     ON CONFLICT(d) DO UPDATE SET checked = excluded.checked, fails = 0, status = excluded.status, err = \'\', ok_at = excluded.ok_at', [$d, $now, $x['st'], $now]);
+            } else {
+                // Mehrmals kurz hintereinander geprüft zählt als ein Ausfall
+                smQ('INSERT INTO bang_check (d, checked, fails, status, err, ok_at) VALUES (?, ?, 1, 0, ?, 0)
+                     ON CONFLICT(d) DO UPDATE SET fails = CASE WHEN fails = 0 OR checked < ? THEN fails + 1 ELSE fails END,
+                     checked = CASE WHEN fails = 0 OR checked < ? OR CAST(? AS INTEGER) > 0 THEN excluded.checked ELSE checked END, status = 0, err = excluded.err',
+                    [$d, $now, (string)$x['err'], $now - SM_BANG_RECHECK, $now - SM_BANG_RECHECK, $since]);
+            }
+        }
+        foreach ($marks as $t => $st) {
+            if ($st === 0) smQ('DELETE FROM bang_broken WHERE t = ?', [(string)$t]);
+            else {
+                if (!smQ('SELECT 1 FROM bang_broken WHERE t = ?', [(string)$t])->fetchColumn()) $out['broken']++;
+                smQ('INSERT INTO bang_broken (t, status, at) VALUES (?, ?, ?) ON CONFLICT(t) DO UPDATE SET status = excluded.status, at = excluded.at', [(string)$t, $st, $now]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
     }
-    return [count($ds), $bad];
+    $auto = array_flip(array_column(smBangAutoList(), 0));
+    foreach ($dom as $d => $x) if ($x['st'] > 0 && isset($auto[$d])) smBangAutoRestore((string)$d);
+    foreach ($bad as $d => $x) if ((int)smQ('SELECT fails FROM bang_check WHERE d = ?', [(string)$d])->fetchColumn() >= SM_BANG_DEAD) smBangAutoDelete((string)$d);
+    return ['n' => count($dom), 'bad' => count($bad)] + $out;
+}
+
+/** Adressen, die gerade als kaputt markiert sind: Kürzel => Status */
+function smBangBroken(array $ts): array
+{
+    $o = [];
+    foreach (array_chunk(array_values(array_unique($ts)), 400) as $c) {
+        foreach (smQ('SELECT t, status FROM bang_broken WHERE t IN (' . implode(',', array_fill(0, count($c), '?')) . ')', $c)->fetchAll() as $r) $o[$r['t']] = (int)$r['status'];
+    }
+    return $o;
 }
 
 /* ---------- Automatisch aufräumen (für alle): Domains, die per https dauerhaft nicht antworten ---------- */
@@ -856,18 +959,48 @@ function smServeBangTick(): void
         smBangRefresh();
         exit('1');
     }
-    if (smSetting('bang_check') === '1') smBangCheck();
+    if (smSetting('bang_check') === '1') smBangCheck(150, 8);
     exit('1');
 }
 
-/** Zahlen für die Übersicht: [geprüfte Domains, alle Domains, nicht erreichbare] */
+/** Zeile „x von y Domains geprüft …“ für die Verwaltung (auch als Antwort an den Knopf „Alle prüfen“) */
+function smBangCheckLine(): string
+{
+    [$chk, $all, $dead, $broken] = smBangCheckStats();
+    $link = function (string $bf): string { return ' <a href="' . h(smUrl(smBangPage(true) + ['bf' => $bf])) . '">' . h(t('Anzeigen')) . '</a>'; };
+    return h(t('Erreichbarkeit: %d von %d Domains geprüft, %d gerade nicht erreichbar.', $chk, $all, $dead)) . ($dead ? $link('dead') : '')
+        . ($broken ? '<br>' . h(t('Suche nicht gefunden: %d Bangs. Die Seite antwortet, aber ihre Suchadresse gibt es wohl nicht mehr.', $broken)) . $link('broken') : '');
+}
+
+/** Eine Portion von „Alle prüfen“ als JSON. $since = Beginn dieses Durchgangs (0 = jetzt anfangen) */
+function smServeBangCheckAll(int $since): void
+{
+    @set_time_limit(120);
+    $left = "SELECT COUNT(*) FROM (SELECT DISTINCT d FROM bang_list WHERE t = main AND d <> '') l LEFT JOIN bang_check c ON c.d = l.d WHERE COALESCE(c.checked, 0) < CAST(? AS INTEGER)";
+    if ($since <= 0 || $since > time()) {
+        // Angehalten oder schon halb durch? Dann mit den übrigen weitermachen, sonst von vorn
+        smBangSeed();
+        $since = time() - SM_BANG_RECHECK;
+        if (!(int)smQ($left, [$since])->fetchColumn()) $since = time();
+    }
+    $r = smBangCheck(3000, 18, $since, 40);
+    $all = (int)smQ("SELECT COUNT(DISTINCT d) FROM bang_list WHERE t = main AND d <> ''")->fetchColumn();
+    $left = (int)smQ($left, [$since])->fetchColumn();
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($r + ['since' => $since, 'all' => $all, 'left' => $left, 'line' => smBangCheckLine()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+/** Zahlen für die Übersicht: [geprüfte Domains, alle Domains, nicht erreichbare, kaputte Suchadressen] */
 function smBangCheckStats(): array
 {
     smBangSeed();
     $all = (int)smQ("SELECT COUNT(DISTINCT d) FROM bang_list WHERE t = main AND d <> ''")->fetchColumn();
     $done = (int)smQ('SELECT COUNT(*) FROM bang_check')->fetchColumn();
     $dead = (int)smQ('SELECT COUNT(*) FROM bang_check WHERE fails >= ?', [SM_BANG_DEAD])->fetchColumn();
-    return [min($done, $all), $all, $dead];
+    $broken = (int)smQ('SELECT COUNT(*) FROM bang_broken WHERE t IN (SELECT t FROM bang_list)')->fetchColumn();
+    return [min($done, $all), $all, $dead, $broken];
 }
 
 

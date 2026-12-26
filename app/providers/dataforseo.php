@@ -245,7 +245,7 @@ function smDfsResolve(array $urls, int $ms = 1000): array
             smCacheSet('dfsgoto|' . $urls[$i], ['to' => $loc], SM_DFS_GOTO_TTL);
         }
         curl_multi_remove_handle($mh, $ch);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) curl_close($ch);
     }
     curl_multi_close($mh);
     return $out;

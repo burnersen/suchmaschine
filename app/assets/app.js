@@ -1627,6 +1627,40 @@
         });
     })();
     /* ---------- Einstellungen → Bangs: Suche während des Tippens, Bearbeiten ohne Neuladen ---------- */
+    /* ---------- „Alle prüfen“: Portion für Portion, mit Fortschritt und Restzeit. Anhalten geht jederzeit, Geprüftes bleibt gespeichert. ---------- */
+    var bCheck = $('form[data-bangcheck]');
+    if (bCheck && window.fetch) (function () {
+        var box = $('[data-bangcheck-box]'), bar = $('progress', box), text = $('p', box), btn = $('button', bCheck), label = btn.textContent, running = false, stop = false;
+        function say(key, vals) { var i = 0; text.textContent = bCheck.getAttribute('data-' + key).replace(/%s/g, function () { return vals[i++]; }); }
+        function dur(ms) { var s = Math.max(1, Math.round(ms / 1000)); return s < 90 ? s + ' s' : Math.round(s / 60) + ' min'; }
+        function num(n) { return n.toLocaleString(document.documentElement.lang || 'de'); }
+        function end(key, vals) { running = false; btn.textContent = label; btn.disabled = false; box.classList.remove('is-on'); say(key, vals || []); }
+        bCheck.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            if (running) { stop = true; btn.disabled = true; return; }
+            var t0 = Date.now(), since = 0, n = 0, bad = 0, empty = 0;
+            running = true; stop = false; box.hidden = false; box.classList.add('is-on'); btn.textContent = bCheck.getAttribute('data-stop');
+            bar.removeAttribute('value');
+            say('start', []);
+            (function step() {
+                var fd = new FormData(bCheck);
+                fd.append('json', '1');
+                fd.append('since', since);
+                fetch(bCheck.action, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+                    since = j.since; n += j.n; bad += j.bad; empty = j.n ? 0 : empty + 1;
+                    bar.max = j.all; bar.value = j.all - j.left;
+                    $('[data-bangcheck-line]').innerHTML = j.line;
+                    if (j.err) { end('fail'); text.textContent = j.err; return; }
+                    if (!j.left) { end('done', [dur(Date.now() - t0), num(n), num(bad)]); return; }
+                    if (stop) { end('stopped'); return; }
+                    if (empty > 2) { end('fail'); return; }
+                    say('run', [num(j.all - j.left), num(j.all), dur((Date.now() - t0) / Math.max(1, n) * j.left)]);
+                    step();
+                }).catch(function () { end('fail'); });
+            })();
+        });
+    })();
+
     var bangFind = $('[data-bangfind]');
     var bangRes = $('[data-bang-results]');
     if (bangFind && bangRes) (function () {
