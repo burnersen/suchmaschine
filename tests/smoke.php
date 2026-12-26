@@ -20,7 +20,9 @@ if (!function_exists('curl_init')) {
 }
 
 $root = dirname(__DIR__);
-$work = sys_get_temp_dir() . '/sm-smoke-' . bin2hex(random_bytes(4));
+// Wie bei einem Hoster: der Webordner heißt httpdocs, daneben ist Platz für die Datenbank
+$top = sys_get_temp_dir() . '/sm-smoke-' . bin2hex(random_bytes(4));
+$work = $top . '/httpdocs';
 mkdir($work, 0700, true);
 $installer = $argv[1] ?? '';
 
@@ -97,6 +99,23 @@ if ($installer !== '') {
 check('Einrichtungsseite', $st === 200 && strpos($html, 'name="pass2"') !== false, 'HTTP ' . $st);
 [$st, , $loc] = req($base . '?a=setup', ['name' => 'Admin', 'pass' => 'geheim-123', 'pass2' => 'geheim-123', 'key' => '']);
 check('Einrichten', $st === 303 && strpos($loc, 'a=admin') !== false, 'HTTP ' . $st . ' ' . $loc);
+
+// Datenbank: liegt neben dem Webordner, lässt sich zurückholen und wieder hinauslegen, die Anmeldung überlebt beides
+$dbIn = function () use ($work): array { return (array)glob($work . '/data/*.sqlite*'); };
+$dbOut = function () use ($top): array { return (array)glob($top . '/suchmaschine-daten-*/sm_*.sqlite'); };
+check('Datenbank: neue Installation legt sie neben den Webordner', !$dbIn() && count($dbOut()) === 1);
+foreach ([['', 'zurück nach data/'], ['1', 'wieder neben den Webordner']] as [$out, $what]) {
+    [$st, $html] = req($base . '?a=admin&tab=update');
+    [$st2] = req($base . '?a=admin&tab=update', ['csrf' => csrf($html), 'do' => 'vault', 'out' => $out]);
+    [$st3, $html] = req($base . '?a=admin&tab=update');
+    check('Datenbank: ' . $what, $st === 200 && $st2 === 303 && $st3 === 200 && strpos($html, 'value="vault"') !== false && count($out ? $dbOut() : $dbIn()) >= 1
+        && !($out ? $dbIn() : $dbOut()) && count((array)glob($top . '/suchmaschine-daten-*')) === ($out ? 1 : 0), "HTTP $st $st2 $st3");
+}
+$dbf = $dbOut()[0] ?? '';
+rename($dbf, $dbf . '.weg');
+[$st, $html] = req($base);
+check('Datenbank fehlt: Fehler statt offener Einrichtung', $st === 500 && strpos($html, 'pass2') === false && !is_file($dbf), 'HTTP ' . $st);
+rename($dbf . '.weg', $dbf);
 
 $pages = [
     '', '?a=help', '?a=tools', '?a=settings', '?a=admin', '?q=2%2B3*4', '?q=10+km+in+meilen', '?q=feiertage+2026', '?q=w%C3%BCrfel', '?q=passwort',
@@ -419,10 +438,10 @@ $logText = is_file($log) ? (string)file_get_contents($log) : '';
 check('Keine PHP-Warnungen oder Fehler im Protokoll', !preg_match('/PHP (Warning|Notice|Fatal|Deprecated|Parse)/', $logText), mb_substr($logText, 0, 1500));
 
 // Aufräumen
-foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($work, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($top, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
     $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
 }
-@rmdir($work);
+@rmdir($top);
 
 if ($fails) {
     fwrite(STDERR, "\n" . count($fails) . ' von ' . $count . " Prüfungen fehlgeschlagen:\n  ✗ " . implode("\n  ✗ ", $fails) . "\n\n");

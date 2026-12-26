@@ -24,7 +24,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 date_default_timezone_set('Europe/Berlin');
 
-define('SM_VERSION', '4.14.0');
+define('SM_VERSION', '4.15.0');
 define('SM_ROOT', __DIR__);
 define('SM_APP', SM_ROOT . '/app');
 defined('SM_DATA_DIR') || define('SM_DATA_DIR', SM_ROOT . '/data');   // die Tests nehmen einen eigenen Ordner
@@ -40,7 +40,7 @@ if (PHP_VERSION_ID < 80000) {
 
 // Reihenfolge egal, die Dateien enthalten nur Funktionen und Konstanten
 foreach ([
-    'lang', 'util', 'db', 'auth',                          // Grundlagen: Sprache, Helfer, Datenbank, Konten
+    'lang', 'util', 'db', 'vault', 'auth',                          // Grundlagen: Sprache, Helfer, Datenbank und ihr Platz neben dem Webordner, Konten
     'search', 'providers', 'fallback', 'extras', 'plans', 'filters', 'domains', 'bangs',   // Suchen: Grundlagen, Suchdienste (Limit, Zähler, Zustand), Ausweich-Suchmaschine, Vorschläge/Rechtschreibung/KI-Antwort, Filter, Domain-Listen, Bangs und Linsen
     'dates', 'qr', 'imgproxy', 'reader', 'pics', 'watch', 'playlists',      // Datum und Feiertage, QR-Codes, Bild-Proxy, Lesemodus, freie Bildquellen und Sammlungen, Videos abspielen, eigene Playlists
     'modules', 'net', 'shortlinks', 'tools_api',           // Werkzeuge: Module (app/modules/), sicherer Abruf, Kurzlinks und Schnipsel, gemeinsame Schnittstelle

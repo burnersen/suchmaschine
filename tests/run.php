@@ -326,6 +326,10 @@ same('Orte stehen in der Reihenfolge', [['places']], $dw['order']);
 same('Wartegrenze: DataForSEO ab Werk 6 Sekunden, Brave 15', [6, 15], [smProvTimeout('dataforseo'), smProvTimeout('brave')]);
 smProvSet('dataforseo', 'wait', '12');
 same('Wartegrenze aus der Verwaltung', 12, smProvTimeout('dataforseo'));
+// Platz für die Datenbank neben dem Webordner
+foreach ([['/var/www/vhosts/example.org/httpdocs', '/suche', '/var/www/vhosts/example.org'], ['/var/www/html', '', '/var/www'], ['/home/u/public_html/sub', '', '/home/u'],
+          ['/srv/seite', '/x', '/srv'], ['/www', '', '']] as [$doc, $sub, $want]) same('Tresor: Platz über ' . $doc, $want, smVaultPlace($doc, $doc . $sub));
+same('Tresor: außerhalb des Webordners (Alias) nichts anlegen', '', smVaultPlace('/srv/http', '/opt/suche'));
 // Offene Verbindung zum Suchdienst: ab PHP 8.5, darunter unverändert ohne
 same('Verbindung behalten: nur, wenn PHP es kann', function_exists('curl_share_init_persistent'), smCurlShare() !== null);
 smProvSet('dataforseo', 'wait', '');

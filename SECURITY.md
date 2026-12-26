@@ -19,6 +19,7 @@ Sicherheitskorrekturen gibt es für die jeweils neueste Version. Bitte immer akt
 - Wartezeit nach Fehlversuchen beim Anmelden.
 - Bild-Proxy und Lesemodus rufen nur öffentliche Adressen ab, keine internen Netze.
 - Updates werden per Prüfsumme kontrolliert. Wer eigene Releases zusätzlich unterschreiben will, findet die Anleitung in [BUILD.md](BUILD.md).
+- Die Datenbank liegt ab 4.15 neben dem Webordner, wenn der Hoster das erlaubt (`app/lib/vault.php`), sonst mit zufälligem Namen in `data/`.
 - `data/` und `app/` sind per `.htaccess` gesperrt. Unter nginx muss man das selbst einrichten, die Verwaltung prüft es unter *Update → Schutz der Daten*.
 
 ---

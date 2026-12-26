@@ -308,15 +308,17 @@ function smProtectionCheck(bool $force = false): array
     $base = smOrigin();
     $cfg = smConfig();
     $res = ['ok' => true, 'at' => time(), 'leak' => ''];
-    foreach (['data/' . $cfg['db'], 'app/lib/db.php'] as $f) {
+    // Die Datenbank nur, wenn sie im Webordner liegt. PHP-Dateien dürfen antworten, aber leer: dann hat der Server sie ausgeführt (nginx)
+    foreach (array_merge(smVaultOn() ? [] : ['data/' . $cfg['db']], ['data/config.php', 'app/lib/db.php']) as $f) {
+        $php = substr($f, -4) === '.php';
         $ch = curl_init($base . $f);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_NOBODY => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_NOBODY => !$php, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_FOLLOWLOCATION => false, CURLOPT_USERAGENT => 'Suchmaschine-Selbsttest']);
-        curl_exec($ch);
+        $body = trim((string)curl_exec($ch));
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
         if ($status === 0) { $res['ok'] = null; break; }
-        if ($status === 200) { $res = ['ok' => false, 'at' => time(), 'leak' => $f === 'app/lib/db.php' ? 'app/' : 'data/']; break; }
+        if ($status === 200 && (!$php || $body !== '')) { $res = ['ok' => false, 'at' => time(), 'leak' => $f === 'app/lib/db.php' ? 'app/' : 'data/']; break; }
     }
     smSetSetting('protect', json_encode($res));
     return $res;

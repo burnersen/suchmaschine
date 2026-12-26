@@ -55,6 +55,7 @@ Eine Seite sammelt ihre Daten und ruft `smRender('vorlage', [...])`. Das setzt d
 | `util.php` | Ausgabe (`h()`), Adressen (`smUrl()`), Kopfzeilen und CSP (`smHeaders()`), Vorlagen (`smRender()`), Zahlen und Datum anzeigen |
 | `lang.php` | Sprache, `t()` |
 | `db.php` | Datenordner, SQLite, Schema (`smMigrate()`), Einstellungen (`smSetting()`), Zwischenspeicher (`smCacheGet/Set()`) |
+| `vault.php` | Datenbank neben den Webordner legen und zurückholen (`smVaultMove()`), damit sie unter Apache und nginx gleich gut geschützt ist |
 | `auth.php` | Konten, Anmeldung, Sitzungen, Login-Token, CSRF, Bremsen (`smThrottle…()`, `smRateOk()`) |
 | `modules.php` | **Werkzeuge als Module:** Ordner finden und merken, Zugang, Dateien, Kürzel, Schnittstelle, Sofort-Antworten |
 | `page_tools.php`, `tools_api.php` | Seite „Werkzeuge“, gemeinsame Aktionen der Apps (`resolve`, `check`) |

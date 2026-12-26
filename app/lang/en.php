@@ -144,6 +144,18 @@ return [
     'Updates automatisch einspielen (höchstens einmal am Tag)' => 'Install updates automatically (at most once a day)',
     'Updates kommen von GitHub und werden per Prüfsumme kontrolliert. Deine Daten in data/ bleiben unangetastet.' => 'Updates come from GitHub and are verified by checksum. Your data in data/ is left untouched.',
     'Schutz der Daten' => 'Data protection',
+    'Neben dem Webordner darf PHP hier nichts anlegen. Die Datenbank bleibt in data/, geschützt durch ihren zufälligen Namen.' => 'PHP may not create anything next to the web folder here. The database stays in data/, protected by its random name.',
+    'Der Umzug der Datenbank hat nicht geklappt. Es wurde nichts verändert.' => 'Moving the database did not work. Nothing has been changed.',
+    'Die Datenbank fehlt. Sie liegt neben dem Webordner, der genaue Ort steht in data/config.php. Beim Umziehen des Servers muss dieser Ordner mit.' => 'The database is missing. It is stored next to the web folder, data/config.php has the exact place. When you move to another server, that folder has to come along.',
+    'Die Datenbank liegt jetzt neben dem Webordner. Von außen kommt niemand mehr hin.' => 'The database is now next to the web folder. Nobody can reach it from outside.',
+    'Die Datenbank liegt wieder in data/.' => 'The database is back in data/.',
+    'Die Datenbank mit Konten und API-Keys liegt neben dem Webordner. Das schützt sie unter Apache und nginx gleich gut.' => 'The database with accounts and API keys is stored next to the web folder. That protects it equally well with Apache and nginx.',
+    'Die Datenbank mit Konten und API-Keys liegt in data/. Neben dem Webordner ist sie unter Apache und nginx noch besser geschützt.' => 'The database with accounts and API keys is stored in data/. Next to the web folder it is even better protected with Apache and nginx.',
+    'Datenbank zurück nach data/ holen?' => 'Move the database back to data/?',
+    'Datenbank neben den Webordner legen? Sie wird kopiert und geprüft, erst danach verschwindet die alte Datei.' => 'Move the database next to the web folder? It is copied and checked first, only then the old file is removed.',
+    'Zurück nach data/' => 'Back to data/',
+    'Neben den Webordner legen' => 'Move next to the web folder',
+    'Wer die Suchmaschine per FTP sichert, nimmt auch diesen Ordner mit: %s' => 'If you back up the search engine by FTP, include this folder too: %s',
     'Jetzt prüfen' => 'Check now',
 
     // Startseite, Grundgerüst

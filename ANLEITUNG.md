@@ -368,7 +368,7 @@ Wer lieber von Hand installiert: Das ZIP aus dem Release entpacken und den Inhal
 
 Bei vielen Hostern läuft vor Apache ein **nginx**, der Dateien direkt ausliefert und dabei die `.htaccess` übergeht. Dann öffnen: **„Apache & nginx-Einstellungen“** der Domain und **„Statische Dateien direkt durch nginx bereitstellen“** bzw. **„Intelligente Verarbeitung statischer Dateien“** ausschalten. Danach greift die Sperre der internen Ordner. Der Selbsttest in der Verwaltung zeigt, ob alles dicht ist.
 
-Selbst wenn die Sperre nicht greift, bleibt das Wichtigste geschützt: Die Datenbank hat einen zufälligen Namen, der nur in einer `.php`-Datei steht, und `.php`-Dateien kann man von außen nicht herunterladen.
+Selbst wenn die Sperre nicht greift, bleibt das Wichtigste geschützt: Ab 4.15 liegt die **Datenbank neben dem Webordner** (`suchmaschine-daten-…`), dorthin kommt von außen niemand, egal ob Apache oder nginx läuft. Neue Installationen machen das von selbst, bestehende mit einem Tipp unter *Verwaltung → Update → Schutz der Daten*. Erlaubt der Hoster das nicht, bleibt sie in `data/`. Dort hat sie einen zufälligen Namen, der nur in einer `.php`-Datei steht, und `.php`-Dateien kann man von außen nicht herunterladen.
 
 ## Daten schützen
 
@@ -403,7 +403,7 @@ Von Hand: den neuen `suchmaschine-install.php` hochladen und aufrufen. Ersetzt w
 
 ## Sichern
 
-Alles, was zählt, liegt im Ordner **`data/`**: Konten, Einstellungen, API-Keys, eigenes Logo. Diesen Ordner per FTP herunterladen, fertig. Zum Zurückholen den Ordner wieder hochladen.
+Alles, was zählt, liegt im Ordner **`data/`** und, falls die Datenbank neben dem Webordner liegt, im Ordner **`suchmaschine-daten-…`** (den genauen Ort zeigt *Verwaltung → Update → Schutz der Daten*). Beide per FTP herunterladen, fertig. Zum Zurückholen beide wieder an dieselbe Stelle hochladen.
 
 Ohne FTP geht es im Browser:
 - **Komplettsicherung** unter *Verwaltung → Sicherung*: alles in einer Datei, auf Wunsch mit Passwort verschlüsselt. Ideal für einen Umzug.
