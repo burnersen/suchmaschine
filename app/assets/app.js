@@ -303,8 +303,16 @@
                     .slice(0, 10 - mine.length).map(function (x) { return { kind: 'sug', text: x }; }));
                 draw(q);
             }
-            if (sugCache[lq]) { add(sugCache[lq]); return; }
             clearTimeout(sugT);
+            if (sugCache[lq]) { add(sugCache[lq]); return; }
+            // Bis die Antwort da ist: passende Vorschläge vom Anfang des Worts gleich zeigen (schon geladen, kostet nichts)
+            for (var n = lq.length - 1; n >= 2; n--) {
+                var old = sugCache[lq.slice(0, n)];
+                if (!old) continue;
+                old = old.filter(function (x) { return x.toLowerCase().indexOf(lq) === 0; });
+                if (old.length) add(old);
+                break;
+            }
             sugT = setTimeout(function () {
                 fetch(sugUrl + (sugUrl.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(q), { credentials: 'same-origin' })
                     .then(function (r) { return r.ok ? r.json() : null; })

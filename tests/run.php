@@ -326,6 +326,8 @@ same('Orte stehen in der Reihenfolge', [['places']], $dw['order']);
 same('Wartegrenze: DataForSEO ab Werk 6 Sekunden, Brave 15', [6, 15], [smProvTimeout('dataforseo'), smProvTimeout('brave')]);
 smProvSet('dataforseo', 'wait', '12');
 same('Wartegrenze aus der Verwaltung', 12, smProvTimeout('dataforseo'));
+// Offene Verbindung zum Suchdienst: ab PHP 8.5, darunter unverändert ohne
+same('Verbindung behalten: nur, wenn PHP es kann', function_exists('curl_share_init_persistent'), smCurlShare() !== null);
 smProvSet('dataforseo', 'wait', '');
 $di = smDfsNormalize(smSearchParams('images', 'katze', []), $dres([
     ['type' => 'images_search', 'title' => 'Katze', 'url' => 'https://www.vier-pfoten.de/katze', 'source_url' => 'https://media.4-paws.org/k.jpg', 'encoded_url' => 'https://encrypted-tbn0.gstatic.com/images?q=1'],

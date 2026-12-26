@@ -619,6 +619,25 @@ function smProvHandle(string $id, array $r, array $params, int $userId, float $c
 
 /* ---------- HTTP: Anfragen (auch mehrere gleichzeitig) ---------- */
 
+/**
+ * Offene Verbindungen zu den Suchdiensten für die nächste Suche behalten (ab PHP 8.5, sonst null und alles bleibt wie bisher).
+ * Spart bei jeder weiteren Suche den Verbindungsaufbau (DNS, TCP, TLS). Geteilt wird nur die Verbindung, nie Keys oder Cookies.
+ */
+function smCurlShare(): ?object
+{
+    static $sh = false;
+    if ($sh !== false) return $sh;
+    $sh = null;
+    if (function_exists('curl_share_init_persistent')) {
+        try {
+            $sh = curl_share_init_persistent([CURL_LOCK_DATA_DNS, CURL_LOCK_DATA_CONNECT, CURL_LOCK_DATA_SSL_SESSION]);
+        } catch (Throwable $e) {
+            // geht hier nicht: dann baut jede Suche ihre Verbindung neu auf
+        }
+    }
+    return $sh;
+}
+
 /** Ein curl-Griff für eine Anfrage. Kopfzeilen zum Kontingent und zu den Kosten (z. B. X-RateLimit-…, X-Request-…) landen in $hdr. */
 function smCurlNew(array $r, int $timeout, array &$hdr)
 {
@@ -629,6 +648,7 @@ function smCurlNew(array $r, int $timeout, array &$hdr)
         CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
         CURLOPT_USERAGENT => 'Suchmaschine/' . SM_VERSION . ' (+https://github.com/' . SM_REPO . ')',
     ];
+    if ($sh = smCurlShare()) $opt[CURLOPT_SHARE] = $sh;
     if (($r['method'] ?? 'GET') === 'POST') {
         $opt[CURLOPT_POST] = true;
         $opt[CURLOPT_POSTFIELDS] = $r['body'];
