@@ -4,7 +4,7 @@
 /* Auf großen Bildschirmen mehr Platz als die anderen Werkzeuge: Player und Zeitleiste profitieren von der Breite */
 .page--tools:has(.vd-app) { max-width: min(1760px, calc(100% - max(0px, var(--gutter) - 16px))); }
 
-.vd-app { display: flex; flex-direction: column; gap: 1rem; min-width: 0; --vd-key: color-mix(in srgb, var(--text) 45%, transparent); }
+.vd-app { display: flex; flex-direction: column; gap: 1rem; min-width: 0; --vd-key: color-mix(in srgb, var(--text) 45%, transparent); --vd-grip: #f5b301; }
 .vd-app.over .vd-drop, .vd-app.over .vd-player { outline: 2px dashed var(--acc); outline-offset: 3px; }
 .vd-app [hidden] { display: none !important; }
 
@@ -57,29 +57,50 @@
 /* Player */
 .vd-stage { background: #000; border-radius: .8rem; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 180px; }
 .vd-video { width: 100%; max-height: min(62vh, 760px); background: #000; }
-.vd-video:fullscreen { max-height: none; }
+.vd-stage { position: relative; }
 .vd-fbcanvas { object-fit: contain; height: auto; }
-.vd-fbcanvas:fullscreen { width: 100%; height: 100%; }
+/* Untertitel aus einer eigenen Datei: über dem unteren Bildrand */
+.vd-subs { position: absolute; left: 4%; right: 4%; bottom: 5%; text-align: center; pointer-events: none; }
+.vd-subs span { display: inline-block; max-width: 100%; padding: .2em .6em; border-radius: .4em; background: rgb(0 0 0 / .72); color: #fff; font-size: clamp(1rem, 2.4vw, 1.5rem); line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
 .vd-noprev { color: #ddd; text-align: center; padding: 2.5rem 1rem; }
 .vd-noprev p { margin: .3rem 0 0; color: #aaa; }
 
-.vd-transport { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem .8rem; margin-top: .75rem; }
-.vd-steps, .vd-marks { display: flex; align-items: center; gap: .35rem; }
-.vd-tb { width: 2.75rem !important; height: 2.75rem !important; border: 1px solid var(--line2); background: var(--card2); color: var(--text); }
-.vd-play { width: 3.4rem; height: 2.75rem; padding: 0; border-radius: .85rem; }
-.vd-play svg.i { width: 1.35rem; height: 1.35rem; }
-.vd-io { height: 2.75rem; padding: 0 .9rem; }
-.vd-time { display: flex; align-items: baseline; gap: .2rem; flex-wrap: wrap; justify-content: center; }
-.vd-tc { font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.vd-tc2 { font-size: .82rem; font-variant-numeric: tabular-nums; }
+/* Die eine Leiste: Grundform .wb aus app.css. Die Linie darin zeigt sie nur im Vollbild, sonst liegt die Zeitleiste zum Schneiden darunter. */
+.vd-screen { position: relative; min-width: 0; }
+.vd-wb { background: var(--card2); }
+.vd-wb .wb__seek { display: none; }
+.cf .vd-wb .wb__vol { width: 90px; }
+.vd-time { display: inline-flex; align-items: center; gap: .35rem; cursor: default; font-family: inherit; }
+.vd-tc { font-size: 1rem; font-weight: 650; color: var(--text); }
+.vd-tc2 { font-size: .84rem; }
+@media (hover: hover) { .vd-time:hover { background: none !important; } }
+/* Wenig Platz in der Karte: Zeit in die erste Zeile, alle Knöpfe zusammen in die zweite */
+.vd-wb.is-mid { justify-content: space-between; }
+.vd-wb.is-mid .wb__time { order: -1; flex: 1 1 100%; justify-content: center; height: 2rem; }
+.vd-wb.is-slim { gap: 0; }
+.cf .vd-wb.is-slim .wb__vol { display: none; }
+.vd-wb.is-slim .wb__b { flex: 1 1 26px; width: auto; max-width: 52px; }
+.vd-wb.is-slim .wb__play { flex-basis: 38px; max-width: 60px; margin: 0; }
+.vd-wb.is-slim .wb__opt { flex: 1 1 26px; max-width: 52px; }
+.vd-wb.is-slim .wb__opt > summary { width: 100%; }
+.vd-wb.is-slim .wb__rate { padding: 0 2px; }
+.vd-marks { display: flex; align-items: center; gap: .4rem; }
+.vd-io { height: 2.6rem; padding: 0 1rem; }
+.vd-screen:fullscreen { background: #000; width: 100%; height: 100%; }
+.vd-screen:fullscreen .vd-stage { height: 100%; border-radius: 0; }
+.vd-screen:fullscreen .vd-video { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+.vd-screen:fullscreen .vd-subs { bottom: 96px; }
+.vd-screen:fullscreen .vd-subs span { font-size: clamp(1.1rem, 2.6vw, 2.2rem); }
+.vd-screen:fullscreen .wb { position: absolute; z-index: 9; left: 0; right: 0; bottom: 0; margin: 0; border-width: 1px 0 0; border-radius: 0; opacity: 0; transform: translateY(calc(100% - 14px)); transition: opacity .2s, transform .2s; }
+.vd-screen:fullscreen .wb__seek { display: block; }
+.vd-screen:fullscreen .is-mid .wb__time { flex: none; }
+.vd-screen:fullscreen.is-awake .wb, .vd-screen:fullscreen .wb:has(:focus-visible, details[open]) { opacity: 1; transform: none; }
+.vd-screen:fullscreen:not(.is-awake) { cursor: none; }
+@media (hover: hover) { .vd-screen:fullscreen .wb:hover { opacity: 1; transform: none; } }
 @media (max-width: 620px) {
-    .vd-transport { justify-content: center; }
-    .vd-time { order: -1; width: 100%; }
-    .vd-steps { width: 100%; justify-content: center; }
-    .vd-tb { width: 3rem !important; height: 3rem !important; }
-    .vd-play { width: 4.2rem; height: 3rem; }
-    .vd-marks { width: 100%; justify-content: center; }
-    .vd-io { flex: 1; height: 3rem; max-width: 9rem; }
+    /* In und Out breit unter der Leiste */
+    .vd-marks { width: 100%; }
+    .vd-io { flex: 1; height: 3rem; }
     /* Umschalter bleiben nebeneinander: lange Beschriftungen brechen im Knopf um, statt untereinander zu rutschen */
     .cf .vd-side .seg.full { flex-wrap: nowrap; }
     .cf .vd-side .seg.full button { white-space: normal; min-height: 2.9rem; padding-inline: .4rem; line-height: 1.2; }
@@ -103,24 +124,30 @@
 .vd-tlwrap { position: relative; }
 .vd-keys { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1; }
 .vd-seglayer { position: absolute; inset: 0; }
-.vd-seg { position: absolute; top: 0; bottom: 0; min-width: 4px; background: color-mix(in srgb, var(--acc) 30%, transparent); border-inline: 2px solid var(--acc); cursor: grab; }
-.vd-seg.sel { background: color-mix(in srgb, var(--acc) 48%, transparent); z-index: 2; }
-.vd-seglayer.remove .vd-seg { background: color-mix(in srgb, var(--bad) 28%, transparent); border-color: var(--bad); }
-.vd-seglayer.remove .vd-seg.sel { background: color-mix(in srgb, var(--bad) 45%, transparent); }
+/* Grün bleibt, rot gestreift fällt weg, die gelben Griffe gehören zur Markierung */
+.vd-cutlayer { position: absolute; inset: 0; pointer-events: none; }
+.vd-part { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--ok) 34%, transparent); }
+.vd-part.no { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bad) 42%, transparent) 0 7px, color-mix(in srgb, var(--bad) 16%, transparent) 7px 14px); }
+.vd-seg { position: absolute; top: 0; bottom: 0; min-width: 4px; border: solid var(--vd-grip); border-width: 0 3px; cursor: grab; }
+.vd-seg.sel { border-block-width: 3px; z-index: 2; }
+.vd-legend { display: flex; align-items: center; gap: .4rem; margin: .45rem 0 0; }
+.vd-legend .k { width: 1.1rem; height: .8rem; border-radius: .2rem; background: color-mix(in srgb, var(--ok) 55%, transparent); }
+.vd-legend .k.no { margin-left: .7rem; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bad) 70%, transparent) 0 3px, color-mix(in srgb, var(--bad) 22%, transparent) 3px 6px); }
 .vd-segno { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); font-size: .7rem; font-weight: 700; color: var(--text); pointer-events: none; }
 /* Griffe: schmal zu sehen, breit zu greifen */
 .vd-h { position: absolute; top: 0; bottom: 0; width: 26px; cursor: ew-resize; z-index: 3; }
 .vd-h.a { left: -14px; }
 .vd-h.b { right: -14px; }
-.vd-h::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 11px; width: 4px; border-radius: 2px; background: var(--text); opacity: .75; }
-.vd-pin { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--acc); z-index: 3; pointer-events: none; }
+.vd-h::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 8px; width: 10px; border-radius: 4px; background: var(--vd-grip); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25); }
+.vd-pin { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--vd-grip); z-index: 3; pointer-events: none; }
 .vd-pin::after { content: 'In'; position: absolute; top: 2px; left: 4px; font-size: .68rem; font-weight: 700; color: var(--acc-text); }
 .vd-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); z-index: 4; pointer-events: none; }
 .vd-head::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--text); }
-.vd-tltools { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .5rem; flex-wrap: wrap; }
+.vd-tltools { display: flex; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-bottom: .6rem; flex-wrap: wrap; }
+.vd-tltools > :last-child { margin-left: auto; }
 .vd-zoomlbl { min-width: 2.4rem; text-align: center; }
 .vd-snap { font-size: .84rem !important; }
-@media (pointer: coarse) { .vd-track { height: 68px; } .vd-h { width: 34px; } .vd-h.a { left: -18px; } .vd-h.b { right: -18px; } .vd-h::after { left: 15px; } }
+@media (pointer: coarse) { .vd-track { height: 68px; } .vd-h { width: 34px; } .vd-h.a { left: -18px; } .vd-h.b { right: -18px; } .vd-h::after { left: 12px; } }
 
 /* Einstellungen */
 .vd-tabs { margin-bottom: .9rem; }

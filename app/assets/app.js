@@ -1883,6 +1883,72 @@
        Gesperrte Videos in einer Playlist werden übersprungen, Zufall und Wiederholen bleiben gemerkt, ebenso die Stelle in der Playlist. */
     var wt = $('[data-watch]');
 
+    /* ----- Leiste unter dem Bild (nach dem Vorbild von cryptbridge-v2, playerbar.js): Zeitleiste, 10 Sekunden zurück und vor, voriger und nächster Titel,
+       Ton, Tempo, Optionen, Vollbild. P sind die Funktionen des jeweiligen Players (YouTube oder Vimeo), die Leiste kennt nur diese. ----- */
+    function watchClock(s) {
+        s = Math.max(0, Math.floor(s));
+        var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+        return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
+    }
+    function watchBar(P) {
+        var bar = $('[data-wb]', wt), stage = $('[data-watch-stage]', wt);
+        if (!bar || !stage) return { wake: function () {} };
+        var g = function (k) { return $('[data-wb-' + k + ']', bar); };
+        var seek = g('seek'), time = g('time'), play = g('play'), mute = g('mute'), vol = g('vol'), rate = g('rate'), prev = g('prev'), next = g('next'), opt = g('opt');
+        var drag = false, volAt = 0, left = false, wakeT = 0, was = null;
+        try { left = localStorage.getItem('sm.watchleft') === '1'; } catch (e) {}
+        bar.hidden = false;
+        // iPhone und iPad lassen Webseiten die Lautstärke nicht ändern, dort gelten die Tasten am Gerät
+        if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) vol.hidden = true;
+        function paint() {
+            var on = P.ready(), d = P.dur() || 0, t = drag ? d * seek.value / 1000 : Math.min(P.now(), d || Infinity);
+            bar.classList.toggle('is-wait', !on);
+            bar.classList.toggle('is-playing', on && P.playing());
+            if (was !== P.playing()) { was = P.playing(); wake(); }
+            if (!drag) seek.value = d ? Math.round(t / d * 1000) : 0;
+            seek.disabled = !on || !d;
+            seek.style.setProperty('--p', (d ? t / d * 100 : 0) + '%');
+            seek.setAttribute('aria-valuetext', watchClock(t) + ' / ' + watchClock(d));
+            var tx = d ? (left && !drag ? '−' + watchClock(d - t) : watchClock(t)) + ' / ' + watchClock(d) : watchClock(t || 0);
+            if (time.textContent !== tx) time.textContent = tx;
+            var m = P.muted();
+            mute.setAttribute('aria-pressed', m ? 'true' : 'false');
+            if (Date.now() - volAt > 800) vol.value = m ? 0 : P.vol();
+            vol.style.setProperty('--p', vol.value + '%');
+            var r = String(P.rate());
+            if (document.activeElement !== rate && rate.value !== r && $('option[value="' + r + '"]', rate)) rate.value = r;
+            prev.hidden = next.hidden = !P.hasList();
+        }
+        // Im Vollbild liegt die Leiste über dem Bild und geht nach ein paar Sekunden weg. Maus an den unteren Rand, eine Taste oder Pause holt sie zurück.
+        function wake() {
+            stage.classList.add('is-awake');
+            clearTimeout(wakeT);
+            wakeT = setTimeout(function () { if (P.playing()) stage.classList.remove('is-awake'); else wake(); }, 3000);
+        }
+        seek.addEventListener('input', function () { drag = true; paint(); });
+        seek.addEventListener('change', function () { drag = false; P.seek((P.dur() || 0) * seek.value / 1000); seek.blur(); paint(); });
+        vol.addEventListener('input', function () { volAt = Date.now(); P.setVol(parseInt(vol.value, 10)); paint(); });
+        vol.addEventListener('change', function () { vol.blur(); });
+        rate.addEventListener('change', function () { P.setRate(parseFloat(rate.value)); rate.blur(); });
+        play.addEventListener('click', function () { P.toggle(); });
+        mute.addEventListener('click', function () { P.mute(); paint(); });
+        prev.addEventListener('click', function () { P.prev(); });
+        next.addEventListener('click', function () { P.next(); });
+        $$('[data-wb-jump]', bar).forEach(function (b) { b.addEventListener('click', function () { P.jump(parseInt(b.getAttribute('data-wb-jump'), 10)); paint(); }); });
+        time.addEventListener('click', function () { left = !left; try { localStorage.setItem('sm.watchleft', left ? '1' : '0'); } catch (e) {} paint(); });
+        if (opt) {
+            document.addEventListener('click', function (ev) { if (opt.open && !opt.contains(ev.target)) opt.open = false; });
+            window.addEventListener('blur', function () { opt.open = false; });   // Klick ins Video: das meldet der Browser nur so
+            opt.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && opt.open) { opt.open = false; ev.stopPropagation(); $('summary', opt).focus(); } });
+        }
+        ['pointermove', 'pointerdown', 'keydown'].forEach(function (e) { (e === 'keydown' ? document : stage).addEventListener(e, wake, true); });
+        document.addEventListener('fullscreenchange', wake);
+        document.addEventListener('webkitfullscreenchange', wake);
+        setInterval(paint, 250);
+        paint();
+        return { wake: wake };
+    }
+
     /* ----- Eigene Playlist, gemischt (data-own-step): ein Titel pro Seite. Weiter geht es, wenn der Player das Ende meldet
        (YouTube über das Ereignis „smwatch“ aus dem Block darunter, Vimeo über seine postMessage-Schnittstelle), sonst mit „Weiter“.
        Zufall und Wiederholen teilen sich die Einstellung mit dem YouTube-Player (sm.watch). ----- */
@@ -1952,6 +2018,69 @@
             var cur = $('.is-current', items);
             if (cur) items.scrollTop = cur.offsetTop - items.offsetTop - items.clientHeight / 3;
         }
+    })();
+
+    /* ----- Vimeo: dieselbe Leiste über die postMessage-Schnittstelle des Players. Was der Besitzer eines Videos abschaltet (z. B. das Tempo), bleibt aus. ----- */
+    if (wt && wt.getAttribute('data-svc') === 'vimeo' && $('[data-wb]', wt)) (function () {
+        var f = $('[data-watch-frame] iframe', wt), O = 'https://player.vimeo.com', stage = $('[data-watch-stage]', wt);
+        var s = { heard: false, on: false, t: 0, at: 0, dur: 0, vol: 100, muted: false, rate: 1 }, tries = 0;
+        function send(m, v) { var d = { method: m }; if (v !== undefined) d.value = v; try { f.contentWindow.postMessage(JSON.stringify(d), O); } catch (e) {} }
+        function hello() {
+            ['play', 'playing', 'pause', 'ended', 'timeupdate', 'volumechange', 'playbackratechange'].forEach(function (e) { send('addEventListener', e); });
+            ['getDuration', 'getVolume', 'getMuted', 'getPaused'].forEach(function (m) { send(m); });
+        }
+        f.addEventListener('load', hello);
+        var knock = setInterval(function () { if (s.heard || ++tries > 40) clearInterval(knock); else hello(); }, 500);
+        window.addEventListener('message', function (ev) {
+            if (ev.origin !== O || ev.source !== f.contentWindow) return;
+            var d;
+            try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
+            if (!d || typeof d !== 'object') return;
+            if (d.event === 'ready') { hello(); return; }
+            var v = d.data || {};
+            if (d.event || d.method) s.heard = true;
+            if (typeof v.seconds === 'number') { s.t = v.seconds; s.at = Date.now(); }
+            if (typeof v.duration === 'number' && v.duration > 0) s.dur = v.duration;
+            if (d.event === 'play' || d.event === 'playing') { s.on = true; s.at = Date.now(); }
+            else if (d.event === 'pause' || d.event === 'ended') { s.t = now(); s.on = false; }
+            else if (d.event === 'volumechange') { if (typeof v.volume === 'number') s.vol = Math.round(v.volume * 100); if (typeof v.muted === 'boolean') s.muted = v.muted; }
+            else if (d.event === 'playbackratechange' && v.playbackRate) s.rate = v.playbackRate;
+            else if (d.method === 'getDuration' && d.value > 0) s.dur = d.value;
+            else if (d.method === 'getVolume' && typeof d.value === 'number') s.vol = Math.round(d.value * 100);
+            else if (d.method === 'getMuted') s.muted = !!d.value;
+            else if (d.method === 'getPaused') s.on = d.value === false;
+        });
+        function now() { return s.on ? Math.min(s.t + (Date.now() - s.at) / 1000 * s.rate, s.dur || Infinity) : s.t; }
+        function seek(t) { t = Math.max(0, Math.min(t, (s.dur || t + 1) - 0.5)); s.t = t; s.at = Date.now(); send('setCurrentTime', t); return t; }
+        function toggle() { send(s.on ? 'pause' : 'play'); }
+        function setVol(v) { v = Math.max(0, Math.min(100, v)); s.vol = v; if (s.muted && v > 0) { s.muted = false; send('setMuted', false); } send('setVolume', v / 100); }
+        function mute() { s.muted = !s.muted; send('setMuted', s.muted); }
+        function step(w) { var a = $('[data-own-go="' + w + '"]', wt); if (a) a.click(); }
+        function full() {
+            if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+            var go = stage.requestFullscreen || stage.webkitRequestFullscreen;
+            if (go) go.call(stage);
+        }
+        var fb = $('[data-watch-full]', wt);
+        if (document.fullscreenEnabled || document.webkitFullscreenEnabled) fb.addEventListener('click', full); else fb.hidden = true;
+        watchBar({
+            ready: function () { return s.heard; }, playing: function () { return s.on; }, now: now, dur: function () { return s.dur; }, seek: seek,
+            jump: function (d) { seek(now() + d); }, toggle: toggle, vol: function () { return s.vol; }, muted: function () { return s.muted; }, setVol: setVol, mute: mute,
+            rate: function () { return s.rate; }, setRate: function (r) { s.rate = r; send('setPlaybackRate', r); },
+            hasList: function () { return wt.hasAttribute('data-own-step'); }, prev: function () { step('prev'); }, next: function () { step('next'); }
+        });
+        document.addEventListener('keydown', function (ev) {
+            var t = ev.target, k = ev.key;
+            if (ev.altKey || ev.metaKey || ev.ctrlKey || (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) return;
+            if (k === ' ' || k === 'k' || k === 'K') toggle();
+            else if (k === 'ArrowLeft' || k === 'ArrowRight') seek(now() + (k === 'ArrowRight' ? 1 : -1) * (ev.shiftKey ? 10 : 30));
+            else if (k === 'ArrowUp' || k === 'ArrowDown') setVol(s.vol + (k === 'ArrowUp' ? 10 : -10));
+            else if (k === 'm' || k === 'M') mute();
+            else if (k === 'f' || k === 'F') full();
+            else return;
+            ev.preventDefault();
+            ev.stopPropagation();
+        }, true);
     })();
 
     if (wt && wt.hasAttribute('data-api')) (function () {
@@ -2469,11 +2598,7 @@
         st.time = 0; st.at = Date.now(); st.dur = 0; st.vol = 100; st.muted = false; st.rate = 1; st.state = -1;
         var osd = null, osdT = 0;
         function now() { return st.state === 1 ? st.time + (Date.now() - st.at) / 1000 * (st.rate || 1) : st.time; }
-        function clock(s) {
-            s = Math.max(0, Math.floor(s));
-            var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
-            return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
-        }
+        var clock = watchClock;
         function show(txt) {
             if (!osd) { osd = document.createElement('div'); osd.className = 'watch__osd'; osd.setAttribute('aria-live', 'polite'); frameEl.appendChild(osd); }
             osd.textContent = txt;
@@ -2499,10 +2624,10 @@
         function full() {
             var on = document.fullscreenElement || document.webkitFullscreenElement;
             if (on) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-            var go = frameEl.requestFullscreen || frameEl.webkitRequestFullscreen;
+            var box = $('[data-watch-stage]', wt) || frameEl, go = box.requestFullscreen || box.webkitRequestFullscreen;   // mit der Leiste
             if (!go) return;
             // Echter Pegel: erst das geteilte Bild abschalten, sonst bleibt Chrome im Vollbild innerhalb des Tabs
-            if (viz && viz.noVideo()) setTimeout(function () { go.call(frameEl); }, 350); else go.call(frameEl);
+            if (viz && viz.noVideo()) setTimeout(function () { go.call(box); }, 350); else go.call(box);
         }
         // Eigenes Vollbild (YouTube-Knopf ist mit fs=0 aus, denn YouTube verlässt sein Vollbild am Ende jedes Titels).
         // Kann der Browser kein Vollbild für Elemente (iPhone), bekommt der Player seinen eigenen Knopf zurück.
@@ -2511,6 +2636,19 @@
             if (fullBtn) fullBtn.hidden = true;
             if (/[?&]fs=0/.test(f.src)) f.src = f.src.replace(/([?&])fs=0&?/, '$1').replace(/[?&]$/, '');
         } else if (fullBtn) fullBtn.addEventListener('click', full);
+        // Titel der eigenen gemischten Liste liegen auf eigenen Seiten, dort blättern die Verweise neben der Liste
+        function own(w) { var a = ownStep && st.list.length < 2 && $('[data-own-go="' + w + '"]', wt); if (a) a.click(); return !!a; }
+        function jump(d) { var to = seek(now() + d); show((d > 0 ? '⏩ +' : '⏪ −') + Math.abs(d) + ' s · ' + clock(to) + (st.dur ? ' / ' + clock(st.dur) : '')); }
+        watchBar({
+            ready: function () { return st.heard; }, playing: function () { return st.state === 1 || st.state === 3; },
+            now: now, dur: function () { return st.dur; }, seek: seek, jump: jump,
+            toggle: function () { if (st.state === 1) send('pauseVideo'); else { st.stopped = false; playBtnOff(); send('playVideo'); } },
+            vol: function () { return st.vol; }, muted: function () { return st.muted; }, setVol: volume,
+            mute: function () { send(st.muted ? 'unMute' : 'mute'); st.muted = !st.muted; },
+            rate: function () { return st.rate; }, setRate: function (r) { st.rate = r; send('setPlaybackRate', [r]); },
+            hasList: function () { return ownStep || st.list.length > 1; },
+            prev: function () { st.errs = 0; if (!own('prev')) prevSmart(); }, next: function () { st.errs = 0; if (!own('next')) nextSmart(); }
+        });
 
         /* ----- Visualizer und „Bild aus“ -----
            Den Ton gibt der eingebettete Player nicht heraus (fremde Seite), darum ist die Bewegung nachempfunden: ein Takt aus der

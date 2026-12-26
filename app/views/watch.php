@@ -10,8 +10,12 @@ $origin = (string)preg_replace('~^(https?://[^/]+).*$~', '$1', smOrigin());
 $src = $w['embed'] . ($yt ? '&fs=0&origin=' . rawurlencode($origin) : '');
 $heading = $info['title'] !== '' ? $info['title'] : $svcName;
 $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg>'; };
+$bar = $yt || $w['svc'] === 'vimeo';    // eigene Leiste unter dem Bild: nur, wo sich der Player von außen steuern lässt
+$wbBtn = function (string $cls, string $attr, string $label, string $d): string {
+    return '<button type="button" class="wb__b' . $cls . '" ' . $attr . ' title="' . h($label) . '" aria-label="' . h($label) . '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg></button>';
+};
 ?>
-<main class="watch<?= $hasList ? ' watch--list' : '' ?><?= $w['audio'] ? ' watch--audio' : '' ?>" data-watch<?= $yt ? ' data-api' : '' ?>
+<main class="watch<?= $hasList ? ' watch--list' : '' ?><?= $bar ? ' watch--bar' : '' ?><?= $w['audio'] ? ' watch--audio' : '' ?>" data-watch<?= $yt ? ' data-api' : '' ?> data-svc="<?= h($w['svc']) ?>"
       data-list="<?= h($hasList ? $w['list'] : '') ?>" data-vid="<?= h($w['id']) ?>" data-page="<?= h($w['page']) ?>"<?php if ($own): ?> data-own="pl<?= $own['id'] ?>" data-own-ids="<?= h(implode(',', array_map(function ($it) { return (int)$it['id']; }, $own['items']))) ?>"<?php endif; ?>
 <?php if ($native): ?>      data-start="<?= $own['i'] - $own['off'] ?>"<?php if ($own['all']): ?> data-own-all="<?= h(implode(',', $own['all'])) ?>" data-own-off="<?= $own['off'] ?>"<?php endif; ?>
 
@@ -32,9 +36,54 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
       data-label-ytonly="<?= h(t('nur auf YouTube')) ?>" data-label-video="<?= h(t('Video %s')) ?>"
       data-label-go="<?= h(t('Bei YouTube ansehen')) ?> ↗" data-label-resume="<?= h(t('Weiter bei Nr. %s')) ?>" data-label-spot="<?= h(t('Weiter bei %s')) ?>">
     <div class="watch__main">
+        <div class="watch__stage" data-watch-stage>
         <div class="watch__frame" data-watch-frame>
             <iframe src="<?= h($src) ?>" title="<?= h($heading) ?>" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
                     allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+<?php if ($bar): ?>
+        <div class="wb" data-wb hidden role="group" aria-label="<?= h(t('Steuerung')) ?>">
+            <input class="wb__seek" type="range" min="0" max="1000" value="0" step="1" data-wb-seek aria-label="<?= h(t('Stelle im Titel')) ?>">
+            <?= $wbBtn(' is-fill', 'data-wb-prev', t('Zurück (Taste P)'), 'M5 5h2.5v14H5zM20 5v14L9 12z') ?>
+            <?= $wbBtn(' is-fill', 'data-wb-jump="-10"', t('10 Sekunden zurück'), 'M11 18V6l-8.5 6zM21 18V6l-8.5 6z') ?>
+            <button type="button" class="wb__b wb__play is-fill" data-wb-play title="<?= h(t('Pause und weiter (Leertaste)')) ?>" aria-label="<?= h(t('Pause und weiter (Leertaste)')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="wb__i1" d="M8 5v14l11-7z"/><path class="wb__i2" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <?= $wbBtn(' is-fill', 'data-wb-jump="10"', t('10 Sekunden vor'), 'M13 6v12l8.5-6zM3 6v12l8.5-6z') ?>
+            <?= $wbBtn(' is-fill', 'data-wb-next', t('Weiter (Taste N)'), 'M16.5 5H19v14h-2.5zM4 5v14l11-7z') ?>
+            <button type="button" class="wb__time" data-wb-time title="<?= h(t('Antippen: vergangene oder übrige Zeit')) ?>">0:00</button>
+            <span class="wb__gap"></span>
+            <button type="button" class="wb__b wb__mute" data-wb-mute aria-pressed="false" title="<?= h(t('Ton aus und an (Taste M)')) ?>" aria-label="<?= h(t('Ton aus und an (Taste M)')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wb__i1" d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12"/><path class="wb__i2" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
+            <input class="wb__vol" type="range" min="0" max="100" value="100" step="1" data-wb-vol aria-label="<?= h(t('Lautstärke')) ?>">
+            <select class="wb__rate" data-wb-rate title="<?= h(t('Tempo')) ?>" aria-label="<?= h(t('Tempo')) ?>">
+<?php foreach ([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as $r): ?>
+                <option value="<?= $r ?>"<?= $r === 1 ? ' selected' : '' ?>><?= h(smLang() === 'en' ? (string)$r : str_replace('.', ',', (string)$r)) ?>×</option>
+<?php endforeach; ?>
+            </select>
+<?php if ($yt): ?>
+            <details class="wb__opt" data-wb-opt>
+                <summary class="wb__b" title="<?= h(t('Optionen')) ?>" aria-label="<?= h(t('Optionen')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg></summary>
+                <div class="wb__menu">
+                    <label class="wb__row"><span>🌙 <?= h(t('Schlaftimer')) ?></span><select data-watch-sleep>
+                        <option value=""><?= h(t('Schlaftimer aus')) ?></option>
+<?php foreach ([15, 30, 45, 60, 90] as $m): ?>
+                        <option value="<?= $m ?>"><?= h(t('in %s Minuten', (string)$m)) ?></option>
+<?php endforeach; ?>
+                        <option value="end"><?= h(t('am Ende des Titels')) ?></option>
+                    </select></label>
+                    <button type="button" class="wb__row" data-watch-viz aria-pressed="false" title="<?= h(t('Bewegte Grafik zur Musik (Taste V)')) ?>"><span>〰 <?= h(t('Visualizer')) ?></span><i aria-hidden="true"></i></button>
+                    <label class="wb__row wb__row--sub" data-watch-vizwrap hidden><span><?= h(t('Stil')) ?></span><select data-watch-vizstyle>
+<?php foreach (['bars' => t('Balken'), 'led' => t('Pegel (LED)'), 'mirror' => t('Spiegel'), 'wave' => t('Welle'), 'circle' => t('Kreis'), 'rings' => t('Ringe'), 'stars' => t('Sternenflug'), 'hills' => t('Berge'), 'tunnel' => t('Tunnel'), 'fall' => t('Wasserfall'), 'bloom' => t('Blüte'), 'fireworks' => t('Feuerwerk'), 'laser' => t('Laser')] as $k => $v): ?>
+                        <option value="<?= $k ?>"><?= h($v) ?></option>
+<?php endforeach; ?>
+                    </select></label>
+                    <button type="button" class="wb__row wb__row--sub" data-watch-vizreal aria-pressed="false" hidden title="<?= h(t('Echter Pegel: Der Browser fragt, ob er den Ton dieses Tabs teilen darf. Haken bei „Audio teilen“ setzen. Der Ton bleibt in deinem Browser.')) ?>"><span>🎚 <?= h(t('echter Pegel')) ?></span><i aria-hidden="true"></i></button>
+                    <button type="button" class="wb__row" data-watch-blind aria-pressed="false" title="<?= h(t('Nur hören: Bild aus, YouTube lädt dann nur ein kleines Bild (Taste B)')) ?>"><span>🎧 <?= h(t('Bild aus')) ?></span><i aria-hidden="true"></i></button>
+                    <button type="button" class="wb__row" data-watch-dbg aria-pressed="false" title="<?= h(t('Protokoll für die Fehlersuche unter dem Player')) ?>"><span>🐞 <?= h(t('Diagnose')) ?></span><i aria-hidden="true"></i></button>
+                </div>
+            </details>
+<?php endif; ?>
+            <?= $wbBtn('', 'data-watch-full', t('Vollbild (Taste F)'), 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5') ?>
+        </div>
+<?php endif; ?>
         </div>
         <div class="watch__info">
             <h1 class="watch__title" data-watch-title><?= h($heading) ?></h1>
@@ -57,27 +106,6 @@ $ico = function (string $d): string { return '<svg viewBox="0 0 24 24" aria-hidd
                         <a class="small" href="<?= h(smUrl(['a' => 'playlists'])) ?>"><?= h(t('Meine Playlists')) ?> →</a>
                     </div>
                 </details>
-<?php endif; ?>
-<?php if ($yt): ?>
-                <button type="button" class="btn btn--small" data-watch-full title="<?= h(t('Vollbild (Taste F)')) ?>">⛶ <?= h(t('Vollbild')) ?></button>
-                <label class="watch__sleep" title="<?= h(t('Schlaftimer')) ?>"><span aria-hidden="true">🌙</span><span class="sr"><?= h(t('Schlaftimer')) ?></span>
-                    <select data-watch-sleep>
-                        <option value=""><?= h(t('Schlaftimer aus')) ?></option>
-<?php foreach ([15, 30, 45, 60, 90] as $m): ?>
-                        <option value="<?= $m ?>"><?= h(t('in %s Minuten', (string)$m)) ?></option>
-<?php endforeach; ?>
-                        <option value="end"><?= h(t('am Ende des Titels')) ?></option>
-                    </select></label>
-                <button type="button" class="btn btn--small" data-watch-viz aria-pressed="false" title="<?= h(t('Bewegte Grafik zur Musik (Taste V)')) ?>">〰 <?= h(t('Visualizer')) ?></button>
-                <label class="watch__sleep" data-watch-vizwrap hidden><span class="sr"><?= h(t('Stil')) ?></span>
-                    <select data-watch-vizstyle>
-<?php foreach (['bars' => t('Balken'), 'led' => t('Pegel (LED)'), 'mirror' => t('Spiegel'), 'wave' => t('Welle'), 'circle' => t('Kreis'), 'rings' => t('Ringe'), 'stars' => t('Sternenflug'), 'hills' => t('Berge'), 'tunnel' => t('Tunnel'), 'fall' => t('Wasserfall'), 'bloom' => t('Blüte'), 'fireworks' => t('Feuerwerk'), 'laser' => t('Laser')] as $k => $v): ?>
-                        <option value="<?= $k ?>"><?= h($v) ?></option>
-<?php endforeach; ?>
-                    </select></label>
-                <button type="button" class="btn btn--small" data-watch-vizreal aria-pressed="false" hidden title="<?= h(t('Echter Pegel: Der Browser fragt, ob er den Ton dieses Tabs teilen darf. Haken bei „Audio teilen“ setzen. Der Ton bleibt in deinem Browser.')) ?>">🎚 <?= h(t('Echt')) ?></button>
-                <button type="button" class="btn btn--small" data-watch-blind aria-pressed="false" title="<?= h(t('Nur hören: Bild aus, YouTube lädt dann nur ein kleines Bild (Taste B)')) ?>">🎧 <?= h(t('Bild aus')) ?></button>
-                <button type="button" class="btn btn--small" data-watch-dbg aria-pressed="false" title="<?= h(t('Protokoll für die Fehlersuche unter dem Player')) ?>">🐞 <?= h(t('Diagnose')) ?></button>
 <?php endif; ?>
             </div>
 <?php if ($yt): ?>

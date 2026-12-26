@@ -167,6 +167,41 @@ async function run() {
         await CF.sleep(300);
         row('Keyframes gefunden', st.keysDone && st.keys.length === 6, st.keys.map(k => k.toFixed(2)).join(', '));
 
+        // Die Leiste: genau eine, der Browser zeigt keine eigene dazu
+        const vid = api.root.querySelector('video.vd-video'), q = x => api.root.querySelector(x);
+        row('Eine Leiste statt zwei', !vid.controls && api.root.querySelectorAll('.vd-wb').length === 1, vid.controls ? 'der Browser zeigt seine eigene noch' : '');
+        q('[data-vd-mute]').click();
+        const quiet = vid.muted;
+        q('[data-vd-mute]').click();
+        q('[data-vd-rate]').value = '1.5';
+        q('[data-vd-rate]').dispatchEvent(new Event('change'));
+        const fast = vid.playbackRate;
+        q('[data-vd-rate]').value = '1';
+        q('[data-vd-rate]').dispatchEvent(new Event('change'));
+        row('Leiste: Ton und Tempo', quiet && !vid.muted && fast === 1.5 && vid.playbackRate === 1, 'stumm ' + quiet + ', Tempo ' + fast);
+
+        // Farben auf der Zeitleiste müssen zu dem passen, was der Export macht
+        const paint = () => [...api.root.querySelectorAll('.vd-part')].map(n => (n.classList.contains('no') ? '-' : '+') + Math.round(parseFloat(n.style.left) * st.dur / 100) + ':' + Math.round(parseFloat(n.style.width) * st.dur / 100)).join(' ');
+        setSegs([[1, 3, ''], [4, 5, '']], 'keep', false);
+        const keepPaint = paint();
+        setSegs([[1, 3, ''], [4, 5, '']], 'remove', false);
+        const dropPaint = paint();
+        setSegs([], 'keep', false);
+        row('Grün bleibt, Rot fällt weg', keepPaint === '-0:1 +1:2 -3:1 +4:1 -5:1' && dropPaint === '+0:1 -1:2 +3:1 -4:1 +5:1' && paint() === '', keepPaint + ' | ' + dropPaint);
+
+        // Untertitel aus einer eigenen Datei, hier in alter Windows-Schreibweise (Umlaute)
+        const latin = x => new File([Uint8Array.from(x, c => c.charCodeAt(0))], 'test.srt');
+        await api.loadSubs(latin('1\r\n00:00:01,000 --> 00:00:02,000\r\n<i>Gr\u00fc\u00dfe</i>\r\nzweite Zeile\r\n\r\n2\r\n00:00:03,500 --> 00:00:04,000\r\nEnde\r\n'));
+        const box = q('[data-vd-subs]');
+        api.seek(1.5);
+        const sub1 = box.hidden ? '' : box.textContent;
+        api.seek(2.5);
+        const sub2 = box.hidden ? '' : box.textContent;
+        row('Untertitel-Datei (.srt)', sub1 === 'Gr\u00fc\u00dfe\nzweite Zeile' && sub2 === '' && api.subs.list.length === 2, JSON.stringify(sub1));
+        const vtt = api.parseSubs('WEBVTT\n\nNOTE Notiz\n\n00:01.000 --> 00:02.500 align:start\nA &amp; B\n\n01:00:00.000 --> 01:00:01.000\nspät');
+        row('Untertitel-Datei (.vtt)', vtt.length === 2 && vtt[0].a === 1 && vtt[0].b === 2.5 && vtt[0].text === 'A & B' && vtt[1].a === 3600, JSON.stringify(vtt));
+        api.seek(0);
+
         state.textContent = 'Schnitt-Test …';
         setSegs([[1, 3, ''], [4, 6, 'Schluss']], 'keep', false);
         let made = await api.exportCut({ quiet: true });

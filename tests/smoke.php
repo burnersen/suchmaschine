@@ -296,10 +296,14 @@ check('Playlists: Seite mit zwei Titeln', $st === 200 && substr_count($pg, 'clas
 [$st, $pg] = req($base . '?a=watch&pl=' . $plid . '&i=1');
 check('Playlists: nur YouTube, ein Player mit der ganzen Liste ab Titel 2', $st === 200 && strpos($pg, 'embed/6B6z9Ue8ifo?') !== false && strpos($pg, 'playlist=dQw4w9WgXcQ') !== false
     && strpos($pg, 'data-start="1"') !== false && substr_count($pg, 'class="witem"') === 2);
+check('Player: Leiste mit Zeitleiste, Tempo und Menü bei YouTube', strpos($pg, 'data-wb-seek') !== false && strpos($pg, 'data-wb-rate') !== false && substr_count($pg, 'data-watch-sleep') === 1 && substr_count($pg, 'data-watch-full') === 1);
 req($base . '?a=playlists', ['csrf' => csrf($html), 'do' => 'add', 'id' => $plid, 'u' => 'https://vimeo.com/76979871', 't' => 'Vimeo-Film']);
 [$st, $pg] = req($base . '?a=watch&pl=' . $plid . '&i=2');
 check('Playlists: gemischt, ein Titel pro Seite mit Liste daneben', $st === 200 && strpos($pg, 'data-own-step') !== false && strpos($pg, 'player.vimeo.com/video/76979871') !== false
     && substr_count($pg, '<a class="witem') === 3 && substr_count($pg, 'aria-current="true"') === 1, 'HTTP ' . $st);
+check('Player: Leiste bei Vimeo, ohne das YouTube-Menü', strpos($pg, 'data-wb-seek') !== false && strpos($pg, 'data-watch-sleep') === false);
+[, $pg] = req($base . '?a=watch&u=' . rawurlencode('https://www.twitch.tv/videos/123456789'));
+check('Player: Twitch behält seine eigene Leiste', strpos($pg, 'data-watch-stage') !== false && strpos($pg, 'data-wb') === false);
 [$st, $pg] = req($base . '?a=watch&pl=999999');
 check('Playlists: fremde oder fehlende Playlist', $st === 303, 'HTTP ' . $st);
 [$st, $pg] = req($base . '?q=' . rawurlencode('https://youtu.be/dQw4w9WgXcQ'));

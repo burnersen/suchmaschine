@@ -1508,4 +1508,15 @@ return [
     'Die Prüfung wurde unterbrochen. Bitte noch einmal starten.' => 'The check was interrupted. Please start it again.',
     'Anhalten' => 'Stop',
     'Alle prüfen' => 'Check all',
+    // 4.20.0
+    'Steuerung' => 'Controls',
+    'Stelle im Titel' => 'Position in the title',
+    '10 Sekunden zurück' => 'Back 10 seconds',
+    '10 Sekunden vor' => 'Forward 10 seconds',
+    'Pause und weiter (Leertaste)' => 'Pause and play (space bar)',
+    'Antippen: vergangene oder übrige Zeit' => 'Tap: elapsed or remaining time',
+    'Ton aus und an (Taste M)' => 'Sound off and on (M key)',
+    'Lautstärke' => 'Volume',
+    'Tempo' => 'Speed',
+    'Optionen' => 'Options',
 ];

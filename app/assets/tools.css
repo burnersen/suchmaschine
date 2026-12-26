@@ -350,7 +350,7 @@
 .cf .card + .card { margin-top: 1rem; }
 .cf .btn { height: auto; }
 .cf .seg { align-self: auto; }
-.cf .seg span { display: inline; padding: 0; border-radius: 0; font-size: inherit; }
+.cf .seg span { display: inline; flex: none; min-height: 0; padding: 0; border-radius: 0; font-size: inherit; font-weight: inherit; line-height: inherit; }
 .cf .switch input { position: relative; opacity: 1; pointer-events: auto; }
 .cf .verdict { margin: 0; padding: 0; background: none; font-size: inherit; }
 .cf code { font-size: .88em; }
@@ -546,6 +546,7 @@
     .cf .btn-sm { min-height: 2.5rem; }
     .cf details > summary { padding-block: .55rem; }
     .cf input[type=checkbox], .cf input[type=radio] { width: 1.3rem; height: 1.3rem; }
+    .cf .switch input[type=checkbox] { width: 2.6rem; height: 1.5rem; }
 }
 @media (max-width: 560px) {
     /* Verschachtelte Karten: weniger Rand, mehr Platz für den Inhalt */

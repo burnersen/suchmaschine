@@ -26,9 +26,12 @@ Object.assign(CF.ICONS, {
     vdMinus: '<path d="M5 12h14"/>',
     vdShrink: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
     vdStart: '<path d="M5 4v16M19 12H9M13 8l-4 4 4 4"/>',
+    vdVol: '<path d="M4 9v6h4l5 4V5L8 9z"/><path class="wb__i1" d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12"/><path class="wb__i2" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
+    vdOpt: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/>',
     vdEnd: '<path d="M19 4v16M5 12h10M11 8l4 4-4 4"/>',
 });
 
+const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const BIG_FILE = 1.5e9;          // ab hier ein Hinweis zum Arbeitsspeicher
 const DISK_FROM = 300e6;         // größere Ergebnisse entstehen auf der Festplatte (privater Speicher des Browsers) statt im Arbeitsspeicher
 const MIN_SEG = 0.04;
@@ -201,6 +204,64 @@ function hwBadge(hw) {
     return b;
 }
 
+/* ---------- Untertitel und letzte Stelle ---------- */
+
+/** Untertitel-Datei (.srt oder .vtt) → [{ a, b, text }], Zeiten in Sekunden, aufsteigend */
+function parseSubs(raw) {
+    const out = [], time = '(?:(\\d+):)?(\\d{1,2}):(\\d{1,2})[.,](\\d{1,3})', line = new RegExp(time + '\\s*-->\\s*' + time);
+    const sec = m => (+m[0] || 0) * 3600 + +m[1] * 60 + +m[2] + +m[3].padEnd(3, '0') / 1000;
+    for (const block of String(raw).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/)) {
+        const rows = block.split('\n'), at = rows.findIndex(x => line.test(x));
+        if (at < 0) continue;
+        const m = line.exec(rows[at]), a = sec(m.slice(1, 5)), b = sec(m.slice(5, 9));
+        const text = rows.slice(at + 1).join('\n').replace(/<[^>\n]*>/g, '').replace(/\{\\[^}\n]*\}/g, '')
+            .replace(/&(lt|gt|nbsp|amp);/g, (x, n) => ({ lt: '<', gt: '>', nbsp: ' ', amp: '&' })[n]).trim();
+        if (b > a && text) out.push({ a, b, text });
+    }
+    return out.sort((x, y) => x.a - y.a);
+}
+/** Ältere Untertitel-Dateien sind oft nicht in UTF-8 gespeichert, dann stimmen sonst die Umlaute nicht */
+function decodeText(buf) {
+    const b = new Uint8Array(buf);
+    if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
+    if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+}
+/** Stecken in der Datei eigene Untertitel-Spuren? Mediabunny liest sie nicht, darum ein Blick in den Kopf der Datei (MKV, MP4, MOV). */
+async function hasSubTracks(file) {
+    const read = async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer());
+    const text = b => new TextDecoder('latin1').decode(b);
+    try {
+        const h = await read(0, 12);
+        if (h[0] === 0x1A && h[1] === 0x45) return /S_(TEXT|HDMV|VOBSUB|ASS|SSA|DVBSUB|KATE)/.test(text(await read(0, 1048576)));
+        if (text(h.slice(4, 8)) !== 'ftyp') return false;
+        for (let at = 0, n = 0; at + 8 <= file.size && n < 500; n++) {
+            const b = await read(at, at + 16), v = new DataView(b.buffer);
+            let size = v.getUint32(0);
+            if (size === 1 && b.length >= 16) size = Number(v.getBigUint64(8)); else if (size === 0) size = file.size - at;
+            if (size < 8) return false;
+            if (text(b.slice(4, 8)) === 'moov') return /hdlr[\s\S]{8}(sbtl|subt|clcp)/.test(text(await read(at, Math.min(at + size, at + 48e6))));
+            at += size;
+        }
+    } catch (e) { /* unbekannt: dann eben kein Hinweis */ }
+    return false;
+}
+/* Letzte Stelle je Video, nur in diesem Browser. Gemerkt wird eine Kennzahl aus Name und Größe, nicht der Name selbst. */
+const POS_KEY = 'sm.vdpos', POS_MAX = 40;
+function posId(src) {
+    const x = src.kind === 'file' ? src.name + '|' + src.size : src.url;
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < x.length; i++) { const c = x.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+function posAll() { try { const l = JSON.parse(localStorage.getItem(POS_KEY)); return Array.isArray(l) ? l.filter(x => Array.isArray(x)) : []; } catch (e) { return []; } }
+function posGet(src) { const e = posAll().find(x => x[0] === posId(src)); return e ? +e[1] || 0 : 0; }
+function posPut(src, t) {
+    const id = posId(src), l = posAll().filter(x => x[0] !== id);
+    if (t > 0) l.unshift([id, Math.round(t * 10) / 10]);
+    try { if (l.length) localStorage.setItem(POS_KEY, JSON.stringify(l.slice(0, POS_MAX))); else localStorage.removeItem(POS_KEY); } catch (e) { /* kein Speicher: dann ohne */ }
+}
+
 /* ---------- Speicher: große Ergebnisse auf die Festplatte ---------- */
 
 const OPFS_DIR = 'sm-video';
@@ -330,49 +391,67 @@ CF.views.video = {
         const notes = el('div', { class: 'stack vd-notes' });
         const open = el('div', { class: 'vd-open stack' }, drop, fileInp, el('div', { class: 'vd-or small muted', text: T('oder Video-Link abspielen') }), urlRow, urlHint);
 
-        const video = el('video', { class: 'vd-video', controls: true, playsinline: true, 'webkit-playsinline': true, preload: 'metadata' });
+        const video = el('video', { class: 'vd-video', playsinline: true, 'webkit-playsinline': true, preload: 'metadata' });
         const noPrev = el('div', { class: 'vd-noprev', hidden: true });
         const fbCanvas = el('canvas', { class: 'vd-video vd-fbcanvas', hidden: true, 'data-vd-fb': '' });
-        const stage = el('div', { class: 'vd-stage' }, video, fbCanvas, noPrev);
+        const subBox = el('div', { class: 'vd-subs', hidden: true, 'data-vd-subs': '' }, el('span'));
+        const stage = el('div', { class: 'vd-stage' }, video, fbCanvas, noPrev, subBox);
         // Ersatz-Vorschau: Spielt der Browser die Datei nicht selbst ab, dekodiert die Seite die Bilder und zeichnet sie (ohne Ton)
-        const fb = { on: false, failed: false, sink: null, want: null, busy: false, playing: false, run: 0 };
-        const tcNow = el('span', { class: 'vd-tc mono', text: fmtTime(0), 'data-vd-tc': '' });
-        const tcDur = el('span', { class: 'vd-tc2 mono muted', text: '' });
-        const playBtn = el('button', { class: 'btn btn-primary vd-play', type: 'button', title: T('Abspielen oder anhalten (Leertaste)'), 'aria-label': T('Abspielen oder anhalten (Leertaste)'), icon: 'play', onclick: () => togglePlay() });
-        const tb = (ic, title, fn) => ibtn(ic, title, fn, 'vd-tb');
+        const fb = { on: false, failed: false, sink: null, want: null, busy: false, playing: false, run: 0, rate: 1 };
+        const subs = { list: [], on: false, name: '', track: null };
+        /* Eine Leiste für alles (dieselbe wie unter „Videos abspielen“, Stile .wb in app.css). Die Zeitleiste zum Schneiden liegt darunter,
+           nur im Vollbild zeigt die Leiste ihre eigene schmale Linie. */
+        const tcNow = el('span', { class: 'vd-tc', text: fmtTime(0), 'data-vd-tc': '' });
+        const tcDur = el('span', { class: 'vd-tc2', text: '' });
+        const wb = (ic, title, fn, cls, more) => el('button', Object.assign({ class: 'wb__b' + (cls ? ' ' + cls : ''), type: 'button', title, 'aria-label': title, icon: ic, onclick: fn }, more || {}));
+        const range = (cls, max, label, more) => el('input', Object.assign({ type: 'range', class: cls, min: 0, max, step: 1, value: 0, 'aria-label': label }, more || {}));
+        const playBtn = wb('play', T('Abspielen oder anhalten (Leertaste)'), () => togglePlay(), 'wb__play', { 'data-vd-play': '' });
+        const seekInp = range('wb__seek', 1000, T('Stelle im Video'));
+        const muteBtn = wb('vdVol', T('Ton aus und an (Taste M)'), () => mute(), 'wb__mute', { 'aria-pressed': 'false', 'data-vd-mute': '' });
+        const volInp = range('wb__vol', 100, T('Lautstärke'));
+        const rateSel = el('select', { class: 'wb__rate', title: T('Tempo'), 'aria-label': T('Tempo'), 'data-vd-rate': '' }, RATES.map(x => el('option', { value: x, text: x.toLocaleString(CF.locale()) + '×' })));
+        rateSel.value = '1';
+        const subInp = el('input', { type: 'file', accept: '.srt,.vtt,text/vtt,application/x-subrip', class: 'vd-file', tabindex: '-1', 'aria-label': T('Untertitel-Datei auswählen') });
+        const subPick = el('button', { type: 'button', class: 'wb__row', 'data-vd-subpick': '', onclick: () => subInp.click() }, el('span', { text: T('Untertitel laden (.srt, .vtt)') }));
+        const subTgl = el('button', { type: 'button', class: 'wb__row', 'aria-pressed': 'false', hidden: true, 'data-vd-subtgl': '', onclick: () => { subs.on = !subs.on; paintSubs(); } }, el('span', { text: T('Untertitel zeigen') }), el('i', { 'aria-hidden': 'true' }));
+        const pipBtn = el('button', { type: 'button', class: 'wb__row', 'aria-pressed': 'false', 'data-vd-pip': '', onclick: () => { optBox.open = false; pip(); } }, el('span', { text: T('Bild im Bild') }), el('i', { 'aria-hidden': 'true' }));
+        const optSum = el('summary', { class: 'wb__b', title: T('Optionen'), 'aria-label': T('Optionen'), icon: 'vdOpt' });
+        const optBox = el('details', { class: 'wb__opt', 'data-vd-opt': '' }, optSum, el('div', { class: 'wb__menu' }, subPick, subTgl, pipBtn));
+        const bar = el('div', { class: 'wb vd-wb', role: 'group', 'aria-label': T('Steuerung') }, seekInp,
+            wb('vdBack', T('1 Sekunde zurück (Umschalt + Pfeil links)'), () => step(-1, true)), wb('vdPrev', T('Ein Bild zurück (Pfeil links)'), () => step(-1)),
+            playBtn,
+            wb('vdNext', T('Ein Bild vor (Pfeil rechts)'), () => step(1)), wb('vdFwd', T('1 Sekunde vor (Umschalt + Pfeil rechts)'), () => step(1, true)),
+            el('div', { class: 'wb__time vd-time' }, tcNow, tcDur), el('span', { class: 'wb__gap' }),
+            muteBtn, volInp, rateSel, optBox, wb('vdFull', T('Vollbild (Taste F)'), () => fullscreen(), '', { 'data-vd-full': '' }));
+        const screen = el('div', { class: 'vd-screen' }, stage, bar);
         const inBtn = btn(T('In'), 'btn-soft vd-io', () => setIn(), 'vdStart', { title: T('Anfang markieren (Taste I)'), 'data-vd-in': '' });
         const outBtn = btn(T('Out'), 'btn-soft vd-io', () => setOut(), 'vdEnd', { title: T('Ende markieren (Taste O)'), 'data-vd-out': '' });
-        const transport = el('div', { class: 'vd-transport' },
-            el('div', { class: 'vd-steps' },
-                tb('vdBack', T('1 Sekunde zurück (Umschalt + Pfeil links)'), () => step(-1, true)), tb('vdPrev', T('Ein Bild zurück (Pfeil links)'), () => step(-1)),
-                playBtn,
-                tb('vdNext', T('Ein Bild vor (Pfeil rechts)'), () => step(1)), tb('vdFwd', T('1 Sekunde vor (Umschalt + Pfeil rechts)'), () => step(1, true))),
-            el('div', { class: 'vd-time' }, tcNow, tcDur),
-            el('div', { class: 'vd-marks' }, inBtn, outBtn, tb('vdFull', T('Vollbild (Taste F)'), () => fullscreen())));
 
         const keysCv = el('canvas', { class: 'vd-keys', 'aria-hidden': 'true' });
+        const cutLayer = el('div', { class: 'vd-cutlayer', 'aria-hidden': 'true' });
         const segLayer = el('div', { class: 'vd-seglayer' });
         const pinEl = el('div', { class: 'vd-pin', hidden: true });
         const head = el('div', { class: 'vd-head' });
-        const track = el('div', { class: 'vd-track' }, segLayer, pinEl, head);
+        const track = el('div', { class: 'vd-track' }, cutLayer, segLayer, pinEl, head);
         const scale = el('div', { class: 'vd-scale small muted mono' });
         const inner = el('div', { class: 'vd-tlinner' }, scale, track);
         const tl = el('div', { class: 'vd-tl', tabindex: '0', role: 'slider', 'aria-label': T('Zeitleiste'), 'aria-valuemin': '0' }, inner);
         const zoomLbl = el('span', { class: 'small muted mono vd-zoomlbl', text: '1×' });
         const keyInfo = el('span', { class: 'small muted vd-keyinfo' });
-        const tlTools = el('div', { class: 'vd-tltools' }, keyInfo,
+        const tlTools = el('div', { class: 'vd-tltools' }, el('div', { class: 'vd-marks' }, inBtn, outBtn), keyInfo,
             el('div', { class: 'row nw' }, ibtn('vdMinus', T('Zeitleiste verkleinern'), () => setZoom(st.zoom / 2), 'sm'), zoomLbl, ibtn('plus', T('Zeitleiste vergrößern'), () => setZoom(st.zoom * 2), 'sm')));
-        const timeline = el('div', { class: 'vd-timeline' }, el('div', { class: 'vd-tlwrap' }, tl, keysCv), tlTools);
+        const legend = el('p', { class: 'small muted vd-legend', hidden: true }, el('span', { class: 'k' }), T('bleibt'), el('span', { class: 'k no' }), T('fällt weg'));
+        const timeline = el('div', { class: 'vd-timeline' }, tlTools, el('div', { class: 'vd-tlwrap' }, tl, keysCv), legend);
 
         const tabs = seg([['cut', T('Schneiden'), 'vdCut'], ['cmp', T('Komprimieren'), 'vdShrink']], st.tab, v => { st.tab = v; renderPanel(); }, 'full vd-tabs');
         const panel = el('div', { class: 'vd-panel' });
         const resBox = el('div', { class: 'vd-results', hidden: true });
-        const player = el('div', { class: 'card tight vd-player' }, stage, transport, timeline);
+        const player = el('div', { class: 'card tight vd-player' }, screen, timeline, subInp);
         const side = el('div', { class: 'vd-side' }, el('div', { class: 'card tight' }, tabs, panel), resBox);
         const work = el('div', { class: 'vd-work', hidden: true }, player, side);
         const testBox = el('div', { class: 'vd-test', hidden: true });
         const app = el('div', { class: 'vd-app' }, hwBox, open, srcBar, notes, work, testBox,
-            el('p', { class: 'small muted vd-keys-help', text: T('Tasten: Leertaste = Abspielen, Pfeile = ein Bild, Umschalt + Pfeile = 1 Sekunde, I und O = Anfang und Ende, F = Vollbild.') }));
+            el('p', { class: 'small muted vd-keys-help', text: T('Tasten: Leertaste = Abspielen, Pfeile = ein Bild, Umschalt + Pfeile = 1 Sekunde, I und O = Anfang und Ende, M = Ton, F = Vollbild.') }));
         fill(root, app);
 
         detectHw().then(hw => { st.hw = hw; fill(hwBox, hwBadge(hw)); if (st.tab === 'cmp') renderPanel(); });
@@ -380,6 +459,7 @@ CF.views.video = {
         /* ----- Quelle laden ----- */
 
         function unload() {
+            keepPos();
             st.gen++;
             cancelAnimationFrame(raf);
             stopAt = null;
@@ -389,10 +469,11 @@ CF.views.video = {
             fbCanvas.hidden = true;
             video.removeAttribute('src');
             try { video.load(); } catch (e) { /* egal */ }
+            setSubs([], '');
             if (st.objUrl) { URL.revokeObjectURL(st.objUrl); st.objUrl = ''; }
             if (st.input) { try { st.input.dispose(); } catch (e) { /* egal */ } }
             clearResults();
-            Object.assign(st, { src: null, input: null, info: null, editable: false, why: '', playable: true, dur: 0, t0: 0, pos: 0, keys: [], keysDone: false, segs: [], sel: null, pin: null, zoom: 1 });
+            Object.assign(st, { src: null, input: null, info: null, editable: false, why: '', playable: true, dur: 0, t0: 0, pos: 0, keys: [], keysDone: false, segs: [], sel: null, pin: null, zoom: 1, resume: 0, hasSubs: false });
             st.cmp.resTouched = false;
             st.aq = null;
         }
@@ -424,6 +505,8 @@ CF.views.video = {
             unload();
             const gen = st.gen;
             st.src = src;
+            st.resume = posGet(src);
+            if (src.kind === 'file') hasSubTracks(src.file).then(y => { if (y && gen === st.gen) { st.hasSubs = true; if (st.info) renderNotes(); } });
             noPrev.hidden = true;
             video.hidden = false;
             video.src = src.kind === 'file' ? (st.objUrl = URL.createObjectURL(src.file)) : src.url;
@@ -464,6 +547,7 @@ CF.views.video = {
             }
             if (!st.dur && isFinite(video.duration)) st.dur = video.duration;
             renderAll();
+            resume();
             if (st.editable) scanKeys(gen);
         }
 
@@ -540,6 +624,60 @@ CF.views.video = {
             drawHead();
         }
 
+        /* ----- Letzte Stelle merken ----- */
+
+        let keptAt = 0;
+        /** Kurz nach dem Anfang und kurz vor dem Ende lohnt es nicht: dann beim nächsten Mal von vorn */
+        function keepPos() {
+            keptAt = Date.now();
+            if (!st.src || st.dur < 60 || st.resume) return;
+            const t = now();
+            posPut(st.src, t > 10 && t < st.dur - 10 ? t : 0);
+        }
+        function resume() {
+            const t = st.resume;
+            if (!t || !st.dur || (st.playable && video.readyState < 1)) return;
+            st.resume = 0;
+            if (t >= st.dur - 10 || now() > 5) return;
+            seek(t);
+            CF.toast(T('Weiter bei %s, dort warst du zuletzt.', fmtTime(t, true)), 'info', 3500);
+        }
+
+        /* ----- Untertitel aus einer eigenen Datei: nur zum Ansehen, sie werden nicht ins Ergebnis geschrieben ----- */
+
+        function setSubs(list, name) {
+            Object.assign(subs, { list, name, on: list.length > 0 });
+            // Das Vollbild des iPhones zeigt nur das Video selbst. Dafür liegen dieselben Texte auch als Textspur bereit.
+            if (video.webkitEnterFullscreen && window.VTTCue) {
+                if (!subs.track && list.length) subs.track = video.addTextTrack('subtitles', T('Untertitel'));
+                if (subs.track) {
+                    subs.track.mode = 'hidden';
+                    while (subs.track.cues && subs.track.cues.length) subs.track.removeCue(subs.track.cues[0]);
+                    list.forEach(c => subs.track.addCue(new VTTCue(c.a, c.b, c.text)));
+                }
+            }
+            paintSubs();
+        }
+        function paintSubs() {
+            subTgl.hidden = !subs.list.length;
+            subTgl.setAttribute('aria-pressed', subs.on ? 'true' : 'false');
+            const t = st.pos, text = subs.on ? subs.list.filter(c => t >= c.a && t < c.b).map(c => c.text).join('\n') : '';
+            if (subBox.firstChild.textContent !== text) subBox.firstChild.textContent = text;
+            subBox.hidden = !text;
+        }
+        async function loadSubs(file) {
+            if (!file) return;
+            let list = [];
+            try { list = file.size < 20e6 ? parseSubs(decodeText(await file.arrayBuffer())) : []; } catch (e) { /* unlesbar */ }
+            if (!list.length) { CF.toast(T('In dieser Datei wurden keine Untertitel gefunden. Es gehen .srt und .vtt.'), 'warn', 5000); return; }
+            setSubs(list, file.name || '');
+            optBox.open = false;
+            CF.toast(T('%s Untertitel geladen, nur zum Ansehen. Ins Ergebnis kommen sie nicht.', list.length), 'ok', 4000);
+        }
+        subInp.addEventListener('change', () => { const f = subInp.files[0]; subInp.value = ''; loadSubs(f); });
+        video.addEventListener('webkitbeginfullscreen', () => { if (subs.track && subs.on) subs.track.mode = 'showing'; });
+        video.addEventListener('webkitendfullscreen', () => { if (subs.track) subs.track.mode = 'hidden'; });
+
         /* ----- Ersatz-Vorschau (wenn der Browser die Datei nicht selbst abspielt) ----- */
 
         /** Nach dem Laden und bei Player-Fehlern: Zeigt der Browser kein Bild, übernimmt die Ersatz-Vorschau */
@@ -596,7 +734,7 @@ CF.views.video = {
             try {
                 for await (const c of fb.sink.canvases(start + st.t0)) {
                     if (fb.run !== my) break;
-                    const t = c.timestamp - st.t0, wait = (t - start) * 1000 - (performance.now() - wall);
+                    const t = c.timestamp - st.t0, wait = (t - start) * 1000 / fb.rate - (performance.now() - wall);
                     if (wait > 0) await CF.sleep(wait);
                     if (fb.run !== my) break;
                     fbDraw(c.canvas);
@@ -622,30 +760,86 @@ CF.views.video = {
             if (st.playable && !video.paused) video.pause();
             seek(now() + dir * (second ? 1 : st.fd));
         }
+        const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
         function fullscreen() {
-            const fs = document.fullscreenElement || document.webkitFullscreenElement;
-            if (fs) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+            if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+            const viaVideo = () => { if (!fb.on && video.webkitEnterFullscreen) { try { video.webkitEnterFullscreen(); return true; } catch (e) { /* noch nicht bereit */ } } return false; };
+            const go = screen.requestFullscreen || screen.webkitRequestFullscreen;
             // iPhone: nur das Video selbst kann ins Vollbild (eigener Player des Systems)
-            const target = fb.on ? fbCanvas : video;
-            const go = target.requestFullscreen || target.webkitRequestFullscreen || target.webkitEnterFullscreen || target.msRequestFullscreen;
-            if (!go) { CF.toast(T('Vollbild wird von diesem Browser nicht unterstützt.'), 'warn'); return; }
-            try { const p = go.call(target); if (p && p.catch) p.catch(() => {}); } catch (e) { if (video.webkitEnterFullscreen) { try { video.webkitEnterFullscreen(); } catch (e2) { /* egal */ } } }
+            if (!go) { if (!viaVideo()) CF.toast(T('Vollbild wird von diesem Browser nicht unterstützt.'), 'warn'); return; }
+            try { const p = go.call(screen); if (p && p.catch) p.catch(viaVideo); } catch (e) { viaVideo(); }
         }
+        function mute() {
+            if (video.muted || !video.volume) { video.muted = false; if (!video.volume) video.volume = 1; } else video.muted = true;
+        }
+        function pip() {
+            if (video.webkitSetPresentationMode && !video.requestPictureInPicture) { video.webkitSetPresentationMode(video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture'); return; }
+            const p = document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture();
+            p.catch(() => CF.toast(T('Bild im Bild geht gerade nicht. Erst abspielen, dann noch einmal versuchen.'), 'warn', 4000));
+        }
+        const canPip = () => !fb.on && st.playable && (document.pictureInPictureEnabled || (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')));
+        // iPhone und iPad lassen Webseiten die Lautstärke nicht ändern, dort gelten die Tasten am Gerät
+        const fixedVol = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        function paintBar() {
+            const m = video.muted || !video.volume;
+            muteBtn.setAttribute('aria-pressed', m ? 'true' : 'false');
+            muteBtn.hidden = fb.on;
+            volInp.hidden = fb.on || fixedVol;
+            volInp.value = m ? 0 : Math.round(video.volume * 100);
+            volInp.style.setProperty('--p', volInp.value + '%');
+            pipBtn.hidden = !canPip();
+            pipBtn.setAttribute('aria-pressed', document.pictureInPictureElement === video ? 'true' : 'false');
+        }
+        video.addEventListener('volumechange', paintBar);
+        video.addEventListener('enterpictureinpicture', paintBar);
+        video.addEventListener('leavepictureinpicture', paintBar);
+        volInp.addEventListener('input', () => { video.muted = false; video.volume = volInp.value / 100; });
+        volInp.addEventListener('change', () => volInp.blur());
+        rateSel.addEventListener('change', () => {
+            fb.rate = video.defaultPlaybackRate = video.playbackRate = parseFloat(rateSel.value);
+            if (fb.playing) { const end = stopAt; fbPause(); stopAt = end; fbPlay(); }
+            rateSel.blur();
+        });
+        seekInp.addEventListener('input', () => seek(st.dur * seekInp.value / 1000));
+        seekInp.addEventListener('change', () => seekInp.blur());
+        // Im Vollbild liegt die Leiste über dem Bild und geht nach ein paar Sekunden weg. Bewegung, eine Taste oder Pause holt sie zurück.
+        let wakeT = 0;
+        const running = () => (fb.on ? fb.playing : !video.paused);
+        function wake() {
+            clearTimeout(wakeT);
+            screen.classList.add('is-awake');
+            if (fsEl() === screen && running()) wakeT = setTimeout(() => { if (running()) screen.classList.remove('is-awake'); }, 3000);
+        }
+        // Tippen aufs Bild: abspielen oder anhalten. Mit dem Finger im Vollbild holt der erste Tipp nur die Leiste.
+        let slept = false;
+        stage.addEventListener('pointerdown', e => { slept = e.pointerType !== 'mouse' && fsEl() === screen && !screen.classList.contains('is-awake'); }, true);
+        screen.addEventListener('pointermove', wake);
+        screen.addEventListener('pointerdown', wake);
+        stage.addEventListener('click', () => { if (!slept && !optBox.open) togglePlay(); });
+        stage.addEventListener('dblclick', () => fullscreen());
+        document.addEventListener('fullscreenchange', wake);
+        document.addEventListener('webkitfullscreenchange', wake);
+        const onOut = e => { if (optBox.open && !optBox.contains(e.target)) optBox.open = false; };
+        document.addEventListener('click', onOut, true);
+        optBox.addEventListener('keydown', e => { if (e.key === 'Escape' && optBox.open) { optBox.open = false; e.stopPropagation(); optSum.focus(); } });
+
         function tick() {
             cancelAnimationFrame(raf);
             if (stopAt != null && video.currentTime >= stopAt) { video.pause(); stopAt = null; }
             drawHead();
             if (!video.paused && !video.ended) raf = requestAnimationFrame(tick);
         }
-        function syncPlayIcon() { playBtn.innerHTML = CF.icon((fb.on ? !fb.playing : video.paused) ? 'play' : 'vdPause'); }
+        function syncPlayIcon() { playBtn.innerHTML = CF.icon(running() ? 'vdPause' : 'play'); wake(); }
         video.addEventListener('play', () => { syncPlayIcon(); tick(); });
-        video.addEventListener('pause', () => { syncPlayIcon(); drawHead(); });
+        video.addEventListener('pause', () => { syncPlayIcon(); drawHead(); keepPos(); });
         video.addEventListener('seeked', drawHead);
-        video.addEventListener('timeupdate', drawHead);
+        video.addEventListener('timeupdate', () => { drawHead(); if (Date.now() - keptAt > 5000) keepPos(); });
+        window.addEventListener('pagehide', keepPos);
         video.addEventListener('loadedmetadata', () => {
             if (!st.dur && isFinite(video.duration)) { st.dur = video.duration; renderAll(); }
             if (!st.info && video.videoWidth) renderSource();
             checkPreview();
+            resume();
         });
         video.addEventListener('error', () => {
             if (!st.src || !video.getAttribute('src')) return;
@@ -664,6 +858,9 @@ CF.views.video = {
             st.pos = t;
             head.style.left = pct(t);
             tcNow.textContent = fmtTime(t);
+            seekInp.value = st.dur > 0 ? Math.round(t / st.dur * 1000) : 0;
+            seekInp.style.setProperty('--p', pct(t));
+            if (subs.list.length) paintSubs();
             tl.setAttribute('aria-valuenow', String(Math.round(t)));
             if (st.zoom > 1 && (fb.on ? fb.playing : st.playable && !video.paused)) follow();
         }
@@ -774,7 +971,9 @@ CF.views.video = {
             if (e.key === 'End') { seek(st.dur); e.preventDefault(); }
         });
         let ro = null;
-        if (window.ResizeObserver) { ro = new ResizeObserver(() => drawKeys()); ro.observe(tl); }
+        // Die Leiste richtet sich nach dem Platz in der Karte, nicht nach der Breite des Fensters: erst rückt die Zeit in eine eigene Zeile, dann geht der Lautstärkeregler
+        const fitBar = () => { const w = bar.clientWidth; if (w) { bar.classList.toggle('is-mid', w < 760); bar.classList.toggle('is-slim', w < 560); } };
+        if (window.ResizeObserver) { ro = new ResizeObserver(() => { fitBar(); drawKeys(); }); ro.observe(tl); ro.observe(bar); }
 
         /* ----- Markierungen (Segmente) ----- */
 
@@ -846,10 +1045,28 @@ CF.views.video = {
                 }
             });
             have.forEach(n => n.remove());
-            segLayer.classList.toggle('remove', st.cutMode === 'remove');
+            paintCut();
             pinEl.hidden = st.pin == null;
             if (st.pin != null) pinEl.style.left = pct(st.pin);
             summaryLater();
+        }
+
+        /** Grün bleibt, rot gestreift fällt weg. Ohne Markierung bleibt die Zeitleiste neutral. */
+        function paintCut() {
+            const kids = [], add = (a, b, no) => {
+                if (b - a < 1e-3) return;
+                const n = el('div', { class: 'vd-part' + (no ? ' no' : '') });
+                n.style.left = pct(a);
+                n.style.width = (b - a) / st.dur * 100 + '%';
+                kids.push(n);
+            };
+            if (st.dur > 0 && st.segs.length) {
+                let at = 0;
+                for (const p of parts()) { add(at, p.start, true); add(Math.max(at, p.start), p.end); at = Math.max(at, p.end); }
+                add(at, st.dur, true);
+            }
+            fill(cutLayer, kids);
+            legend.hidden = !kids.length;
         }
 
         /** Die Teile, die beim Export entstehen: Zeiten der Zeitleiste, aufsteigend */
@@ -1637,6 +1854,7 @@ CF.views.video = {
                 list.push(msg('info', T('Brave: Schalte unter brave://flags/#file-system-access-api die „File System Access API“ ein und starte Brave neu. Dann schreibt Brave große Ergebnisse direkt in einen Ordner, ohne Größengrenze.')));
             }
             if (fb.on) list.push(msg('info', T('Ersatz-Vorschau ohne Ton: Der Browser spielt diese Datei nicht selbst ab, darum zeichnet die Seite das Bild selbst. Schneiden und Komprimieren klappen wie gewohnt, der Ton bleibt im Ergebnis erhalten.')));
+            if (st.hasSubs) list.push(msg('info', T('In dieser Datei stecken eigene Untertitel. Beim Schneiden und Komprimieren fallen sie weg, Bild und Ton bleiben. Die Originaldatei wird nicht verändert.')));
             if (!st.playable) {
                 fill(noPrev, el('div', {}, el('strong', { text: T('Keine Vorschau') }), el('p', { class: 'small', text: st.editable
                     ? T('Dieser Browser kann das Format nicht abspielen. Schneiden nach Zeit klappt trotzdem.')
@@ -1652,7 +1870,7 @@ CF.views.video = {
         function renderAll() {
             renderSource();
             renderNotes();
-            tcDur.textContent = st.dur ? ' / ' + fmtTime(st.dur) : '';
+            tcDur.textContent = st.dur ? '/ ' + fmtTime(st.dur) : '';
             tl.setAttribute('aria-valuemax', String(Math.round(st.dur)));
             timeline.hidden = !st.dur;
             inBtn.disabled = outBtn.disabled = !st.editable;
@@ -1660,6 +1878,7 @@ CF.views.video = {
             renderKeyInfo();
             renderPanel();
             paintSegs();
+            paintBar();
             drawHead();
         }
 
@@ -1676,6 +1895,8 @@ CF.views.video = {
             if (!hasFiles(e)) return;
             e.preventDefault();
             app.classList.remove('over');
+            const sub = [...e.dataTransfer.files].find(x => /\.(srt|vtt)$/i.test(x.name));
+            if (sub && st.src && e.dataTransfer.files.length === 1) { loadSubs(sub); return; }
             const f = [...e.dataTransfer.files].find(x => /^video\//.test(x.type) || /\.(mp4|m4v|mov|webm|mkv|ts|mts|m2ts)$/i.test(x.name)) || e.dataTransfer.files[0];
             loadFile(f);
         };
@@ -1695,7 +1916,10 @@ CF.views.video = {
             else if (k === 'arrowright') { e.preventDefault(); step(1, e.shiftKey); }
             else if (k === 'i' && st.editable) { e.preventDefault(); setIn(); }
             else if (k === 'o' && st.editable) { e.preventDefault(); setOut(); }
+            else if (k === 'm') { e.preventDefault(); mute(); }
             else if (k === 'f') { e.preventDefault(); fullscreen(); }
+            else return;
+            wake();
         };
         document.addEventListener('keydown', onKey, true);
 
@@ -1704,7 +1928,7 @@ CF.views.video = {
 
         /* ----- Selbsttest ----- */
         if (selftest || params.selftest === 'api') {
-            const api = { st, MB, root, testBox, bigMode, unloadResults: () => clearResults(), loadFile, loadUrl, load, unload, addSeg, parts, exportCut, compress, autoQuality, renderAll, paintSegs, renderPanel, detectHw, seek, tabs,
+            const api = { st, MB, root, testBox, bigMode, unloadResults: () => clearResults(), loadFile, loadUrl, load, unload, addSeg, parts, exportCut, compress, autoQuality, renderAll, paintSegs, renderPanel, detectHw, seek, tabs, parseSubs, loadSubs, hasSubTracks, subs,
                 setMode: m => { st.cutMode = m; }, setJoin: v => { st.join[st.cutMode] = v; } };
             CF.videoApi = api;   // selftest=api: nur die Funktionen bereitstellen (für Tests mit eigenen Dateien)
             if (selftest) {
@@ -1717,6 +1941,11 @@ CF.views.video = {
 
         return () => {
             document.removeEventListener('keydown', onKey, true);
+            document.removeEventListener('click', onOut, true);
+            document.removeEventListener('fullscreenchange', wake);
+            document.removeEventListener('webkitfullscreenchange', wake);
+            window.removeEventListener('pagehide', keepPos);
+            clearTimeout(wakeT);
             if (ro) ro.disconnect();
             unload();
             opfsPurge();

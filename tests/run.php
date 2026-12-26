@@ -949,11 +949,12 @@ check('Drop: Kürzel !drop, !senden und !p2p führen zum Werkzeug, ohne Raum in 
 $dropAll = '';
 foreach ((array)glob(dirname(__DIR__) . '/app/modules/drop/*') as $f) $dropAll .= (string)file_get_contents($f);
 check('Drop: reiner WLAN-Fokus, keine Räume, Einladungslinks oder QR-Codes mehr im Code', strlen($dropAll) > 50000 && !preg_match('~room|Raum|invite|Einladung|\\bqr\\b|QR-Code~i', $dropAll) && substr_count((string)file_get_contents(dirname(__DIR__) . '/app/modules/drop/drop.js'), 'innerHTML') === 0);
-$dropBroken = [];
-foreach (explode("\n", (string)file_get_contents(dirname(__DIR__) . '/app/modules/drop/en.js')) as $i => $line) {
-    if (strncmp($line, "    '", 5) === 0 && !preg_match("~^    '(?:[^'\\\\]|\\\\.)*': '(?:[^'\\\\]|\\\\.)*',$~", $line)) $dropBroken[] = 'Zeile ' . ($i + 1);
+$enBroken = [];
+foreach ($enFiles = (array)glob(dirname(__DIR__) . '/app/modules/*/en.js') as $f) foreach (explode("\n", (string)file_get_contents($f)) as $i => $line) {
+    // Ein Apostroph ohne Schrägstrich davor, und die ganze Datei fällt aus: Dann bleibt das Werkzeug auf Englisch deutsch
+    if (strncmp($line, "    '", 5) === 0 && !preg_match("~^    (?:'(?:[^'\\\\]|\\\\.)*': '(?:[^'\\\\]|\\\\.)*',? *)+$~", $line)) $enBroken[] = basename(dirname($f)) . ' Zeile ' . ($i + 1);
 }
-check('Drop: englische Texte sind gültiges JavaScript', $i > 50 && !$dropBroken, implode(', ', $dropBroken));
+check('Werkzeuge: englische Texte sind gültiges JavaScript', count($enFiles) > 30 && !$enBroken, implode(', ', array_slice($enBroken, 0, 8)));
 
 /* ---------- Aussehen: kleiner grauer Text ist in jedem Design auf jeder Fläche lesbar (WCAG 2.2 AA, 4,5:1) ---------- */
 foreach (['light', 'dark'] as $side) foreach (array_keys(smPalettes()[$side]) as $id) {
