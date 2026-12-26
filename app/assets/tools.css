@@ -558,6 +558,9 @@
    (QR-Studio, Text-Schnipsel und Unix-Zeitstempel ragten so über den Rand, die Seite wurde verkleinert dargestellt) */
 @media (max-width: 1100px) {
     .cf .layout, .cf .layout.rev { grid-template-columns: minmax(0, 1fr); }
+    /* QR-Studio untereinander: Ergebnis und Lesetest direkt unter dem Inhalt, das lange Design danach */
+    .cf .layout--result > .stack { display: contents; }
+    .cf .layout--result > .stack:first-child > .card:last-child { order: 1; }
 }
 .cf .layout > *, .cf .stack > *, .cf .grid2 > *, .cf .grid3 > * { min-width: 0; }
 .cf, .cf .card, .tool__app, .tool__fallback { max-width: 100%; }

@@ -9,6 +9,7 @@ return [
     'kw'      => 'prozent mwst mehrwertsteuer brutto netto rabatt dreisatz',
     'bangs'   => ['mwst' => '', 'vat' => ''],
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

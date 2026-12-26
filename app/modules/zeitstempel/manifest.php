@@ -9,6 +9,7 @@ return [
     'kw'      => 'unix timestamp zeitstempel epoch iso 8601',
     'bangs'   => ['ts' => '', 'unix' => ''],
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

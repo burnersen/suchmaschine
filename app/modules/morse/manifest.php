@@ -8,6 +8,7 @@ return [
     'order'   => 50,
     'kw'      => 'morse morsecode sos',
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

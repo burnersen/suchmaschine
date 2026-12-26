@@ -122,6 +122,7 @@ function smModulesScan(string $dir, array $ids): array
             'group' => $str('group', 'Weitere Werkzeuge'), 'order' => (int)($m['order'] ?? 100), 'kw' => $str('kw'), 'new' => !empty($m['new']),
             // Zugang: Vorschlag des Moduls ('public' oder 'login'), 'account' = braucht technisch immer ein Konto
             'access' => $str('access') === 'login' || !empty($m['account']) ? 'login' : 'public', 'account' => !empty($m['account']), 'advice' => $str('advice'),
+            'rare' => !empty($m['rare']),   // selten gebraucht: Verwaltung → Werkzeuge schaltet diese auf einen Schlag aus
             'bangs' => $bangs, 'app' => !empty($m['app']),
             'uses' => array_values(array_filter((array)($m['uses'] ?? []), function ($u) { return is_string($u) && preg_match(SM_MOD_USES, $u); })),
             'scripts' => $own($m['scripts'] ?? [], '.js'), 'styles' => $own($m['styles'] ?? [], '.css'),
@@ -226,6 +227,19 @@ function smToolAccessSave(array $in): void
     }
     smSetSetting('tool_access', $out ? json_encode($out) : '');
     $GLOBALS['sm_access_dirty'] = true;
+}
+
+/** Selten gebrauchte Werkzeuge auf einen Schlag ausschalten oder zurück auf die Empfehlung. Alles andere bleibt, wie es eingestellt ist. Liefert die Anzahl. */
+function smToolRareSet(bool $off): int
+{
+    $in = smToolAccessMap();
+    $rare = array_keys(array_filter(smModules(), function ($m) { return !empty($m['rare']); }));
+    foreach ($rare as $id) {
+        if ($off) $in[$id] = 'off';
+        else unset($in[$id]);
+    }
+    smToolAccessSave($in);
+    return count($rare);
 }
 
 /** Zugang eines Werkzeugs: 'public' (jeder), 'login' (nur mit Konto) oder 'off' (ausgeschaltet oder unbekannt) */

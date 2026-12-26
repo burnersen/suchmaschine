@@ -9,6 +9,7 @@ return [
     'kw'      => 'link vorschau open graph og image whatsapp twitter meta',
     'bangs'   => ['vorschau' => 'q'],
     'access'  => 'login',
+    'rare'    => true,
     'advice'  => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',
     'app'     => true,
     'uses'    => ['kit/net'],

@@ -981,6 +981,16 @@ $needAcc = count(array_filter(array_keys(smTools()), function ($id) { return smT
 check('Werkzeugzahl: Gäste sehen nur die Zahl, die sie ohne Konto benutzen können', $needAcc > 0 && smToolCount(null) === smToolCount($acct) - $needAcc);
 smToolAccessSave([]);
 same('Zugang: zurück auf Empfehlung', [[], 'public', 'login'], [smToolAccessMap(), smToolAccess('rechner'), smToolAccess('dns')]);
+// Aufräumen: selten gebrauchte Werkzeuge auf einen Schlag aus, eigene Einstellungen bleiben, Sofort-Antworten bleiben
+$rare = array_keys(array_filter(smModules(), function ($m) { return !empty($m['rare']); }));
+same('Aufräumen: 30 Werkzeuge gelten als selten gebraucht', 30, count($rare));
+same('Aufräumen: kein Werkzeug mit Sofort-Antwort dabei', [], array_values(array_filter($rare, function ($id) { return smModules()[$id]['instant'] !== null; })));
+smToolAccessSave(['wetter' => 'login', 'zufall' => 'off']);
+smToolRareSet(true);
+same('Aufräumen: selten gebrauchte aus, der Rest wie eingestellt', [['off'], 'login', 'off', 'public'], [array_values(array_unique(array_map('smToolAccess', $rare))), smToolAccess('wetter'), smToolAccess('zufall'), smToolAccess('qr')]);
+smToolRareSet(false);
+same('Aufräumen rückgängig: Empfehlung zurück, eigene Einstellungen bleiben', ['public', 'login', 'login', 'off'], [smToolAccess('json'), smToolAccess('dns'), smToolAccess('wetter'), smToolAccess('zufall')]);
+smToolAccessSave([]);
 check('Tempo-Bremse: nach der erlaubten Zahl ist Schluss', smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, null) && !smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, $acct));
 same('Netz: Verbindungen nur zu erlaubten Ports und öffentlichen Rechnern', ['blocked', 'blocked'], [smNetSocket('example.org', 22)[2], smNetSocket('127.0.0.1', 443)[2]]);
 

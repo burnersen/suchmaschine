@@ -53,6 +53,12 @@ function smPageAdmin(array $me, bool $post): void
                 smToolAccessSave((array)($_POST['access'] ?? []));
                 $ok = t('Zugang zu den Werkzeugen gespeichert.');
                 break;
+            case 'tools_rare':
+                // Selten gebrauchte Werkzeuge aus oder wieder an
+                $off = ($_POST['off'] ?? '') === '1';
+                $n = smToolRareSet($off);
+                $ok = $off ? t('%d selten gebrauchte Werkzeuge ausgeschaltet.', $n) : t('%d selten gebrauchte Werkzeuge wieder eingeschaltet.', $n);
+                break;
             case 'tools_reset':
                 smToolAccessSave([]);
                 $ok = t('Alle Werkzeuge stehen wieder auf der Empfehlung.');

@@ -111,7 +111,7 @@ function eyeFrame(style, x, y, flip) {
     }
     if (style === 'dots') {
         let p = '';
-        for (let k = 0; k < 7; k++) for (let j = 0; j < 7; j++) if (k === 0 || j === 0 || k === 6 || j === 6) p += circle(x + j + 0.5, y + k + 0.5, 0.46);
+        for (let k = 0; k < 7; k++) for (let j = 0; j < 7; j++) if (k === 0 || j === 0 || k === 6 || j === 6) p += circle(x + j + 0.5, y + k + 0.5, 0.5);
         return p;
     }
     return 'M' + x + ' ' + y + 'h7v7h-7Z' + 'M' + (x + 1) + ' ' + (y + 1) + 'h5v5h-5Z';
@@ -164,9 +164,9 @@ function qr(q, style) {
         for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
             if (!dark(x, y)) continue;
             const t = dark(x, y - 1), r = dark(x + 1, y), b = dark(x, y + 1), l = dark(x - 1, y);
-            if (dots === 'dots') p += circle(X(x) + 0.5, Y(y) + 0.5, 0.43);
-            else if (dots === 'pixel') p += 'M' + r3(X(x) + 0.1) + ' ' + r3(Y(y) + 0.1) + 'h.8v.8h-.8Z';
-            else if (dots === 'diamond') p += diamond(X(x) + 0.5, Y(y) + 0.5, 0.52);
+            if (dots === 'dots') p += circle(X(x) + 0.5, Y(y) + 0.5, 0.47);
+            else if (dots === 'pixel') p += 'M' + r3(X(x) + 0.05) + ' ' + r3(Y(y) + 0.05) + 'h.9v.9h-.9Z';
+            else if (dots === 'diamond') p += diamond(X(x) + 0.5, Y(y) + 0.5, 0.62);
             else if (dots === 'classy') {
                 p += rrect(X(x), Y(y), 1, 1, [!t && !l ? R : 0, 0, !b && !r ? R : 0, 0]);
                 if (r) p += 'M' + r3(X(x) + 0.5) + ' ' + Y(y) + 'h1v1h-1Z';
@@ -308,5 +308,19 @@ function svgToPng(svg, width, height) {
     return svgToCanvas(svg, width, height).then(c => new Promise(res => c.toBlob(res, 'image/png')));
 }
 
-CF.Render = { qr, matrix, linear, svgToCanvas, svgToPng, DEF, esc };
+/** Lesbarkeit der Farben: { inverse: heller Code auf dunklem Grund, ratio: kleinster Kontrast zum Hintergrund (1 bis 21) } */
+function contrast(style) {
+    const st = Object.assign({}, DEF, style || {});
+    const lum = c => {
+        const h = /^#([0-9a-f]{6})/i.exec(c || ''); if (!h) return null;
+        const v = [0, 2, 4].map(i => parseInt(h[1].substr(i, 2), 16) / 255).map(x => (x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)));
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    };
+    const bg = lum(st.transparent ? '#ffffff' : st.bg);
+    const fg = (st.gradient ? [st.gradient.c1, st.gradient.c2] : [st.fg]).concat(st.eyeColor ? [st.eyeColor] : []).map(lum).filter(x => x !== null);
+    if (bg === null || !fg.length) return { inverse: false, ratio: 21 };
+    return { inverse: fg.some(x => x > bg), ratio: Math.min(...fg.map(x => (Math.max(x, bg) + 0.05) / (Math.min(x, bg) + 0.05))) };
+}
+
+CF.Render = { qr, contrast, matrix, linear, svgToCanvas, svgToPng, DEF, esc };
 })(typeof self !== 'undefined' ? self : globalThis);

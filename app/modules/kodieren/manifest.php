@@ -9,6 +9,7 @@ return [
     'kw'      => 'base64 url encode decode html entities hex',
     'bangs'   => ['b64' => '', 'base64' => ''],
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

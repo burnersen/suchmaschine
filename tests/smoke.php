@@ -438,6 +438,16 @@ check('Verwaltung → Werkzeuge: Änderungen sind markiert', substr_count($adm, 
 req($base . '?a=admin&tab=tools', ['csrf' => csrf($adm), 'do' => 'tools_reset']);
 check('Zurück auf Empfehlung: Rechner wieder da, DNS wieder nur mit Konto', strpos($guest($base . '?a=tools')[1], 'data-tool="rechner"') !== false && strpos($guest($base . '?a=tools&tool=dns')[1], 'data-cf-app') === false);
 
+// Aufräumen: ein Knopf schaltet die selten gebrauchten Werkzeuge aus und wieder ein
+[, $adm] = req($base . '?a=admin&tab=tools');
+check('Aufräumen: Knopf ist da', strpos($adm, 'value="tools_rare"') !== false && preg_match('/>\d+ selten gebrauchte ausschalten</', $adm) === 1);
+[$st] = req($base . '?a=admin&tab=tools', ['csrf' => csrf($adm), 'do' => 'tools_rare', 'off' => '1']);
+[, $ov] = req($base . '?a=tools');
+check('Aufräumen: Entwickler-Werkzeuge weg, QR-Studio und Rechner da', $st === 303 && strpos($ov, 'data-tool="json"') === false && strpos($ov, 'data-tool="qr"') !== false && strpos($ov, 'data-tool="rechner"') !== false, 'HTTP ' . $st);
+[, $adm] = req($base . '?a=admin&tab=tools');
+req($base . '?a=admin&tab=tools', ['csrf' => csrf($adm), 'do' => 'tools_rare', 'off' => '0']);
+check('Aufräumen rückgängig: JSON wieder da', strpos($adm, 'wieder einschalten</button>') !== false && strpos(req($base . '?a=tools')[1], 'data-tool="json"') !== false);
+
 // Eine Sicherung für alles: nur in der Verwaltung, eine Kachel, herunterladen und wieder einspielen (verschlüsselt)
 [, $bk] = req($base . '?a=admin&tab=backup');
 check('Sicherung: genau eine Kachel mit beiden Wegen', substr_count($bk, 'class="panel') === 1 && strpos($bk, 'value="backup"') !== false && strpos($bk, 'value="restore"') !== false);

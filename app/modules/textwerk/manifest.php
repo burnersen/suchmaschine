@@ -8,6 +8,7 @@ return [
     'order'   => 140,
     'kw'      => 'text zeichen zählen wörter slug sortieren duplikate lorem ipsum',
     'access'  => 'public',
+    'rare'    => true,
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,
     'offline' => true,

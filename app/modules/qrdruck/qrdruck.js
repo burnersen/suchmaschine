@@ -96,8 +96,8 @@ const TEMPLATES = {
     pay: {
         name: 'Spenden & Bezahlen', icon: 'bank', size: [105, 148], page: 'A6',
         fields: [['title', 'Überschrift', 'Danke für deine Unterstützung!'], ['name', 'Empfänger', ''], ['iban', 'IBAN', ''], ['amount', 'Betrag in Euro (optional)', ''], ['purpose', 'Verwendungszweck', 'Spende']],
-        content: v => (v.name && v.iban ? ['BCD', '002', '1', 'SCT', '', v.name.slice(0, 70), CF.Num.ibanClean(v.iban), v.amount && +String(v.amount).replace(',', '.') > 0 ? 'EUR' + (+String(v.amount).replace(',', '.')).toFixed(2) : '', '', '', (v.purpose || '').slice(0, 140)].join('\n') : ''),
-        check: v => (v.iban && !CF.Num.ibanValid(v.iban) ? 'Die IBAN ist ungültig (Prüfsumme falsch).' : ''),
+        content: v => (v.name && v.iban && !Number.isNaN(CF.Num.amount(v.amount)) ? ['BCD', '002', '1', 'SCT', '', v.name.slice(0, 70), CF.Num.ibanClean(v.iban), CF.Num.amount(v.amount) ? 'EUR' + CF.Num.amount(v.amount).toFixed(2) : '', '', '', (v.purpose || '').slice(0, 140)].join('\n') : ''),
+        check: v => (Number.isNaN(CF.Num.amount(v.amount)) ? 'Den Betrag verstehe ich nicht. Bitte so eintragen: 1234,50' : v.iban && !CF.Num.ibanValid(v.iban) ? 'Die IBAN ist ungültig (Prüfsumme falsch).' : ''),
         draw(v, c, qr) {
             let b = '<rect width="105" height="148" fill="#fff"/><rect width="105" height="34" fill="' + c[1] + '"/>';
             b += txt(52.5, 16, v.title, 6.2, { anchor: 'middle', weight: 800, color: '#fff', max: 92 });
@@ -105,7 +105,7 @@ const TEMPLATES = {
             b += place(qr, 22.5, 40, 60, 60);
             b += txt(52.5, 110, v.name, 4.6, { anchor: 'middle', weight: 700, max: 92 });
             b += txt(52.5, 117, CF.Num.ibanFormat(v.iban), 3.6, { anchor: 'middle', mono: true, max: 92 });
-            if (v.amount) b += txt(52.5, 126, (+String(v.amount).replace(',', '.')).toLocaleString(CF.locale(), { style: 'currency', currency: 'EUR' }), 6, { anchor: 'middle', weight: 800, color: c[1] });
+            if (CF.Num.amount(v.amount)) b += txt(52.5, 126, CF.Num.amount(v.amount).toLocaleString(CF.locale(), { style: 'currency', currency: 'EUR' }), 6, { anchor: 'middle', weight: 800, color: c[1] });
             b += txt(52.5, 138, T('GiroCode: funktioniert mit fast allen Banking-Apps'), 2.8, { anchor: 'middle', color: '#64748b', max: 92 });
             return b;
         },
@@ -113,7 +113,7 @@ const TEMPLATES = {
     menu: {
         name: 'Tischkarte', icon: 'qr', size: [105, 148], page: 'A6',
         fields: [['title', 'Überschrift', 'Speisekarte'], ['sub', 'Unterzeile', 'Einfach scannen und bestellen'], ['url', 'Adresse (Link)', 'https://'], ['table', 'Tischnummer (optional)', '']],
-        content: v => (v.url && v.url !== 'https://' ? v.url : ''),
+        content: v => (v.url && v.url !== 'https://' ? CF.webLink(v.url) : ''),
         draw(v, c, qr) {
             let b = '<rect width="105" height="148" fill="' + c[2] + '"/><circle cx="105" cy="0" r="46" fill="' + c[1] + '" opacity=".12"/><circle cx="0" cy="148" r="38" fill="' + c[1] + '" opacity=".1"/>';
             b += txt(52.5, 28, v.title, 11, { anchor: 'middle', weight: 800, color: c[1], max: 90 });
@@ -126,11 +126,11 @@ const TEMPLATES = {
     review: {
         name: 'Bewertung', icon: 'star', size: [105, 148], page: 'A6',
         fields: [['title', 'Überschrift', 'Hat es dir gefallen?'], ['sub', 'Unterzeile', 'Wir freuen uns über deine Bewertung'], ['url', 'Adresse (Link)', 'https://']],
-        content: v => (v.url && v.url !== 'https://' ? v.url : ''),
+        content: v => (v.url && v.url !== 'https://' ? CF.webLink(v.url) : ''),
         draw(v, c, qr) {
             const star = (x, y, s) => '<path transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" fill="#fbbf24"/>';
             let b = '<rect width="105" height="148" fill="#fff"/><rect x="0" y="0" width="105" height="6" fill="' + c[1] + '"/>';
-            b += star(25, 14, 0.9) + star(35.5, 14, 0.9) + star(46, 14, 0.9) + star(56.5, 14, 0.9) + star(67, 14, 0.9);
+            for (let i = -2; i <= 2; i++) b += star(45.3 + i * 13.5, 17, 0.6);
             b += txt(52.5, 44, v.title, 7.5, { anchor: 'middle', weight: 800, max: 92 });
             b += txt(52.5, 52, v.sub, 3.8, { anchor: 'middle', color: '#475569', max: 92 });
             b += place(qr, 25, 58, 55, 55);
@@ -141,7 +141,7 @@ const TEMPLATES = {
     poster: {
         name: 'Poster (A4)', icon: 'image', size: [210, 297], page: 'A4',
         fields: [['title', 'Überschrift', 'Jetzt scannen'], ['sub', 'Text', ''], ['url', 'Inhalt (Link oder Text)', 'https://'], ['foot', 'Fußzeile', '']],
-        content: v => (v.url && v.url !== 'https://' ? v.url : ''),
+        content: v => (v.url && v.url !== 'https://' ? CF.maybeLink(v.url) : ''),
         draw(v, c, qr) {
             let b = '<rect width="210" height="297" fill="#fff"/><rect width="210" height="70" fill="' + c[1] + '"/>';
             b += txt(105, 42, v.title, 18, { anchor: 'middle', weight: 800, color: '#fff', max: 190 });
@@ -171,7 +171,7 @@ function templatesPanel() {
         const c = PALETTES.find(p => p[0] === pal) || PALETTES[0];
         const content = t.content(v);
         fill(note, t.check && t.check(v) ? CF.msg('warn', T(t.check(v))) : null);
-        if (!content) { current = null; fill(prev, el('div', { class: 'err', style: { color: '#64748b' }, text: T('Bitte die Felder links ausfüllen.') })); acts.querySelectorAll('button').forEach(b => { b.disabled = true; }); return; }
+        if (!content) { current = null; fill(prev, el('div', { class: 'err', style: { color: '#64748b' }, text: t.check && t.check(v) ? T(t.check(v)) : T('Bitte die Felder ausfüllen.') })); acts.querySelectorAll('button').forEach(b => { b.disabled = true; }); return; }
         let qr;
         try { qr = qrSvg(content, c[1], tpl === 'vcard' ? 'L' : 'M'); } catch (e) { fill(prev, el('div', { class: 'err', text: T('Der Inhalt ist zu lang für einen QR-Code (höchstens etwa 2.900 Bytes).') })); return; }
         current = { svg: page(t.size[0], t.size[1], t.draw(v, c, qr)), t };
