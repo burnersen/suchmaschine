@@ -7,7 +7,6 @@ return [
     'group'   => 'Alltag und Zufall',
     'order'   => 40,
     'kw'      => 'römische zahlen roman numerals',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

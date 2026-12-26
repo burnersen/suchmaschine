@@ -7,7 +7,6 @@ return [
     'group'   => 'QR-Codes und Scanner',
     'order'   => 10,
     'kw'      => 'qr code generator barcode wlan wifi vcard girocode design logo',
-    'new'     => true,
     'bangs'   => ['qr' => 'text'],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser. Nur „dynamische Codes“ (über Kurzlinks) brauchen ein Konto. Kann öffentlich bleiben.',

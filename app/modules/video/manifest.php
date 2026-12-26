@@ -7,7 +7,6 @@ return [
     'group'   => 'Alltag und Zufall',
     'order'   => 12,
     'kw'      => 'video studio schneiden schnitt cut trimmen kürzen werbung entfernen komprimieren verkleinern umwandeln konvertieren mp4 mov webm mkv h264 hevc av1 whatsapp abspielen player link vollbild',
-    'new'     => true,
     'bangs'   => ['video' => 'u', 'schnitt' => 'u', 'videocut' => 'u', 'studio' => 'u'],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser des Besuchers: Kein Video geht an deinen Server, es kostet weder Rechenzeit noch Speicher. Video-Links ruft der Browser direkt bei der fremden Adresse ab.',

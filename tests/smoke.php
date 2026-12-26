@@ -185,6 +185,13 @@ foreach (['?a=settings&tab=look&for=all' => 'tab=look', '?a=settings&tab=look&de
     [$st, , $loc] = req($base . $old);
     check('Alte Adresse ' . $old . ' führt in die Verwaltung', $st === 303 && strpos($loc, 'a=admin') !== false && strpos($loc, $want) !== false, 'HTTP ' . $st . ' ' . $loc);
 }
+// Leiste in Einstellungen und Verwaltung: genau ein aktiver Punkt, jeder mit Symbol
+foreach (['?a=settings&tab=lenses' => 7, '?a=admin&tab=usage' => 9, '?a=admin&tab=look' => 9] as $p => $n) {
+    [, $nh] = req($base . $p);
+    preg_match('~<nav class="subnav".*?</nav>~s', $nh, $nm);
+    $nav = $nm[0] ?? '';
+    check('Leiste auf ' . $p, substr_count($nav, '<a ') === $n && substr_count($nav, 'aria-current="page"') === 1 && !preg_match('~aria-hidden="true"></svg>~', $nav));
+}
 [, $sh] = req($base . '?a=settings&tab=look');
 check('Einstellungen → Aussehen: nur noch das eigene', strpos($sh, 'name="scope"') === false && strpos($sh, 'Mein Aussehen') === false);
 [, $ah] = req($base . '?a=admin&tab=look');

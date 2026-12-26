@@ -7,7 +7,6 @@ return [
     'group'   => 'Netz und Web',
     'order'   => 40,
     'kw'      => 'ssl tls zertifikat https ablauf lets encrypt',
-    'new'     => true,
     'bangs'   => ['ssl' => 'q'],
     'access'  => 'login',
     'advice'  => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',

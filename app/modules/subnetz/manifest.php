@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 110,
     'kw'      => 'subnetz cidr netzmaske ipv4 ipv6 broadcast',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

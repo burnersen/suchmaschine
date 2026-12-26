@@ -9,6 +9,7 @@
  *   overflow  – die Seite ist breiter als der Bildschirm (seitliches Wackeln)
  *   small     – Knöpfe oder Links kleiner als 24 px (schwer zu treffen)
  *   zoomInput – Felder mit weniger als 16 px Schrift (das iPhone zoomt beim Antippen hinein)
+ *   subnav    – die Leiste in Einstellungen und Verwaltung bricht um oder der aktive Punkt ist nicht zu sehen
  *   errors    – JavaScript-Fehler
  * Am Rechner (Desktop) ist der Fokus im Suchfeld gewollt.
  */
@@ -17,7 +18,7 @@ const fs = require('fs');
 const D = (process.env.OUT || require('os').tmpdir() + '/sm-geraete') + '/';
 fs.mkdirSync(D, { recursive: true });
 const B = process.env.BASE || 'http://127.0.0.1:8765/';
-const DEV = (process.env.DEVS || 'iPhone SE,Pixel 7,iPad Mini,Desktop').split(',');
+const DEV = (process.env.DEVS || 'iPhone SE,Pixel 7,Pixel 7 landscape,iPad Mini,Desktop,Breit').split(',');
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const SHOTS = !!process.env.SHOTS;
 
@@ -25,7 +26,7 @@ const SHOTS = !!process.env.SHOTS;
   const br = await chromium.launch();
   const report = {};
   for (const dn of DEV) {
-    const opt = dn === 'Desktop' ? { viewport: { width: 1366, height: 860 } } : Object.assign({}, devices[dn]);
+    const opt = dn === 'Desktop' ? { viewport: { width: 1366, height: 860 } } : dn === 'Breit' ? { viewport: { width: 2000, height: 1000 } } : Object.assign({}, devices[dn]);
     delete opt.defaultBrowserType;
     const ctx = await br.newContext(opt);
     const pg = await ctx.newPage();
@@ -36,10 +37,10 @@ const SHOTS = !!process.env.SHOTS;
     await pg.fill('input[name=name]', process.env.USER_NAME || process.env.SM_USER || 'Admin');
     await pg.fill('input[name=pass]', process.env.PASS || 'geheim-123');
     await Promise.all([pg.waitForNavigation(), pg.click('button[type=submit]')]);
-    let pages = ['', '?a=help', '?a=tools', '?q=2%2B3*4', '?q=wetter+berlin', '?a=settings', '?a=admin'];
+    let pages = ['', '?a=help', '?a=tools', '?q=2%2B3*4', '?q=wetter+berlin', '?a=settings', '?a=admin', '?a=recipes', '?a=playlists'];
     for (const t of ['look', 'domains', 'bangs', 'lenses', 'browser', 'account']) pages.push('?a=settings&tab=' + t);
     pages.push('?a=admin&tab=look', '?a=settings&tab=bangs&bq=wiki');
-    for (const t of ['users', 'providers', 'usage', 'config', 'backup', 'update']) pages.push('?a=admin&tab=' + t);
+    for (const t of ['users', 'providers', 'usage', 'bangs', 'tools', 'config', 'backup', 'update']) pages.push('?a=admin&tab=' + t);
     await pg.goto(B + '?a=tools');
     const tools = await pg.$$eval('[data-tool]', l => [...new Set(l.map(x => x.getAttribute('data-tool')))]);
     for (const t of tools) pages.push('?a=tools&tool=' + t);
@@ -54,6 +55,13 @@ const SHOTS = !!process.env.SHOTS;
         if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|color|file|reset|hidden)$/.test(a.type))) && !a.readOnly && a.inputMode !== 'none')
           out.keyboard = a.tagName + '[' + (a.name || a.type || '') + ']' + (a.placeholder ? ' "' + a.placeholder.slice(0, 30) + '"' : '');
         const W = innerWidth;
+        const nav = document.querySelector('.subnav');
+        if (nav) {
+          const pos = [...nav.querySelectorAll('a')].map(x => x.getBoundingClientRect()), act = nav.querySelector('.is-active').getBoundingClientRect();
+          const side = getComputedStyle(nav).flexDirection === 'column';
+          if (new Set(pos.map(b => Math.round(side ? b.left : b.top))).size > 1) out.subnav = 'bricht um';
+          else if (act.left < -1 || act.right > W + 1) out.subnav = 'aktiver Punkt nicht zu sehen';
+        }
         if (document.documentElement.scrollWidth > W + 1) {
           const wide = [];
           document.querySelectorAll('body *').forEach(e => {

@@ -116,6 +116,8 @@ if (find) {
             sec.hidden = !vis;
             if (vis) any = true;
         });
+        var jump = $('[data-tools-jump]');
+        if (jump) jump.hidden = !!q;
         if (q) $$('[data-tools-pinned], [data-tools-recent]').forEach(function (b) { b.hidden = true; });
         else favs();
         $('[data-tools-none]').hidden = any;

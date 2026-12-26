@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 30,
     'kw'      => 'hash sha256 md5 prüfsumme checksumme hmac datei',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

@@ -180,10 +180,14 @@ function smLookVars(array $c): array
     $dark = smLum($c['bg']) < .2;
     $link = $c['link'] ?? smReadable($c['acc'], $c['card'], $c['text']);
     $mut = $c['mut'] ?? smMix($c['text'], $c['bg'], .3);
+    $bg2 = smMix($c['bg'], $c['text'], .03);
+    $sf2 = smMix($c['card'], $c['text'], .06);
+    // Kleiner grauer Text: auf jeder Fläche mindestens 4,5:1 Kontrast (WCAG 2.2, Stufe AA). Dasselbe rechnet app.js für die Vorschau.
+    $dim = smReadable(smReadable(smMix($c['text'], $c['bg'], .45), $bg2, $c['text']), $sf2, $c['text']);
     return [
-        '--bg' => $c['bg'], '--bg-2' => smMix($c['bg'], $c['text'], .03), '--surface' => $c['card'], '--surface-2' => smMix($c['card'], $c['text'], .06),
+        '--bg' => $c['bg'], '--bg-2' => $bg2, '--surface' => $c['card'], '--surface-2' => $sf2,
         '--line' => smMix($c['text'], $c['bg'], .82), '--line-2' => smMix($c['text'], $c['bg'], .91),
-        '--text' => $c['text'], '--text-2' => $mut, '--text-3' => smReadable(smMix($c['text'], $c['bg'], .45), $c['bg'], $c['text'], 3.2),
+        '--text' => $c['text'], '--text-2' => $mut, '--text-3' => $dim,
         '--link' => $link, '--link-visited' => smReadable(smHueShift($link, 45), $c['card'], $c['text']),
         '--accent' => $c['acc'], '--accent-2' => smHueShift($c['acc'], 35),
         '--ok' => $dark ? '#81c995' : '#188038', '--error' => $dark ? '#f28b82' : '#c5221f',
@@ -241,7 +245,8 @@ function smLookCss(array $look): string
     // Größen und Abstände
     $gap = ['compact' => .55, 'normal' => 1, 'airy' => 1.45][$look['gap']];
     $w = ['narrow' => 600, 'normal' => 652, 'wide' => 820, 'full' => 1100][$look['width']];
-    $css .= ':root{--zoom:' . ($look['fs'] / 100) . ';--ft:' . ($look['ft'] / 100) . ';--fd:' . ($look['fd'] / 100) . ';--lh:' . ($look['lh'] / 100) . ';--gap:' . $gap . ';--main:' . $w . "px}\n";
+    $wide = $look['width'] === 'normal' ? '@media (min-width: 1500px){:root{--main:780px}}' . "\n" : '';   // große Bildschirme: etwas breiter, aber noch gut lesbar
+    $css .= ':root{--zoom:' . ($look['fs'] / 100) . ';--ft:' . ($look['ft'] / 100) . ';--fd:' . ($look['fd'] / 100) . ';--lh:' . ($look['lh'] / 100) . ';--gap:' . $gap . ';--main:' . $w . "px}\n" . $wide;
     return $css;
 }
 

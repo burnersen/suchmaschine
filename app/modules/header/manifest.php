@@ -7,7 +7,6 @@ return [
     'group'   => 'Netz und Web',
     'order'   => 30,
     'kw'      => 'http header weiterleitung redirect sicherheit hsts csp',
-    'new'     => true,
     'bangs'   => ['header' => 'q'],
     'access'  => 'login',
     'advice'  => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',

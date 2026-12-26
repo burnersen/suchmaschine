@@ -7,7 +7,6 @@ return [
     'group'  => 'Netz und Web',
     'order'  => 50,
     'kw'     => 'dns mx txt spf dmarc nameserver',
-    'new'    => true,
     'bangs'  => ['dns' => 'q'],
     'access' => 'login',
     'advice' => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',

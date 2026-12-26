@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 80,
     'kw'      => 'diff vergleichen unterschiede text',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

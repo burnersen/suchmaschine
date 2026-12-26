@@ -7,7 +7,6 @@ return [
     'group'   => 'Netz und Web',
     'order'   => 90,
     'kw'      => 'lesezeichen bookmarks favoriten doppelt tot aufräumen export',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Die Datei bleibt im Browser. Das Prüfen der Links fragt den Server und geht nur mit Konto. Kann öffentlich bleiben.',
     'app'     => true,

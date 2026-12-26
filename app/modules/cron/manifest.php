@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 70,
     'kw'      => 'cron crontab zeitplan erklären',
-    'new'     => true,
     'bangs'   => ['cron' => 'text'],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

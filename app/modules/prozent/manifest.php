@@ -7,7 +7,6 @@ return [
     'group'   => 'Rechnen und Umrechnen',
     'order'   => 20,
     'kw'      => 'prozent mwst mehrwertsteuer brutto netto rabatt dreisatz',
-    'new'     => true,
     'bangs'   => ['mwst' => '', 'vat' => ''],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

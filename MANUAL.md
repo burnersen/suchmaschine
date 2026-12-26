@@ -208,6 +208,7 @@ Under **Settings → Appearance** every account sets how the search engine looks
 - **Colour mixer** (from “Kaufen”): background, surfaces, text, accent, optionally titles/links and secondary text. With sliders for hue, saturation and lightness, colour code, live preview, a warning when contrast is too low and a button that matches the text colours automatically. Also works without JavaScript using the browser’s colour pickers.
 - **Fonts built in:** Atkinson Hyperlegible, Lexend, Source Sans 3, Inter and Literata (serif). They live on your own server, **nothing is loaded from Google**. All under the SIL Open Font License (license files in `app/assets/fonts/`).
 - **Sizes and spacing:** everything at once, result titles and descriptions separately, line spacing, space between results (compact to airy) and width of the result list for big screens.
+- **Admin and settings adapt to the screen:** on a computer all sections sit in a sidebar, grouped by topic, with the cards side by side. On phones and tablets it is a single row to swipe that stays at the top while scrolling.
 
 ### Loading and news
 
@@ -298,7 +299,7 @@ Right in the search box, answered before any search service is asked. Every answ
 
 ### Tools in the search box
 
-Under **Tools** (grid icon at the top right, account menu or home page) there are 48 helpers in one place, by group, with search, favourites and “recently used”. Every tool has a page of its own. None of them asks a search service, so they cost no credit. See [Tools](#tools) for everything included.
+Under **Tools** (grid icon at the top right, account menu or home page) there are 50 tools in one place, by group, with shortcuts to each group, search, favourites and “recently used”. Every tool has a page of its own. None of them asks a search service, so they cost no credit. The number at the top of the page only counts what you can really use: disabled tools are left out, and guests are told separately how many more they get after signing in. See [Tools](#tools) for everything included.
 
 - **QR codes and scanner:** QR studio, scanner (also straight from the search box), print QR, number detective
 - **Security and sharing:** password generator, short links, encrypted text snippets, Drop (files straight from device to device)
@@ -333,7 +334,7 @@ Under **Admin → Backup**: one file with everything (settings, all API keys, ac
 ## Accounts and token login
 
 - **First account:** whoever opens the search engine first creates the administrator account. The Brave key is optional there, keys can also be added later under *Admin → Search services*.
-- **More accounts** are created by the administrator under *Admin → Accounts*, optionally with a quota of their own.
+- **More accounts** are created by the administrator under *Admin → Accounts*, optionally with a quota of their own. Password and quota sit right next to the account, “Make admin” and “Delete” are in the ⋮ menu beside them.
 - **Login token:** under *Settings → Browser* every account creates a long secret token (48 characters) or sets its own (at least 32 characters, at least three kinds of characters). Token, login address and search address can be shown, copied and renewed there, only while signed in of course.
 - **How it works:** `https://your-domain/search/?token=YOUR_TOKEN` (also combined: `?token=…&q=…`) signs you in at once and sets a session cookie for **365 days** (`HttpOnly`, `Secure` on HTTPS, `SameSite=Lax`). The token is removed from the address right away by a redirect. The session lives on the server (the cookie holds only a random value, the database only its hash), so it can be ended at any time: sign out, clear cookies or *Sign out all other devices*.
 - **Default search in the browser:** add the search address with token (`…/?token=…&q=%s`) or in Firefox add it from the account page via the magnifier icon (OpenSearch with token). Then the browser stays signed in, even in private windows.

@@ -34,7 +34,8 @@ $sel = function (string $name, array $opts, string $cur) {
 };
 $state = $g('st', (string)($me['prefs']['state'] ?? ''));
 $needLogin = $info && !$allowed;
-$count = count(smTools());
+$count = smToolCount($me);   // was dieser Besucher benutzen kann, so wie bei „ohne Internet“
+$more = count(smTools()) - $count;
 $offcopy = !empty($offcopy);
 $offTools = $offTools ?? [];
 // Beispiele für den Hinweis „läuft auch ohne Internet“: bekannte Werkzeuge zuerst, nur was es hier wirklich gibt
@@ -47,12 +48,16 @@ $offEx = implode(', ', array_map(function ($m) { return t($m['name']); }, array_
         <label class="tools__find"><span class="visually-hidden"><?= h(t('Werkzeug finden')) ?></span>
             <input type="search" placeholder="<?= h(t('Werkzeug finden … (Taste /)')) ?>" autocomplete="off" spellcheck="false" data-tools-find aria-label="<?= h(t('Werkzeug finden')) ?>"></label>
     </div>
-    <p class="muted small page__lead"><?= h(t('%d Helfer, alle ohne Suchdienst und ohne Guthaben. Mit ☆ heftest du Werkzeuge oben an. Vieles geht auch direkt im Suchfeld.', $count)) ?></p>
 <?php if ($offcopy): ?>
     <div class="alert tools__offnote" role="status"><?= h(t('Gerade ohne Internet: Die %d Werkzeuge, die nur im Browser laufen, kannst du trotzdem benutzen. Die anderen sind ausgegraut.', count($offTools))) ?></div>
-<?php elseif ($offTools): ?>
-    <p class="muted small tools__offhint" data-offhint data-app-text="<?= h(t('Als App gespeichert: %d Werkzeuge liegen auf diesem Gerät und laufen auch ohne Internet, zum Beispiel %s.', count($offTools), $offEx)) ?>">📲 <span><?= h(t('Tipp: Speicherst du die Seite als App auf dem Startbildschirm (PWA), laufen %d Werkzeuge auch ohne Internet, zum Beispiel %s.', count($offTools), $offEx)) ?></span></p>
+<?php else: ?>
+    <p class="tools__stat"><span><strong><?= $count ?></strong> <?= h(t('Werkzeuge')) ?></span><?php if ($offTools): ?> <span>📲 <strong><?= count($offTools) ?></strong> <?= h(t('auch ohne Internet')) ?></span><?php endif; ?><?php if ($more > 0): ?> <span>🔒 <strong><?= $more ?></strong> <?= h(t('weitere nach dem Anmelden')) ?></span><?php endif; ?></p>
 <?php endif; ?>
+    <nav class="tools__jump" data-tools-jump aria-label="<?= h(t('Gruppen')) ?>">
+<?php $gi = 0; foreach (smToolGroups() as $gname => $items): $gi++; ?>
+        <a class="chip" href="#gruppe-<?= $gi ?>"><?= h(t($gname)) ?> <small><?= count($items) ?></small></a>
+<?php endforeach; ?>
+    </nav>
     <section class="tools__pinned" data-tools-pinned hidden>
         <h2 class="tools__group"><?= h(t('Favoriten')) ?></h2>
         <div class="toolgrid" data-tools-pinned-list></div>
@@ -62,8 +67,8 @@ $offEx = implode(', ', array_map(function ($m) { return t($m['name']); }, array_
         <div class="toolgrid toolgrid--small" data-tools-recent-list></div>
     </section>
     <p class="muted tools__none" data-tools-none hidden><?= h(t('Kein Werkzeug gefunden. Vielleicht hilft die normale Suche?')) ?></p>
-<?php foreach (smToolGroups() as $gname => $items): ?>
-    <section class="tools__sec" data-tools-sec>
+<?php $gi = 0; foreach (smToolGroups() as $gname => $items): $gi++; ?>
+    <section class="tools__sec" data-tools-sec id="gruppe-<?= $gi ?>">
     <h2 class="tools__group"><?= h(t($gname)) ?></h2>
     <div class="toolgrid">
 <?php foreach ($items as $id => $m): $name = t($m['name']); $desc = t($m['desc']); ?>
@@ -73,7 +78,10 @@ $offEx = implode(', ', array_map(function ($m) { return t($m['name']); }, array_
     </div>
     </section>
 <?php endforeach; ?>
-    <p class="muted small tools__foot"><a href="<?= h(smUrl(['a' => 'help'])) ?>#sofort"><?= h(t('Alle Sofort-Antworten in der Hilfe')) ?></a> · <?= h(t('Abkürzungen im Suchfeld: !qr, !scan, !pw, !kurz, !notiz, !json …')) ?></p>
+<?php if ($offTools && !$offcopy): ?>
+    <p class="muted small tools__offhint" data-offhint data-app-text="<?= h(t('Als App gespeichert: %d Werkzeuge liegen auf diesem Gerät und laufen auch ohne Internet, zum Beispiel %s.', count($offTools), $offEx)) ?>">📲 <span><?= h(t('Tipp: Speicherst du die Seite als App auf dem Startbildschirm (PWA), laufen %d Werkzeuge auch ohne Internet, zum Beispiel %s.', count($offTools), $offEx)) ?></span></p>
+<?php endif; ?>
+    <p class="muted small tools__foot"><?= h(t('Alle Werkzeuge laufen ohne Suchdienst und ohne Guthaben. Mit ☆ heftest du sie oben an.')) ?> <a href="<?= h(smUrl(['a' => 'help'])) ?>#sofort"><?= h(t('Alle Sofort-Antworten in der Hilfe')) ?></a> · <?= h(t('Abkürzungen im Suchfeld: !qr, !scan, !pw, !kurz, !notiz, !json …')) ?></p>
 <?php else: $id = $tool; $gname = $info['group']; $ico = h($info['icon']); $name = t($info['name']); $desc = t($info['desc']); ?>
     <nav class="crumbs" aria-label="<?= h(t('Brotkrumen')) ?>"><a href="<?= h(smUrl(['a' => 'tools'])) ?>" data-tools-back>← <?= h(t('Alle Werkzeuge')) ?></a> <span aria-hidden="true">·</span> <span><?= h(t($gname)) ?></span></nav>
     <section class="panel tool tool--single<?= $isApp ? ' tool--app' : '' ?>" id="<?= $id ?>" data-tool-page="<?= $id ?>">

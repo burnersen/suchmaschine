@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 120,
     'kw'      => 'chmod rechte rwx 755 644 linux',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

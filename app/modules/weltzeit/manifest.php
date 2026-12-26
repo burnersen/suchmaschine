@@ -7,7 +7,6 @@ return [
     'group'   => 'Zeit und Datum',
     'order'   => 60,
     'kw'      => 'weltzeit zeitzone uhrzeit new york tokio meeting',
-    'new'     => true,
     'bangs'   => ['tz' => '', 'zeitzone' => ''],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

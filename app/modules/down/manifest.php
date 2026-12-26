@@ -7,7 +7,6 @@ return [
     'group'   => 'Netz und Web',
     'order'   => 20,
     'kw'      => 'down erreichbar online offline störung status',
-    'new'     => true,
     'bangs'   => ['down' => 'q'],
     'access'  => 'login',
     'advice'  => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',

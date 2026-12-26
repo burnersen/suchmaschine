@@ -7,7 +7,6 @@ return [
     'group'   => 'QR-Codes und Scanner',
     'order'   => 30,
     'kw'      => 'drucken etiketten aufsteller visitenkarte avery herma label print',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

@@ -1274,11 +1274,11 @@
         }
         /** Wie smLookVars() in look.php */
         function vars(c) {
-            var link = c.link || readable(c.acc, c.card, c.text);
+            var link = c.link || readable(c.acc, c.card, c.text), bg2 = mix(c.bg, c.text, .03), sf2 = mix(c.card, c.text, .06);
             return {
-                '--bg': c.bg, '--bg-2': mix(c.bg, c.text, .03), '--surface': c.card, '--surface-2': mix(c.card, c.text, .06),
+                '--bg': c.bg, '--bg-2': bg2, '--surface': c.card, '--surface-2': sf2,
                 '--line': mix(c.text, c.bg, .82), '--line-2': mix(c.text, c.bg, .91), '--text': c.text, '--text-2': c.mut || mix(c.text, c.bg, .3),
-                '--text-3': readable(mix(c.text, c.bg, .45), c.bg, c.text, 3.2), '--link': link, '--accent': c.acc, '--accent-2': shift(c.acc, 35)
+                '--text-3': readable(readable(mix(c.text, c.bg, .45), bg2, c.text), sf2, c.text), '--link': link, '--accent': c.acc, '--accent-2': shift(c.acc, 35)
             };
         }
         // Welche Seite die Vorschau zeigt: zuletzt bearbeitet, am Anfang die, die gerade zu sehen ist

@@ -124,11 +124,13 @@ $parts = ['bg' => t('Hintergrund'), 'card' => t('Flächen'), 'text' => t('Schrif
             </fieldset>
         </section>
 
+<?php if (!empty($isDefault)): ?>
+        <p class="muted small"><?= h(t('„Als Standard speichern“: Konten mit eigenem Aussehen behalten es. „Für alle erzwingen“: setzt auch deren eigenes Aussehen zurück.')) ?></p>
+<?php endif; ?>
         <div class="form__actions form__actions--sticky">
 <?php if (!empty($isDefault)): ?>
             <button type="submit" class="btn btn--primary" name="scope" value="default" title="<?= h(t('Gilt für alle ohne eigenes Aussehen und für Besucher. Wer etwas Eigenes eingestellt hat, behält es.')) ?>"><?= h(t('Als Standard speichern')) ?></button>
             <button type="submit" class="btn" name="scope" value="force" data-confirm-btn="<?= h(t('Wirklich für alle erzwingen? Alle Konten verlieren ihr eigenes Aussehen und bekommen dieses.')) ?>"><?= h(t('Für alle erzwingen')) ?></button>
-            <small class="muted"><?= h(t('„Als Standard speichern“: Konten mit eigenem Aussehen behalten es. „Für alle erzwingen“: setzt auch deren eigenes Aussehen zurück.')) ?></small>
 <?php else: ?>
             <button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button>
             <button type="submit" class="btn" name="reset" value="1"><?= h(t('Auf den Standard zurücksetzen')) ?></button>
