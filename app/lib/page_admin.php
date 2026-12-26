@@ -104,6 +104,12 @@ function smPageAdmin(array $me, bool $post): void
                 $err = $r['ok'] === false ? t('Achtung: %s ist von außen abrufbar!', $r['leak']) : '';
                 $ok = $r['ok'] === null ? t('Der Server kann sich selbst nicht erreichen, der Test war nicht möglich. Bitte von Hand prüfen.') : t('Alles dicht: data/ und app/ sind von außen gesperrt.');
                 break;
+            case 'vault':
+                // Datenbank neben den Webordner holen oder zurück nach data/
+                $err = smVaultMove(!empty($_POST['out']));
+                $ok = !empty($_POST['out']) ? t('Die Datenbank liegt jetzt neben dem Webordner. Von außen kommt niemand mehr hin.') : t('Die Datenbank liegt wieder in data/.');
+                if ($err === '') smProtectionCheck(true);
+                break;
             case 'check':
                 try {
                     $i = smUpdCheck();

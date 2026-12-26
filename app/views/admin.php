@@ -238,6 +238,13 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
         <h2><?= h(t('Schutz der Daten')) ?></h2>
         <p><?php if ($protect['ok'] === true): ?><?= h(t('Alles dicht: data/ und app/ sind von außen gesperrt.')) ?><?php elseif ($protect['ok'] === null): ?><?= h(t('Der Server kann sich selbst nicht erreichen, der Test war nicht möglich. Bitte von Hand prüfen.')) ?><?php else: ?><strong><?= h(t('Achtung: %s ist von außen abrufbar!', $protect['leak'])) ?></strong><?php endif; ?></p>
         <form method="post" action="<?= h($aurl('update')) ?>" data-busy><?= smCsrfField($me) ?><input type="hidden" name="do" value="protect"><button class="btn" type="submit"><?= h(t('Jetzt prüfen')) ?></button></form>
+<?php $vault = smVaultOn(); ?>
+        <p><?= h($vault ? t('Die Datenbank mit Konten und API-Keys liegt neben dem Webordner. Das schützt sie unter Apache und nginx gleich gut.')
+            : t('Die Datenbank mit Konten und API-Keys liegt in data/. Neben dem Webordner ist sie unter Apache und nginx noch besser geschützt.')) ?></p>
+        <form method="post" action="<?= h($aurl('update')) ?>" data-busy data-confirm="<?= h($vault ? t('Datenbank zurück nach data/ holen?') : t('Datenbank neben den Webordner legen? Sie wird kopiert und geprüft, erst danach verschwindet die alte Datei.')) ?>"><?= smCsrfField($me) ?><input type="hidden" name="do" value="vault"><input type="hidden" name="out" value="<?= $vault ? '' : '1' ?>"><button class="btn<?= $vault ? ' btn--ghost' : '' ?>" type="submit"><?= h($vault ? t('Zurück nach data/') : t('Neben den Webordner legen')) ?></button></form>
+<?php if ($vault): ?>
+        <p class="muted small"><?= h(t('Wer die Suchmaschine per FTP sichert, nimmt auch diesen Ordner mit: %s', (string)realpath(dirname(SM_DATA_DIR . '/' . smConfig()['db'])))) ?></p>
+<?php endif; ?>
     </section>
 <?php endif; ?>
 </main>

@@ -40,29 +40,45 @@ function smConfig(bool $reload = false): array
         smFatal(t('Der Ordner data/ konnte nicht angelegt werden. PHP braucht Schreibrechte im Verzeichnis der Suchmaschine.'));
     }
     smDenyFile(SM_DATA_DIR, 'hier liegt alles Geheime, nichts davon darf von außen abrufbar sein.');
-    $c = ['db' => 'sm_' . bin2hex(random_bytes(12)) . '.sqlite'];
+    // Neue Installation: die Datenbank gleich neben den Webordner, wenn der Hoster das zulässt (vault.php)
+    $dir = smVaultCreate();
+    $c = ['db' => ($dir !== '' ? $dir . '/' : '') . 'sm_' . bin2hex(random_bytes(12)) . '.sqlite'];
+    if ($dir !== '') @touch(SM_DATA_DIR . '/' . $c['db']);
     smConfigWrite($c);
     return $cfg = $c;
 }
 
 function smConfigWrite(array $c): void
 {
+    if (!smConfigSave($c)) smFatal(t('In den Ordner data/ kann nicht geschrieben werden. Bitte die Schreibrechte prüfen.'));
+}
+
+/** Schreibt erst daneben und tauscht dann um: Wer gerade liest, bekommt nie eine halbe Datei */
+function smConfigSave(array $c): bool
+{
     $file = SM_DATA_DIR . '/config.php';
     $php = "<?php\n// Suchmaschine: automatisch angelegt. Nicht löschen, nicht weitergeben.\n"
          . "// Optional: 'update_url' => '' schaltet die Update-Suche ab. Eigene Releases (Fork): 'update_url' und 'update_pubkey', siehe BUILD.md.\nreturn " . var_export($c, true) . ";\n";
-    if (@file_put_contents($file, $php, LOCK_EX) === false) {
-        smFatal(t('In den Ordner data/ kann nicht geschrieben werden. Bitte die Schreibrechte prüfen.'));
+    $tmp = SM_DATA_DIR . '/config-' . bin2hex(random_bytes(6)) . '.php';
+    if (@file_put_contents($tmp, $php) !== strlen($php) || !@chmod($tmp, 0600) || !@rename($tmp, $file)) {
+        @unlink($tmp);
+        return false;
     }
-    @chmod($file, 0600);
     if (function_exists('opcache_invalidate')) @opcache_invalidate($file, true);
+    return true;
 }
 
-function smDb(): PDO
+function smDb(bool $reopen = false): PDO
 {
     static $pdo = null;
+    if ($reopen) $pdo = null;
     if ($pdo !== null) return $pdo;
     if (!extension_loaded('pdo_sqlite')) smFatal(t('Die PHP-Erweiterung pdo_sqlite fehlt. Ohne sie kann die Suchmaschine nichts speichern.'));
     $cfg = smConfig();
+    // Liegt die Datenbank neben dem Webordner und fehlt dort, nie still eine leere anlegen: sonst könnte sich ein Fremder neu einrichten
+    if (strpos((string)$cfg['db'], '/') !== false && !is_file(SM_DATA_DIR . '/' . $cfg['db'])) {
+        smFatal(t('Die Datenbank fehlt. Sie liegt neben dem Webordner, der genaue Ort steht in data/config.php. Beim Umziehen des Servers muss dieser Ordner mit.'));
+    }
     try {
         $pdo = new PDO('sqlite:' . SM_DATA_DIR . '/' . $cfg['db']);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

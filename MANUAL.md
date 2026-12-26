@@ -368,7 +368,7 @@ Prefer installing by hand? Unpack the ZIP from the release and upload the conten
 
 On many hosts an **nginx** runs in front of Apache, serves files directly and skips `.htaccess`. Then open the domain’s **“Apache & nginx Settings”** and turn off **“Serve static files directly by nginx”** or **“Smart static files processing”**. After that the block on the internal folders works. The self-test in the admin page shows whether everything is tight.
 
-Even if the block does not work, the most important part stays protected: the database has a random name that only appears in a `.php` file, and `.php` files cannot be downloaded from outside.
+Even if the block does not work, the most important part stays protected: from 4.15 the **database is stored next to the web folder** (`suchmaschine-daten-…`), where nobody can reach it from outside, no matter if Apache or nginx is running. New installations do this by themselves, existing ones with one tap under *Admin → Update → Data protection*. If your host does not allow it, the database stays in `data/`. There it has a random name that only appears in a `.php` file, and `.php` files cannot be downloaded from outside.
 
 ## Protecting your data
 
@@ -403,7 +403,7 @@ By hand: upload the new `suchmaschine-install.php` and open it. Only the program
 
 ## Backup
 
-Everything that matters is in the folder **`data/`**: accounts, settings, API keys, own logo. Download that folder by FTP and you are done. To restore, upload the folder again.
+Everything that matters is in the folder **`data/`** and, if the database is stored next to the web folder, in the folder **`suchmaschine-daten-…`** (*Admin → Update → Data protection* shows the exact place): accounts, settings, API keys, own logo. Download both by FTP and you are done. To restore, upload both to the same place again.
 
 Without FTP it works in the browser:
 - **Complete backup** under *Admin → Backup*: everything in one file, optionally encrypted with a password. Ideal for moving.
