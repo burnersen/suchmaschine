@@ -181,13 +181,13 @@ require __DIR__ . '/_subnav.php'; ?>
         <h2><?= h(t('Login-Token')) ?></h2>
         <p class="muted small"><?= h(t('Ein langer geheimer Schlüssel. Rufst du die Suchmaschine mit ?token=… auf, bist du sofort angemeldet und bleibst es 365 Tage (bis du dich abmeldest oder die Cookies löschst). Praktisch für die Adressleiste und als Standardsuche. Behandle ihn wie ein Passwort.')) ?></p>
 <?php if ($token !== ''): ?>
-        <label class="field"><span><?= h(t('Dein Token')) ?></span>
-            <span class="copyfield"><input type="password" value="<?= h($token) ?>" readonly data-reveal spellcheck="false" aria-label="<?= h(t('Dein Token')) ?>"><button type="button" class="btn btn--small" data-copy-text="<?= h($token) ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button></span></label>
-        <label class="field"><span><?= h(t('Login-Adresse (z. B. als Lesezeichen)')) ?></span>
-            <span class="copyfield"><input type="password" value="<?= h($loginHash) ?>" readonly data-reveal spellcheck="false"><button type="button" class="btn btn--small" data-copy-text="<?= h($loginHash) ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button></span>
-            <small class="muted"><?= h(t('Der Token steht hinter dem #. Diesen Teil schickt der Browser nie an den Server, er landet also in keinem Zugriffsprotokoll. Die alte Form mit ?token=… geht weiterhin.')) ?></small></label>
-        <label class="field"><span><?= h(t('Such-Adresse für den Browser (%s = Suchbegriff)', '%s')) ?></span>
-            <span class="copyfield"><input type="password" value="<?= h($loginUrl . '&q=%s') ?>" readonly data-reveal spellcheck="false"><button type="button" class="btn btn--small" data-copy-text="<?= h($loginUrl . '&q=%s') ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button></span></label>
+        <div class="field"><span><?= h(t('Dein Token')) ?></span>
+            <span class="copyfield"><code><?= h($token) ?></code><button type="button" class="btn btn--small" data-copy-text="<?= h($token) ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button></span></div>
+        <div class="field"><span><?= h(t('Login-Adresse (z. B. als Lesezeichen)')) ?></span>
+            <span class="copyfield"><code><?= h($loginHash) ?></code><button type="button" class="btn btn--small" data-copy-text="<?= h($loginHash) ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button></span>
+            <small class="muted"><?= h(t('Der Token steht hinter dem #. Diesen Teil schickt der Browser nie an den Server, er landet also in keinem Zugriffsprotokoll. Die alte Form mit ?token=… geht weiterhin.')) ?></small></div>
+        <div class="field"><span><?= h(t('Such-Adresse für den Browser (%s = Suchbegriff)', '%s')) ?></span>
+            <span class="copyfield"><code><?= h($loginUrl . '&q=%s') ?></code><button type="button" class="btn btn--small" data-copy-text="<?= h($loginUrl . '&q=%s') ?>" data-done="<?= h(t('Kopiert')) ?>"><?= h(t('Kopieren')) ?></button></span></div>
         <p class="muted small"><?= h(t('Firefox: Auf dieser Seite in der Adressleiste auf das Lupen-Symbol mit Plus klicken, dann wird die Suchmaschine mit deinem Token hinzugefügt (OpenSearch).')) ?></p>
         <p class="muted small"><?= h(t('Gut zu wissen: Bei der Such-Adresse mit ?token=… steht der Token in den Zugriffsprotokollen des Webservers (Apache, nginx, Hoster). Wer das nicht möchte, meldet sich einmal mit der Login-Adresse oben an (danach bleibt der Browser 365 Tage angemeldet) und nimmt als Browser-Suche die Adresse ohne Token. Bei eigenem Server kann man Query-Strings auch aus den Protokollen heraushalten, z. B. nginx: log_format mit $uri statt $request_uri.')) ?></p>
         <div class="form__actions">
@@ -213,19 +213,6 @@ require __DIR__ . '/_subnav.php'; ?>
         <h2><?= h(t('Angemeldete Geräte')) ?></h2>
         <p class="muted small"><?= h(t('Hast du einen Token weitergegeben oder ein Gerät verloren? Hier meldest du alle anderen Geräte ab. Danach am besten auch einen neuen Token erzeugen.')) ?></p>
         <form method="post" action="<?= h($surl('account')) ?>" data-confirm="<?= h(t('Alle anderen Geräte abmelden?')) ?>"><?= smCsrfField($me) ?><input type="hidden" name="do" value="logout_others"><button type="submit" class="btn"><?= h(t('Alle anderen Geräte abmelden')) ?></button></form>
-    </section>
-    <section class="panel">
-        <h2><?= h(t('Einstellungen sichern')) ?></h2>
-        <p class="muted small"><?= h(t('Lädt alle deine Einstellungen als Datei herunter: Suche, Domain-Listen, Bangs und Linsen. Damit holst du alles nach einem Umzug oder Absturz wieder zurück, auch auf einer anderen Installation.')) ?></p>
-        <div class="form__actions"><a class="btn btn--primary" href="<?= h(smUrl(['a' => 'export'])) ?>" download><?= h(t('Sicherung herunterladen')) ?></a></div>
-    </section>
-    <section class="panel">
-        <h2><?= h(t('Sicherung einspielen')) ?></h2>
-        <form method="post" action="<?= h($surl('account')) ?>" class="form" data-busy enctype="multipart/form-data" data-confirm="<?= h(t('Deine jetzigen Einstellungen werden durch die Sicherung ersetzt. Weiter?')) ?>">
-            <?= smCsrfField($me) ?><input type="hidden" name="do" value="import">
-            <label class="field"><span><?= h(t('Sicherungsdatei (.json)')) ?></span><input type="file" name="file" accept="application/json,.json" required></label>
-            <div class="form__actions"><button type="submit" class="btn"><?= h(t('Einspielen')) ?></button></div>
-        </form>
     </section>
     <section class="panel">
         <h2><?= h(t('Passwort ändern')) ?></h2>

@@ -111,7 +111,7 @@ Unter *Verwaltung → Suchdienste* lässt sich zusätzlich **Perplexity** freisc
 - **Für Handy und Rechner**, lässt sich auch als App auf den Startbildschirm legen. **Als App laufen rund 30 Werkzeuge auch ohne Internet**, etwa Video Studio, Rechner, QR-Codes und Scanner.
 - **Als Standardsuche im Browser** eintragbar (OpenSearch), z. B. in Firefox mit einem Klick.
 - **Konten:** Wer sich als Erster einträgt, wird Administrator und kann weitere Konten anlegen, etwa für die Familie. Jedes Konto hat eigene Einstellungen (Region und Sprache, ab Werk Deutschland und Deutsch, SafeSearch, neuer Tab, Seiten oder endlos, Ersatz-Suchmaschine, Vorschaubilder, Domain-Listen, Bangs, Linsen).
-- **Verwaltung** für den Administrator: Brave mit Keys, Stichtag, Limits und Status, Ersatz-Suchmaschine, Name der Suchmaschine, **eigenes Logo**, **Farbe**, Voreinstellungen für alle, Verbrauch mit Prognose, Kontingente pro Konto, Seite für Gäste offen oder nur mit Anmeldung, Bilder in voller Auflösung an oder aus, Sicherung der Einstellungen.
+- **Verwaltung** für den Administrator: Brave mit Keys, Stichtag, Limits und Status, Ersatz-Suchmaschine, Name der Suchmaschine, **eigenes Logo**, **Farbe**, Voreinstellungen für alle, Verbrauch mit Prognose, Kontingente pro Konto, Seite für Gäste offen oder nur mit Anmeldung, Bilder in voller Auflösung an oder aus, Sicherung.
 - **Updates per Knopfdruck:** Die Suchmaschine schaut beim neuesten Release auf GitHub nach, prüft die Datei per Prüfsumme, sichert die laufende Version und spielt die neue ein. Zurück zur vorigen Version geht mit einem Klick. Auf Wunsch einmal am Tag automatisch.
 - **Selbsttest:** Die Verwaltung prüft, ob die internen Ordner von außen wirklich gesperrt sind, und warnt sonst.
 - **Ohne Werbung, ohne Tracking, ohne fremde Skripte.** Strenge Sicherheitsregeln (Content Security Policy), Links öffnen ohne Referrer, Vorschaubilder kommen über Braves Bild-Proxy oder über den eigenen Server (Google, YouTube), der Browser lädt nie direkt von fremden Bildservern.
@@ -148,7 +148,7 @@ Bezahlte Suchmaschinen sind für ein paar Ideen bekannt, die es hier für alle g
 - **Domains blockieren, hochstufen, herabstufen.** Unerwünschte Seiten verschwinden ganz, Lieblingsseiten rücken nach oben und bekommen einen kleinen Stern, andere rutschen nach hinten. Am schnellsten über das Menü ⋮ neben jedem Treffer, oder als Liste unter *Einstellungen → Domains*. Gefiltert wird erst nach dem Abruf, der Zwischenspeicher bleibt also für alle gleich.
 - **Bangs** wie `!w Berlin`, `!gh`, `!yt`, `!osm`, `!so`, `!r`, `!dl`, `!leo` springen direkt zur Suche einer anderen Seite. Sie werden abgefangen, bevor Brave gefragt wird, und **kosten kein Guthaben**. `!i`, `!n` und `!v` wechseln zu Bildern, News und Videos. Mitgeliefert werden **über 10.800 Bangs** aus der offenen Liste von [Kagi](https://github.com/kagisearch/bangs) (MIT-Lizenz) plus deutsche Extras. Beim Tippen von `!` (oder über den `!`-Knopf) schlägt das Suchfeld passende Bangs vor und zeigt, wohin es geht. Unter *Einstellungen → Bangs* lässt sich jedes Bang suchen, bearbeiten, löschen und der Grundzustand wiederherstellen; Administratoren können das auch für alle. Die Liste aktualisiert sich wöchentlich selbst, und die Zielseiten werden nach und nach auf Erreichbarkeit geprüft, beides ohne Suchanfragen und abschaltbar. Funktioniert auch aus der Adressleiste des Browsers.
 - **Linsen** schränken die Suche auf ein Thema ein, etwa Foren, Programmieren, Wikis oder Wissenschaft. Jeder kann **eigene Linsen** aus Domains und Operatoren bauen und die mitgelieferten ausblenden. Auswahl auf der Ergebnisseite unter „Linse“.
-- **Sichern und wiederherstellen:** Unter *Einstellungen → Konto* lädt jedes Konto seine Einstellungen samt Listen, Bangs und Linsen als Datei herunter und spielt sie bei Bedarf wieder ein, auch auf einer anderen Installation. Der Administrator kann zusätzlich die Einstellungen der Installation sichern.
+- **Sichern und wiederherstellen:** Der Administrator sichert unter *Verwaltung → Sicherung* alles in einer Datei, samt allen Konten und ihren persönlichen Einstellungen, und spielt sie dort wieder ein, auch auf einer anderen Installation.
 
 ## Werkzeuge
 
@@ -329,7 +329,7 @@ Die einfachen Rechen- und Datumswerkzeuge funktionieren auch ohne JavaScript. Di
 
 ### Komplettsicherung
 
-Unter **Verwaltung → Sicherung**: eine Datei mit allem (Einstellungen, alle API-Keys, Konten mit Passwort-Prüfsummen, Login-Tokens, persönliche Einstellungen, Kontingente, Kurzlinks, Verbrauch, Logo). **Auf Wunsch mit Passwort verschlüsselt** (AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort). Einspielen geht an gleicher Stelle, danach melden sich alle neu an.
+Unter **Verwaltung → Sicherung**: eine Datei mit allem (Einstellungen, alle API-Keys, Konten mit Passwort-Prüfsummen, Login-Tokens, persönliche Einstellungen, Kontingente, Playlists, Bilder-Sammlungen, Schnipsel, Kurzlinks, Verbrauch, Logo). **Auf Wunsch mit Passwort verschlüsselt** (AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort). Einspielen geht an gleicher Stelle, danach melden sich alle neu an.
 
 ## Konten und Token-Login
 
@@ -419,8 +419,7 @@ Alles, was zählt, liegt im Ordner **`data/`** und, falls die Datenbank neben de
 
 Ohne FTP geht es im Browser:
 - **Komplettsicherung** unter *Verwaltung → Sicherung*: alles in einer Datei, auf Wunsch mit Passwort verschlüsselt. Ideal für einen Umzug.
-- **Nur die Einstellungen der Installation** (auf Wunsch mit API-Keys), ebenfalls unter *Verwaltung → Sicherung*.
-- **Persönliche Einstellungen** jedes Kontos (Suche, Domain-Listen, Bangs, Linsen) unter *Einstellungen → Konto*.
+- Eine ältere Datei „Einstellungen der Installation“ (bis Version 4.17) lässt sich dort weiterhin einspielen.
 
 Alles lässt sich an derselben Stelle wieder einspielen.
 

@@ -96,9 +96,9 @@ function smCleanToolFavs($list): array
     return $out;
 }
 
-/* ---------- Persönliche Einstellungen sichern und wiederherstellen ---------- */
+/* ---------- Persönliche Einstellungen prüfen ---------- */
 
-/** Alle persönlichen Einstellungen geprüft und bereinigt (für Import und zum Speichern) */
+/** Alle persönlichen Einstellungen geprüft und bereinigt (zum Speichern und beim Einspielen einer Sicherung) */
 function smCleanPrefs(array $p): array
 {
     $out = [];
@@ -123,38 +123,6 @@ function smCleanPrefs(array $p): array
     if (isset($p['look']) && is_array($p['look'])) $out['look'] = smLookClean($p['look']);
     $out['lens_off'] = array_values(array_intersect(array_keys(smBuiltinLenses()), is_array($p['lens_off'] ?? null) ? $p['lens_off'] : []));
     return $out;
-}
-
-/** Datei zum Herunterladen mit allen persönlichen Einstellungen */
-function smServeExport(array $me): void
-{
-    $data = [
-        'format'   => 'suchmaschine-prefs',
-        'version'  => 1,
-        'app'      => SM_VERSION,
-        'exported' => date('c'),
-        'account'  => $me['name'],
-        'prefs'    => smCleanPrefs($me['prefs']),
-    ];
-    smHeaders();
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    header('Content-Disposition: attachment; filename="suchmaschine-' . preg_replace('/[^A-Za-z0-9_-]+/', '_', $me['name']) . '-' . date('Y-m-d') . '.json"');
-    echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
-}
-
-/** Hochgeladene Sicherung einlesen. Liefert [Einstellungen, Fehlertext]. */
-function smReadImport(string $field, string $format): array
-{
-    $f = $_FILES[$field] ?? null;
-    if (!is_array($f) || empty($f['tmp_name']) || !is_uploaded_file($f['tmp_name'])) return [null, t('Bitte eine Sicherungsdatei auswählen.')];
-    if ((int)$f['size'] > 1048576) return [null, t('Die Datei ist zu groß.')];
-    $j = json_decode((string)file_get_contents($f['tmp_name']), true);
-    if (!is_array($j) || ($j['format'] ?? '') !== $format || !is_array($j['prefs'] ?? null)) {
-        return [null, t('Das ist keine passende Sicherungsdatei der Suchmaschine.')];
-    }
-    return [$j['prefs'], ''];
 }
 
 /** Wetterquellen zur Auswahl (Einstellungen und Verwaltung). Das Wetter selbst holt das Werkzeug app/modules/wetter/ */

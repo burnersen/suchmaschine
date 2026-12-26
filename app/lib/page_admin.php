@@ -76,18 +76,15 @@ function smPageAdmin(array $me, bool $post): void
                 smQ("UPDATE users SET quota = ''");
                 $ok = t('Alle Kontingente aufgehoben.');
                 break;
-            case 'export':
-                smServeConfigExport(!empty($_POST['with_key']));
-                return;
-            case 'import':
-                [$in, $err] = smReadImport('file', 'suchmaschine-config');
-                if ($in !== null) $ok = t('%d Einstellungen wiederhergestellt.', smConfigImport($in));
-                break;
             case 'backup':
                 $err = smServeBackup((string)($_POST['bpass'] ?? ''), (string)($_POST['bpass2'] ?? ''));
                 break;
             case 'restore':
                 [$data, $err] = smBackupRead('file', (string)($_POST['bpass'] ?? ''));
+                if (is_array($data['config'] ?? null)) {   // alte Datei „Einstellungen der Installation“
+                    $ok = t('%d Einstellungen wiederhergestellt.', smConfigImport($data['config']));
+                    break;
+                }
                 if ($data !== null) $err = smBackupRestore($data);
                 if ($err === '') {
                     smCookie('', time() - 3600);

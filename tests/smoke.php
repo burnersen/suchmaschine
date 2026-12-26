@@ -64,7 +64,7 @@ function req(string $url, ?array $post = null, array $headers = []): array
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar, CURLOPT_TIMEOUT => 30,
         CURLOPT_HTTPHEADER => array_merge(['Accept-Language: de', 'Sec-Fetch-Site: same-origin'], $headers)]);
-    if ($post !== null) curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($post)]);
+    if ($post !== null) curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => array_filter($post, 'is_object') ? $post : http_build_query($post)]);   // mit Datei: multipart
     $body = (string)curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $loc = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
@@ -120,7 +120,7 @@ rename($dbf . '.weg', $dbf);
 $pages = [
     '', '?a=help', '?a=tools', '?a=settings', '?a=admin', '?q=2%2B3*4', '?q=10+km+in+meilen', '?q=feiertage+2026', '?q=w%C3%BCrfel', '?q=passwort',
     '?q=timer+5+min', '?q=stoppuhr', '?q=kw', '?q=m%C3%BCnze', '?q=qr+hallo', '?a=asset&f=app.css', '?a=asset&f=app.js', '?a=manifest', '?a=sw', '?a=offline', '?a=opensearch', '?a=pics&u=https%3A%2F%2Fexample.invalid%2F',
-    '?a=appicon&s=192', '?a=qr&d=hallo', '?a=export',
+    '?a=appicon&s=192', '?a=qr&d=hallo',
     '?a=watch&u=https%3A%2F%2Fwww.twitch.tv%2Fvideos%2F123456789', '?a=watch&u=https%3A%2F%2Ftube.example.org%2Fw%2Fp%2F9c9de5e8-0a1b-484a-b099-e80766180a6d', '?a=watch&titles=1&titles=', '?a=playlists', '?a=playlists&add=x',
 ];
 foreach (array_keys(smokeSettingsTabs()) as $t) $pages[] = '?a=settings&tab=' . $t;
@@ -358,7 +358,7 @@ $modDir = $work . '/app/modules';
 $guest = function (string $url, ?array $post = null): array {
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => ['Accept-Language: de', 'Sec-Fetch-Site: same-origin']]);
-    if ($post !== null) curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($post)]);
+    if ($post !== null) curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => array_filter($post, 'is_object') ? $post : http_build_query($post)]);   // mit Datei: multipart
     $body = (string)curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
@@ -412,7 +412,7 @@ check('Zugang (Vorgabe): Schnittstelle von DNS lehnt Gäste ab', ($j['ok'] ?? tr
 check('Zugang (Vorgabe): Gast darf den Rechner', strpos($guest($base . '?a=tools&tool=rechner')[1], 'data-cf-app="rechner"') !== false);
 [, $adm] = req($base . '?a=admin&tab=tools');
 check('Verwaltung → Werkzeuge: Übersicht mit Empfehlung', strpos($adm, 'access[dns]') !== false && strpos($adm, 'access[rechner]') !== false && strpos($adm, 'Empfehlung: nur mit Konto') !== false);
-check('Verwaltung → Werkzeuge: Kurzlinks lassen sich nicht öffentlich schalten', !preg_match('/name="access\[kurzlinks\]" value="public"/', $adm));
+check('Verwaltung → Werkzeuge: Kurzlinks lassen sich nicht öffentlich schalten', preg_match('/disabled name="access\[kurzlinks\]" value="public">/', $adm) === 1);
 [$st] = req($base . '?a=admin&tab=tools', ['csrf' => csrf($adm), 'do' => 'tools', 'access' => ['dns' => 'public', 'rechner' => 'off', 'kurzlinks' => 'public']]);
 check('Verwaltung → Werkzeuge: speichern', $st === 303, 'HTTP ' . $st);
 [, $pg] = $guest($base . '?a=tools&tool=dns');
@@ -433,6 +433,36 @@ check('Kurzlinks bleiben für Gäste zu', strpos($guest($base . '?a=tools&tool=k
 check('Verwaltung → Werkzeuge: Änderungen sind markiert', substr_count($adm, 'is-changed') === 2, (string)substr_count($adm, 'is-changed'));
 req($base . '?a=admin&tab=tools', ['csrf' => csrf($adm), 'do' => 'tools_reset']);
 check('Zurück auf Empfehlung: Rechner wieder da, DNS wieder nur mit Konto', strpos($guest($base . '?a=tools')[1], 'data-tool="rechner"') !== false && strpos($guest($base . '?a=tools&tool=dns')[1], 'data-cf-app') === false);
+
+// Eine Sicherung für alles: nur in der Verwaltung, eine Kachel, herunterladen und wieder einspielen (verschlüsselt)
+[, $bk] = req($base . '?a=admin&tab=backup');
+check('Sicherung: genau eine Kachel mit beiden Wegen', substr_count($bk, 'class="panel') === 1 && strpos($bk, 'value="backup"') !== false && strpos($bk, 'value="restore"') !== false);
+[, $acc] = req($base . '?a=settings&tab=account');
+check('Konto: keine eigene Sicherung mehr', strpos($acc, 'a=export') === false && strpos($acc, 'type="file"') === false);
+check('Alte Adresse ?a=export liefert keine Datei', strpos(req($base . '?a=export')[1], 'suchmaschine-') === false || strpos(req($base . '?a=export')[1], '<html') !== false);
+[, $br] = req($base . '?a=settings&tab=browser');
+req($base . '?a=settings&tab=browser', ['csrf' => csrf($br), 'do' => 'token_gen']);
+[, $br] = req($base . '?a=settings&tab=browser');
+check('Browser-Seite: Token sind lesbar', substr_count($br, 'class="copyfield"') >= 3 && substr_count($br, 'class="copyfield"><code>') === 3);
+[$st, $file] = req($base . '?a=admin&tab=backup', ['csrf' => csrf($bk), 'do' => 'backup', 'bpass' => 'sicher-123', 'bpass2' => 'sicher-123']);
+check('Sicherung herunterladen (verschlüsselt)', $st === 200 && (json_decode($file, true)['format'] ?? '') === 'suchmaschine-backup-enc', 'HTTP ' . $st);
+file_put_contents($work . '/../sicherung.json', $file);
+$restore = function (string $path, string $pass) use ($base): array {
+    [, $html] = req($base . '?a=admin&tab=backup');
+    return req($base . '?a=admin&tab=backup', ['csrf' => csrf($html), 'do' => 'restore', 'bpass' => $pass, 'file' => new CURLFile($path, 'application/json', 'sicherung.json')]);
+};
+[$st, , $loc] = $restore($work . '/../sicherung.json', 'falsch-123');
+check('Sicherung mit falschem Passwort wird abgelehnt', strpos($loc, 'a=login') === false && req($base . '?a=admin')[0] === 200, $loc);
+file_put_contents($work . '/../alt.json', json_encode(['format' => 'suchmaschine-config', 'version' => 1, 'prefs' => ['site_name' => 'Altbestand']]));
+$restore($work . '/../alt.json', '');
+check('Alte Datei „Einstellungen der Installation“ geht weiterhin', strpos(req($base)[1], 'Altbestand') !== false);
+[$st, , $loc] = $restore($work . '/../sicherung.json', 'sicher-123');
+check('Sicherung einspielen: danach neu anmelden', $st === 303 && strpos($loc, 'a=login') !== false, 'HTTP ' . $st . ' ' . $loc);
+check('Sicherung einspielen: alter Name wieder da', strpos(req($base . '?a=login')[1], 'Altbestand') === false);
+[, $lg] = req($base . '?a=login');
+req($base . '?a=login', ['csrf' => csrf($lg), 'name' => 'Admin', 'pass' => 'geheim-123']);
+[$st, $admin] = req($base . '?a=admin');
+check('Sicherung einspielen: Anmeldung klappt mit dem alten Passwort', $st === 200, 'HTTP ' . $st);
 
 // Abmelden: danach ist alles außer der Anmeldung gesperrt
 [$st] = req($base . '?a=logout', ['csrf' => csrf($admin)]);

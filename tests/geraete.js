@@ -4,12 +4,14 @@
  *   BASE=http://127.0.0.1:8765/ SM_USER=Admin PASS=geheim node tests/geraete.js
  *   DEVS="iPhone SE,Pixel 7" ONLY="tool=timer" SHOTS=1 OUT=/tmp/geraete node tests/geraete.js
  *
+ * Eine Zahl als Gerät (z. B. 360) ist ein Handy mit dieser Breite.
  * Ruft jede Seite und jedes Werkzeug als angemeldeter Administrator auf und meldet pro Gerät:
  *   keyboard  – beim Laden hat ein Eingabefeld den Fokus (am Handy geht dann ungefragt die Tastatur auf)
  *   overflow  – die Seite ist breiter als der Bildschirm (seitliches Wackeln)
  *   small     – Knöpfe oder Links kleiner als 24 px (schwer zu treffen)
  *   zoomInput – Felder mit weniger als 16 px Schrift (das iPhone zoomt beim Antippen hinein)
  *   subnav    – die Leiste in Einstellungen und Verwaltung bricht um oder der aktive Punkt ist nicht zu sehen
+ *   cut       – ein Knopf, Feld oder Text ist am Rand angeschnitten oder klebt am Bildschirmrand (Handy und Tablet)
  *   errors    – JavaScript-Fehler
  * Am Rechner (Desktop) ist der Fokus im Suchfeld gewollt.
  */
@@ -18,15 +20,15 @@ const fs = require('fs');
 const D = (process.env.OUT || require('os').tmpdir() + '/sm-geraete') + '/';
 fs.mkdirSync(D, { recursive: true });
 const B = process.env.BASE || 'http://127.0.0.1:8765/';
-const DEV = (process.env.DEVS || 'iPhone SE,Pixel 7,Pixel 7 landscape,iPad Mini,Desktop,Breit').split(',');
+const DEV = (process.env.DEVS || 'iPhone SE,360,390,Pixel 7,Pixel 7 landscape,iPad Mini,Desktop,Breit').split(',');
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const SHOTS = !!process.env.SHOTS;
 
 (async () => {
-  const br = await chromium.launch();
+  const br = await chromium.launch({ args: ['--no-proxy-server'] });
   const report = {};
   for (const dn of DEV) {
-    const opt = dn === 'Desktop' ? { viewport: { width: 1366, height: 860 } } : dn === 'Breit' ? { viewport: { width: 2000, height: 1000 } } : Object.assign({}, devices[dn]);
+    const opt = /^\d+$/.test(dn) ? { viewport: { width: +dn, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : dn === 'Desktop' ? { viewport: { width: 1366, height: 860 } } : dn === 'Breit' ? { viewport: { width: 2000, height: 1000 } } : Object.assign({}, devices[dn]);
     delete opt.defaultBrowserType;
     const ctx = await br.newContext(opt);
     const pg = await ctx.newPage();
@@ -73,6 +75,27 @@ const SHOTS = !!process.env.SHOTS;
             }
           });
           out.overflow = document.documentElement.scrollWidth + '>' + W + ' ' + wide.slice(0, 4).join(' ');
+        }
+        // Angeschnitten: Teile von Knöpfen, Feldern und Texten liegen außerhalb des Bildschirms oder einer Zeile zum Wischen
+        if (matchMedia('(pointer: coarse)').matches) {
+          const cut = [];
+          document.querySelectorAll('a, button, input, select, textarea, summary, label, h1, h2, h3, p, .chip, .panel').forEach(e => {
+            const st = getComputedStyle(e), b = e.getBoundingClientRect();
+            if (b.width < 2 || b.height < 2 || st.visibility === 'hidden' || st.opacity === '0' || st.display === 'inline' || (e.checkVisibility && !e.checkVisibility({ contentVisibilityAuto: true })) || e.closest('table, pre, .sr, .skip')) return;
+            let l = 0, r = W, clip = false;
+            for (let s = e.parentElement; s && s !== document.body; s = s.parentElement) {
+              const o = getComputedStyle(s);
+              if (o.overflowX === 'visible' || o.position === 'fixed') continue;
+              const c = s.getBoundingClientRect();
+              l = Math.max(l, c.left); r = Math.min(r, c.right); clip = true;
+            }
+            if (b.right <= l + 1 || b.left >= r - 1) return;   // ganz außerhalb: nächste Seite einer Wischzeile
+            const what = b.left < l - 1 || b.right > r + 1 ? 'ab' : (/^(BUTTON|SELECT|SUMMARY)$/.test(e.tagName) || /\b(btn|chip)\b/.test(e.className)) && (b.left < 3 || b.right > W - 3) ? 'klebt' : '';
+            if (what) cut.push(what + ' ' + e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + ' ' + Math.round(b.left) + '-' + Math.round(b.right) + ' "' + (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 20) + '"');
+          });
+          // Text, der in seinem Knopf nicht ganz zu sehen ist
+          document.querySelectorAll('.btn, .chip, .subnav a, .seg span, .seg button').forEach(e => { if (e.offsetWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'auto') cut.push('Text zu breit "' + e.innerText.trim().slice(0, 24) + '"'); });
+          if (cut.length) out.cut = cut.length + ': ' + [...new Set(cut)].slice(0, 5).join(' | ');
         }
         const small = [];
         document.querySelectorAll('a[href], button, input, select, summary, [role=button]').forEach(e => {

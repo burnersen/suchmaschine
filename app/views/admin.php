@@ -176,41 +176,27 @@ require __DIR__ . '/_subnav.php'; ?>
 <?php elseif ($tab === 'usage'): require __DIR__ . '/_usage.php'; ?>
 
 <?php elseif ($tab === 'backup'): ?>
-    <section class="panel">
-        <h2><?= h(t('Komplettsicherung')) ?></h2>
-        <p class="muted small"><?= h(t('Alles in einer Datei: Einstellungen, alle API-Keys, Konten mit Passwort-Prüfsummen, Login-Tokens, persönliche Einstellungen, Kontingente, Kurzlinks, Verbrauch und Logo. Damit ziehst du die Suchmaschine auf einen anderen Server um oder holst nach einem Absturz alles zurück.')) ?></p>
-        <form method="post" action="<?= h($aurl('backup')) ?>" class="form">
-            <?= smCsrfField($me) ?><input type="hidden" name="do" value="backup">
-            <div class="form__row">
-                <label class="field"><span><?= h(t('Passwort für die Sicherung (empfohlen)')) ?></span><input type="password" name="bpass" autocomplete="new-password" minlength="8" placeholder="<?= h(t('mindestens 8 Zeichen')) ?>"></label>
+    <section class="panel backup">
+        <h2><?= h(t('Sicherung')) ?></h2>
+        <p class="muted small"><?= h(t('Alles in einer Datei: Einstellungen, API-Keys, Konten, Login-Tokens, Playlists, Bilder-Sammlungen, Schnipsel, Kurzlinks, Verbrauch und Logo. Damit ziehst du auf einen anderen Server um oder holst nach einem Absturz alles zurück.')) ?></p>
+        <div class="backup__two">
+            <form method="post" action="<?= h($aurl('backup')) ?>" class="form">
+                <?= smCsrfField($me) ?><input type="hidden" name="do" value="backup">
+                <h3><?= h(t('Herunterladen')) ?></h3>
+                <label class="field"><span><?= h(t('Passwort (empfohlen)')) ?></span><input type="password" name="bpass" autocomplete="new-password" minlength="8" placeholder="<?= h(t('mindestens 8 Zeichen')) ?>"></label>
                 <label class="field"><span><?= h(t('Passwort wiederholen')) ?></span><input type="password" name="bpass2" autocomplete="new-password"></label>
-            </div>
-            <p class="muted small"><?= h(t('Mit Passwort wird die Datei mit AES-256-GCM verschlüsselt (Schlüssel per PBKDF2 aus dem Passwort). Ohne Passwort stehen alle Keys und Tokens lesbar darin, dann die Datei bitte gut verwahren. Das Passwort lässt sich nicht wiederherstellen.')) ?></p>
-            <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Komplettsicherung herunterladen')) ?></button></div>
-        </form>
-    </section>
-    <section class="panel">
-        <h2><?= h(t('Komplettsicherung einspielen')) ?></h2>
-        <form method="post" action="<?= h($aurl('backup')) ?>" class="form" data-busy enctype="multipart/form-data" data-confirm="<?= h(t('Alle Daten dieser Installation werden durch die Sicherung ersetzt, alle Geräte werden abgemeldet. Weiter?')) ?>">
-            <?= smCsrfField($me) ?><input type="hidden" name="do" value="restore">
-            <label class="field"><span><?= h(t('Sicherungsdatei (.json)')) ?></span><input type="file" name="file" accept="application/json,.json" required></label>
-            <label class="field"><span><?= h(t('Passwort (nur bei verschlüsselter Sicherung)')) ?></span><input type="password" name="bpass" autocomplete="off"></label>
-            <div class="form__actions"><button type="submit" class="btn"><?= h(t('Einspielen')) ?></button></div>
-        </form>
-    </section>
-    <section class="panel">
-        <h2><?= h(t('Einstellungen der Installation sichern')) ?></h2>
-        <p class="muted small"><?= h(t('Name, Farbe, Limits, Voreinstellungen und auf Wunsch den API-Key als Datei. Konten und ihre persönlichen Einstellungen gehören nicht dazu, die sichert jedes Konto selbst unter Einstellungen → Konto. Für eine komplette Sicherung den Ordner data/ herunterladen.')) ?></p>
-        <form method="post" action="<?= h($aurl('backup')) ?>" class="form">
-            <?= smCsrfField($me) ?><input type="hidden" name="do" value="export">
-            <label class="check"><input type="checkbox" name="with_key" value="1"> <?= h(t('API-Key mitsichern (Datei dann gut verwahren)')) ?></label>
-            <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Sicherung herunterladen')) ?></button></div>
-        </form>
-        <form method="post" action="<?= h($aurl('backup')) ?>" class="form" data-busy enctype="multipart/form-data" data-confirm="<?= h(t('Die Einstellungen der Installation werden durch die Sicherung ersetzt. Weiter?')) ?>">
-            <?= smCsrfField($me) ?><input type="hidden" name="do" value="import">
-            <label class="field"><span><?= h(t('Sicherungsdatei (.json)')) ?></span><input type="file" name="file" accept="application/json,.json" required></label>
-            <div class="form__actions"><button type="submit" class="btn"><?= h(t('Einspielen')) ?></button></div>
-        </form>
+                <p class="muted small"><?= h(t('Mit Passwort ist die Datei verschlüsselt (AES-256). Ohne stehen alle Keys und Tokens lesbar darin. Das Passwort lässt sich nicht wiederherstellen.')) ?></p>
+                <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Sicherung herunterladen')) ?></button></div>
+            </form>
+            <form method="post" action="<?= h($aurl('backup')) ?>" class="form" data-busy enctype="multipart/form-data" data-confirm="<?= h(t('Alle Daten dieser Installation werden durch die Sicherung ersetzt, alle Geräte werden abgemeldet. Weiter?')) ?>">
+                <?= smCsrfField($me) ?><input type="hidden" name="do" value="restore">
+                <h3><?= h(t('Einspielen')) ?></h3>
+                <label class="field"><span><?= h(t('Sicherungsdatei (.json)')) ?></span><input type="file" name="file" accept="application/json,.json" required></label>
+                <label class="field"><span><?= h(t('Passwort (nur bei verschlüsselter Sicherung)')) ?></span><input type="password" name="bpass" autocomplete="off"></label>
+                <p class="muted small"><?= h(t('Ersetzt alles, was hier gerade gespeichert ist. Danach melden sich alle neu an.')) ?></p>
+                <div class="form__actions"><button type="submit" class="btn"><?= h(t('Einspielen')) ?></button></div>
+            </form>
+        </div>
     </section>
 
 <?php elseif ($tab === 'update'): $info = smUpdInfo(); $prev = smUpdPrev(); $wr = smUpdWritable(); ?>

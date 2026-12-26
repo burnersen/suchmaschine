@@ -1,6 +1,6 @@
 <?php
 /* Suchmaschine – Komplettsicherung: alle Einstellungen, API-Keys, Konten (mit Passwort-Prüfsummen), Login-Tokens,
-   persönliche Einstellungen, Kontingente, Kurzlinks, Verbrauch und Logo in einer Datei. Auf Wunsch mit Passwort
+   persönliche Einstellungen, Kontingente, Kurzlinks, Schnipsel, Bilder-Sammlungen, Playlists, Verbrauch und Logo in einer Datei. Auf Wunsch mit Passwort
    verschlüsselt (AES-256-GCM, Schlüssel per PBKDF2-SHA256 aus dem Passwort). */
 defined('SM_VERSION') || exit;
 
@@ -45,6 +45,9 @@ function smBackupData(): array
             'lists'   => smQ('SELECT id, user_id, folder, name, created, updated FROM pl_lists ORDER BY id')->fetchAll(),
             'items'   => smQ('SELECT list_id, pos, url, title, author, added FROM pl_items ORDER BY list_id, pos, id')->fetchAll(),
         ],
+        // Text-Schnipsel und Bilder-Sammlungen (ab 4.18)
+        'notes'      => smQ('SELECT id, user_id, data, created, expires, views_left, has_pass, label, auth FROM notes WHERE expires > ? ORDER BY created, id', [time()])->fetchAll(),
+        'picsets'    => smQ('SELECT id, user_id, title, src, created, data FROM picsets ORDER BY created, id')->fetchAll(),
         'files'      => $files,
     ];
 }
@@ -78,14 +81,19 @@ function smServeBackup(string $pass, string $pass2): string
     exit;
 }
 
-/** Hochgeladene Sicherung lesen (und entschlüsseln). Liefert [Daten, Fehlertext]. */
+/**
+ * Hochgeladene Sicherung lesen (und entschlüsseln). Liefert [Daten, Fehlertext].
+ * Eine alte Datei „Einstellungen der Installation“ (bis 4.17) kommt als ['config' => Werte] zurück.
+ */
 function smBackupRead(string $field, string $pass): array
 {
     $f = $_FILES[$field] ?? null;
+    if (is_array($f) && in_array($f['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) return [null, t('Die Datei ist zu groß für diesen Server (PHP-Einstellung upload_max_filesize: %s).', (string)ini_get('upload_max_filesize'))];
     if (!is_array($f) || empty($f['tmp_name']) || !is_uploaded_file($f['tmp_name'])) return [null, t('Bitte eine Sicherungsdatei auswählen.')];
     if ((int)$f['size'] > SM_BACKUP_MAX) return [null, t('Die Datei ist zu groß.')];
     $j = json_decode((string)file_get_contents($f['tmp_name']), true);
     if (!is_array($j)) return [null, t('Das ist keine passende Sicherungsdatei der Suchmaschine.')];
+    if (($j['format'] ?? '') === 'suchmaschine-config' && is_array($j['prefs'] ?? null)) return [['config' => $j['prefs']], ''];
     if (($j['format'] ?? '') === 'suchmaschine-backup-enc') {
         if ($pass === '') return [null, t('Diese Sicherung ist verschlüsselt. Bitte das Passwort eingeben.')];
         if (!function_exists('openssl_decrypt') || !function_exists('openssl_pbkdf2')) return [null, t('Zum Entschlüsseln braucht PHP die Erweiterung OpenSSL.')];
@@ -212,6 +220,29 @@ function smBackupRestore(array $d): string
                     mb_substr(smPlain((string)($r['title'] ?? '')), 0, 200), mb_substr(smPlain((string)($r['author'] ?? '')), 0, 120), max(0, (int)($r['added'] ?? 0))]);
             }
         }
+        // Schnipsel und Sammlungen: wie bei den Playlists nur, wenn die Sicherung sie kennt
+        if (is_array($d['notes'] ?? null)) {
+            $db->exec('DELETE FROM notes');
+            foreach ($d['notes'] as $r) {
+                if (!is_array($r) || !isset($users[(int)($r['user_id'] ?? 0)]) || !preg_match(SM_NOTE_ID, (string)($r['id'] ?? '')) || (int)($r['expires'] ?? 0) <= time()) continue;
+                $data = (string)($r['data'] ?? '');
+                if ($data === '' || strlen($data) > SM_NOTE_MAX_BYTES * 2) continue;
+                smQ('INSERT OR IGNORE INTO notes (id, user_id, data, created, expires, views_left, has_pass, label, auth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [(string)$r['id'], (int)$r['user_id'], $data, max(0, (int)($r['created'] ?? 0)), min((int)$r['expires'], time() + SM_NOTE_MAX_DAYS * 86400), (int)($r['views_left'] ?? 1),
+                     (int)($r['has_pass'] ?? 0) === 1 ? 1 : 0, mb_substr((string)($r['label'] ?? ''), 0, 200), mb_substr((string)($r['auth'] ?? ''), 0, 300)]);
+            }
+        }
+        if (is_array($d['picsets'] ?? null)) {
+            $db->exec('DELETE FROM picsets');
+            foreach ($d['picsets'] as $r) {
+                if (!is_array($r) || !isset($users[(int)($r['user_id'] ?? 0)]) || !preg_match('/^[a-f0-9]{16}$/', (string)($r['id'] ?? ''))) continue;
+                $list = smPicsetClean(json_decode((string)($r['data'] ?? ''), true));
+                if (!$list) continue;
+                smQ('INSERT OR IGNORE INTO picsets (id, user_id, title, src, created, n, data) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [(string)$r['id'], (int)$r['user_id'], mb_substr(smPlain((string)($r['title'] ?? '')), 0, 120), mb_substr(smLink((string)($r['src'] ?? '')), 0, 2000), max(0, (int)($r['created'] ?? 0)),
+                     count($list), json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            }
+        }
         $db->exec('DELETE FROM cache');
         $db->exec('DELETE FROM pstat');
         $db->exec('COMMIT');
@@ -241,9 +272,9 @@ function smBackupRestore(array $d): string
     return '';
 }
 
-/* ---------- Einstellungen der Installation sichern (Administrator) ---------- */
+/* ---------- Alte Dateien „Einstellungen der Installation“ (bis 4.17) lassen sich weiter einspielen ---------- */
 
-/** Welche Einstellungen der Installation in eine Sicherung gehören, und wie sie geprüft werden */
+/** Welche Einstellungen aus so einer Datei übernommen werden, und wie sie geprüft werden */
 function smConfigKeys(): array
 {
     $int = function (int $min, int $max) { return function ($v) use ($min, $max) { return is_numeric($v) ? (string)max($min, min($max, (int)$v)) : null; }; };
@@ -307,22 +338,6 @@ function smExConfigKeys(callable $key): array
         else $out[$k] = function ($v) { return is_numeric($v) ? (string)max(0, min(10000000, (float)$v)) : null; };
     }
     return $out;
-}
-
-function smServeConfigExport(bool $withKey): void
-{
-    $s = [];
-    foreach (array_keys(smConfigKeys()) as $k) {
-        if (($k === 'api_key' || substr($k, -4) === '_key') && !$withKey) continue;
-        $s[$k] = smSetting($k);
-    }
-    smHeaders();
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    header('Content-Disposition: attachment; filename="suchmaschine-installation-' . date('Y-m-d') . '.json"');
-    echo json_encode(['format' => 'suchmaschine-config', 'version' => 1, 'app' => SM_VERSION, 'exported' => date('c'), 'prefs' => $s],
-        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
 }
 
 /** Übernimmt eine Sicherung der Installation. Unbekanntes und Ungültiges wird übergangen. Liefert die Zahl der Werte. */
