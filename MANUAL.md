@@ -33,7 +33,7 @@
   <img src="docs/en/handy-bilder.png" width="200" alt="Phone: images">
 </p>
 
-[Cost](#what-does-it-cost) · [Setting up Brave](#setting-up-brave-getting-api-keys) · [Google through DataForSEO](#google-yahoo-and-bing-through-dataforseo) · [Features](#features) · [Guests and fallback](#guests-and-fallback-search-engine) · [Helpers from Brave](#helpers-from-brave) · [Big images](#big-images-also-with-other-search-engines) · [Tools](#tools) · [Appearance](#appearance-and-loading) · [Reader mode, recipes and PDF](#reader-mode-and-pdf) · [More features](#more-features) · [Accounts and token login](#accounts-and-token-login) · [Keyboard shortcuts](#keyboard-shortcuts) · [Requirements](#requirements) · [Installation](#installation) · [Protecting your data](#protecting-your-data) · [Updating](#updating) · [Backup](#backup) · [Code layout](#code-layout) · [Building it yourself](#building-it-yourself) · [Good to know](#good-to-know) · [Disclaimer](#disclaimer) · [License](#license)
+[Cost](#what-does-it-cost) · [Setting up Brave](#setting-up-brave-getting-api-keys) · [Google through DataForSEO](#google-yahoo-and-bing-through-dataforseo) · [Perplexity](#fast-searching-with-perplexity) · [Features](#features) · [Guests and fallback](#guests-and-fallback-search-engine) · [Helpers from Brave](#helpers-from-brave) · [Big images](#big-images-also-with-other-search-engines) · [Tools](#tools) · [Appearance](#appearance-and-loading) · [Reader mode, recipes and PDF](#reader-mode-and-pdf) · [More features](#more-features) · [Accounts and token login](#accounts-and-token-login) · [Keyboard shortcuts](#keyboard-shortcuts) · [Requirements](#requirements) · [Installation](#installation) · [Protecting your data](#protecting-your-data) · [Updating](#updating) · [Backup](#backup) · [Code layout](#code-layout) · [Building it yourself](#building-it-yourself) · [Good to know](#good-to-know) · [Disclaimer](#disclaimer) · [License](#license)
 
 ## What does it cost?
 
@@ -78,6 +78,17 @@ If you want real Google results, also enable **DataForSEO** under *Admin → Sea
 - **Search suggestions** from Google (Autocomplete) are available too, using the search access. Every request costs 0.2 cents, so they are off by default and can be switched on in the plan card.
 
 **Tip:** under *Admin → Search services* you also set the **fallback search engine** for guests and for accounts without their own choice.
+
+## Fast searching with Perplexity
+
+Under *Admin → Search services* you can also enable **Perplexity** (only the results of its Search API, no AI texts).
+
+- **Speed:** in a test with eight German searches Perplexity typically took **0.25 seconds**, Brave 0.74 and Google through DataForSEO 3.6.
+- **Two levels:** **fast** costs **0.1 cents** per search, **thorough** 0.5 cents and takes about as long as Brave. Switch per search in the filter bar. Up to 20 results arrive at once, there is no second page.
+- **“All” only:** images, news and videos automatically come from another service you have set up, for example Brave. Without one, these tabs are missing.
+- **Setup:** create an API key in the Perplexity dashboard (it starts with `pplx-`), enable Perplexity under *Admin → Search services* and enter the key there.
+- **Remaining credit:** Perplexity does not reveal it through its interface. Enter it once under *Search services → Perplexity*, then the search engine deducts every search itself. It cannot see what other programs use on the same account.
+- Perplexity has no **SafeSearch**.
 
 ## Features
 
@@ -248,7 +259,7 @@ Rights to the content remain with the respective sites. Whoever passes on or pub
 
 ### Search service, failures, fallback
 
-- **Search services as modules:** every search service (API) is a file of its own in `app/providers/` (guide: `app/providers/README.md`, in German). **Brave Search** and **DataForSEO** (Google, Yahoo, Bing) are included. Under *Admin → Search services* you enable which services are used and pick the default. Only enabled services are shown and counted, each on its own. If several are enabled, every account can choose under *Settings → Search*, and switch at any time in the filter bar. Tabs (images, news, videos), suggestions and AI answer follow what the service can do. If none is enabled, every search goes to the fallback search engine set by the administrator.
+- **Search services as modules:** every search service (API) is a file of its own in `app/providers/` (guide: `app/providers/README.md`, in German). **Brave Search**, **DataForSEO** (Google, Yahoo, Bing) and **Perplexity** are included. Under *Admin → Search services* you enable which services are used and pick the default. Only enabled services are shown and counted, each on its own. If several are enabled, every account can choose under *Settings → Search*, and switch at any time in the filter bar. Tabs (images, news, videos), suggestions and AI answer follow what the service can do. Missing tabs are taken over by another service set up for the account. If none is enabled, every search goes to the fallback search engine set by the administrator.
 - Searches go to the chosen service, **Brave Search** by default. If the service returns an error, takes too long or cannot be reached, it pauses briefly so no search has to wait for it. Meanwhile searches go to another enabled service of the account, otherwise straight to the fallback search engine. The admin page shows last success, last error in plain words and average response time.
 
 ### Usage and quotas
@@ -346,7 +357,7 @@ On the results page, as long as no input field is focused:
 ## Requirements
 
 - Web space with **PHP 8.0 or newer** and the extensions `pdo_sqlite` and `curl`. Practically every host has them. From **PHP 8.5** searches are a little faster, because the connection to the search service stays open.
-- The server must be allowed to make outgoing connections: to `api.search.brave.com` (with DataForSEO also `api.dataforseo.com` and `www.google.com` to resolve Google’s redirects), for instant answers to `api.frankfurter.dev`, `geocoding-api.open-meteo.com`, `api.brightsky.dev`, `api.open-meteo.com`, `wttr.in`, `*.wikipedia.org`, and for updates to `github.com`.
+- The server must be allowed to make outgoing connections: to `api.search.brave.com` (with DataForSEO also `api.dataforseo.com` and `www.google.com` to resolve Google’s redirects, with Perplexity `api.perplexity.ai`), for instant answers to `api.frankfurter.dev`, `geocoding-api.open-meteo.com`, `api.brightsky.dev`, `api.open-meteo.com`, `wttr.in`, `*.wikipedia.org`, and for updates to `github.com`.
 - The `openssl` extension for the encrypted backup and the encrypted login tokens (almost always available).
 - **HTTPS.** Without it the password travels in plain text. Most hosts set up a free Let’s Encrypt certificate with one click.
 - **Apache** (or LiteSpeed) blocks the internal folders by itself via `.htaccess`. **nginx** needs two lines in the configuration, see [Protecting your data](#protecting-your-data).
@@ -417,7 +428,7 @@ Everything can be restored in the same place.
 ```
 index.php       entry point: version, paths, loads app/lib/ and starts the flow
 app/lib/        the core, one file per topic: flow, search, accounts, security, appearance, administration, update
-app/providers/  the search services (APIs), one file per service: Brave, DataForSEO
+app/providers/  the search services (APIs), one file per service: Brave, DataForSEO, Perplexity
 app/modules/    the tools, one folder per tool (manifest, app, form, API, instant answer, texts)
 app/views/      HTML templates of the core
 app/lang/       English texts of the core (en.php)
@@ -477,7 +488,7 @@ For 1.2 the search engine was reviewed from an attacker’s point of view and ha
 
 ## Disclaimer
 
-The search engine is free hobby software and is provided **as is, without any warranty**. It is built and tested with care, but use is **at your own risk**. Whoever runs it is responsible for the server, its updates and backups, and for complying with the terms of the providers used. This project is not affiliated with Brave Software, DataForSEO, Google, Yahoo or Microsoft.
+The search engine is free hobby software and is provided **as is, without any warranty**. It is built and tested with care, but use is **at your own risk**. Whoever runs it is responsible for the server, its updates and backups, and for complying with the terms of the providers used. This project is not affiliated with Brave Software, DataForSEO, Perplexity, Google, Yahoo or Microsoft.
 
 ## License
 

@@ -30,7 +30,7 @@ Alle Einzelheiten, weitere Bilder und Tipps stehen in der **[ausführlichen Anle
 ## Was sie kann
 
 - **Web, Bilder, News, Videos** mit gemischten Ergebnissen wie bei den Großen: Top-Meldungen, „Ähnliche Fragen“, Kurzinfo am Rand.
-- **Brave oder echte Google-Ergebnisse** (über DataForSEO, auch Yahoo und Bing), umschaltbar pro Suche.
+- **Brave oder echte Google-Ergebnisse** (über DataForSEO, auch Yahoo und Bing) **oder Perplexity**, umschaltbar pro Suche.
 - **Ersatz-Suchmaschine nach Wahl**, wenn kein Key da ist, das Limit erreicht ist oder für Gäste: Startpage, DuckDuckGo, Ecosia, Qwant, Google und mehr.
 - **Wie bei bezahlten Suchmaschinen:** Domains blockieren oder hochstufen, über 10.800 **Bangs** (`!w`, `!yt` …), eigene **Linsen** für Themen.
 - **Bildvorschau** in voller Auflösung mit Vollbild und Diashow, Videos und Playlists direkt abspielen.
@@ -65,4 +65,4 @@ PHP und SQLite, keine Abhängigkeiten. Aufbau: [ARCHITECTURE.md](ARCHITECTURE.md
 
 ## Lizenz und Haftung
 
-GNU AGPL v3.0, siehe [LICENSE](LICENSE). Kostenlose Hobby-Software, ohne Gewähr und auf eigene Gefahr. Keine Verbindung zu Brave Software, DataForSEO, Google, Yahoo oder Microsoft.
+GNU AGPL v3.0, siehe [LICENSE](LICENSE). Kostenlose Hobby-Software, ohne Gewähr und auf eigene Gefahr. Keine Verbindung zu Brave Software, DataForSEO, Perplexity, Google, Yahoo oder Microsoft.

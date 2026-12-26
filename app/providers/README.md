@@ -4,7 +4,7 @@ Jede Datei `app/providers/<id>.php` ist ein Suchdienst. Die Suchmaschine findet 
 Was für alle Dienste gleich ist (Freischalten, Standard, Wahl des Kontos, Limit, Zähler, Kontingente, Zwischenspeicher, Pause bei Störungen,
 Ausweich-Suchmaschine, Verwaltung → Suchdienste und → Verbrauch), erledigt der Kern. Ein Dienst sagt nur, **was er kann** und **wie man ihn fragt**.
 
-Vorlagen: `brave.php` (GET mit Key im Kopf) und `dataforseo.php` (POST mit Basic Auth, Guthaben, mehrere Suchmaschinen).
+Vorlagen: `brave.php` (GET mit Key im Kopf), `dataforseo.php` (POST mit Basic Auth, Guthaben, mehrere Suchmaschinen) und `perplexity.php` (klein, nur Web, Guthaben selbst mitgerechnet).
 
 ## So kommt ein neuer Dienst dazu
 
@@ -43,6 +43,7 @@ function smProvider_beispiel(): array
         'key_help' => t('…'),              // eigener Hilfetext unter dem Key-Feld (z. B. „login:passwort“)
         'timeout'  => 6,                   // Wartegrenze in Sekunden (Standard 15), in der Verwaltung als p_<id>_wait änderbar
         'engines'  => ['google' => 'Google', 'yahoo' => 'Yahoo'],   // Suchmaschinen beim Dienst (nur „Alle“), kommt als $p['engine']
+        'engines_help' => t('…'),          // eigener Hinweis unter dieser Wahl in den Einstellungen (sonst der von DataForSEO)
         'no_fresh' => ['videos'],          // Reiter ohne Zeitraum beim Dienst: der Kern fragt einmal ohne und filtert nach 'ts'
         // freiwillig, seit 4.8.5:
         'links' => 'smBeispielLinks',      // function (array $res): array, bessert Adressen bei jedem Anzeigen nach (auch aus dem Zwischenspeicher)
@@ -56,6 +57,8 @@ function smProvider_beispiel(): array
 - Plan mit `'real' => true`: Die Karte zeigt die echten Dollar, die der Dienst mit `smPlanAddCost($planId, $usd)` meldet (z. B. aus der Antwort), statt Requests × Preis.
 - Plan mit `'balance' => 'smBeispielBalance'`: Funktion ohne Pflicht-Argumente, liefert `['balance' => Dollar, 'today' => Dollar, 'at' => Zeit]` oder `null`.
   Die Karte zeigt das Guthaben direkt vom Dienst (z. B. DataForSEO, das Guthaben verfällt nicht). Mit `smProvApiSave($id, ['left' => …])` hält die Suchmaschine an, bevor es nicht mehr reicht.
+- `'balance_own' => true` dazu: Der Stand kommt nicht vom Dienst, sondern wird selbst mitgerechnet (die Karte sagt das so).
+- Kann ein Dienst nicht alle Reiter (`kinds`), übernimmt sie ein anderer eingerichteter Dienst des Kontos (`smProvForKind()`).
 - Zusatzdienste (`extras`) haben eine Id pro Dienst (z. B. `dfs_suggest`) und sagen mit `'use' => 'suggest'`, wofür sie sind. `'shared_key' => true`: nutzt den Key der Suche.
   `'default_off' => true`: läuft erst, wenn der Administrator ihn einschaltet (für Dienste, die pro Anfrage spürbar kosten).
 - Ohne `plans` gibt es automatisch eine einfache Karte für die Suche.

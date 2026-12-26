@@ -35,10 +35,10 @@ $pLive = !empty($pl['balance']) || !empty($pl['real']);
                     <small class="muted"><?= h($ps['limit'] > 0 ? t('Bremse bei %s Requests, noch %s', smNumF($ps['limit']), smNumF($ps['left'])) : t('ohne Bremse')) ?></small></div>
 <?php if ($ps['live']): ?>
                 <div class="plan__row"><dt><?= h(t('Guthaben bei %s', $pd['badge'])) ?></dt><dd><span class="plan__num"><?= h($money($ps['live']['balance'], 3)) ?></span></dd>
-                    <small class="muted"><?= h(t('Stand %s Uhr, direkt vom Dienst. Heute ausgegeben: %s', date('H:i', (int)$ps['live']['at']), $money($ps['live']['today'], 3))) ?></small></div>
+                    <small class="muted"><?= h(!empty($pl['balance_own']) ? t('Selbst mitgerechnet seit %s. Heute ausgegeben: %s', smDate((int)$ps['live']['at']), $money($ps['live']['today'], 3)) : t('Stand %s Uhr, direkt vom Dienst. Heute ausgegeben: %s', date('H:i', (int)$ps['live']['at']), $money($ps['live']['today'], 3))) ?></small></div>
 <?php elseif (!empty($pl['balance'])): ?>
                 <div class="plan__row"><dt><?= h(t('Guthaben bei %s', $pd['badge'])) ?></dt><dd><span class="plan__num">–</span></dd>
-                    <small class="muted"><?= h(t('Gerade nicht abrufbar.')) ?></small></div>
+                    <small class="muted"><?= h(!empty($pl['balance_own']) ? t('Noch nicht eingetragen (Verwaltung → Suchdienste → %s).', $pd['badge']) : t('Gerade nicht abrufbar.')) ?></small></div>
 <?php endif; ?>
 <?php if (!empty($pl['real'])): ?>
                 <div class="plan__row"><dt><?= h(t('Kosten diesen Monat')) ?></dt><dd><span class="plan__num"><?= h($money($ps['exact'], 3)) ?></span></dd>

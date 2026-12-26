@@ -7,10 +7,13 @@ function smTabs(): array
     return ['web' => t('Alle'), 'images' => t('Bilder'), 'news' => t('News'), 'videos' => t('Videos')];
 }
 
-/** Die Reiter, die dieses Konto sieht: was sein Suchdienst kann (Gäste und ohne Dienst: alle, die übernimmt die Ausweich-Suchmaschine) */
+/** Die Reiter, die dieses Konto sieht: was sein Suchdienst kann, dazu was seine anderen eingerichteten Dienste übernehmen (Gäste und ohne Dienst: alle, die übernimmt die Ausweich-Suchmaschine) */
 function smTabsFor(?array $me): array
 {
     $kinds = smProvKinds($me ? smProvFor($me) : '');
+    foreach (array_diff(array_keys(smTabs()), $kinds) as $k) {
+        if (in_array($k, smProvKinds(smProvFor(smProvForKind($me, $k))), true)) $kinds[] = $k;
+    }
     $out = array_intersect_key(smTabs(), array_flip($kinds));
     return $out ?: ['web' => smTabs()['web']];
 }
@@ -140,6 +143,7 @@ function smPageSearch(?array $me): void
     $me = smSrcApply($me, $src);
     $tab = (string)($_GET['t'] ?? 'web');
     if (!isset(smTabsFor($me)[$tab])) $tab = 'web';
+    $me = smProvForKind($me, $tab);   // z. B. Bilder bei Brave, wenn der eigene Dienst nur Web kann
     $prefs = smPrefs($me);
     if ($prefs['embed']) $GLOBALS['sm_csp_frames'] = true;   // Videos hier abspielen: YouTube ohne Cookies und Vimeo dürfen als Rahmen
     $part = ($_GET['part'] ?? '') === '1';

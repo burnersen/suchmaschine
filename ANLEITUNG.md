@@ -33,7 +33,7 @@
   <img src="docs/de/handy-bilder.png" width="200" alt="Handy: Bilder">
 </p>
 
-[Kosten](#was-kostet-das) · [Brave einrichten](#brave-einrichten-api-keys-holen) · [Google über DataForSEO](#google-yahoo-und-bing-über-dataforseo) · [Funktionen](#funktionen) · [Gäste und Ersatz-Suchmaschine](#gäste-und-ersatz-suchmaschine) · [Hilfen von Brave](#hilfen-von-brave) · [Bilder groß](#bilder-groß-auch-bei-anderen-suchmaschinen) · [Werkzeuge](#werkzeuge) · [Aussehen](#aussehen-und-nachladen) · [Lesemodus, Rezepte und PDF](#lesemodus-und-pdf) · [Weitere Funktionen](#weitere-funktionen) · [Konten und Token-Login](#konten-und-token-login) · [Tastenkürzel](#tastenkürzel) · [Voraussetzungen](#voraussetzungen) · [Installation](#installation) · [Daten schützen](#daten-schützen) · [Aktualisieren](#aktualisieren) · [Sichern](#sichern) · [Aufbau](#aufbau) · [Selbst bauen](#selbst-bauen) · [Gut zu wissen](#gut-zu-wissen) · [Haftungsausschluss](#haftungsausschluss) · [Lizenz](#lizenz)
+[Kosten](#was-kostet-das) · [Brave einrichten](#brave-einrichten-api-keys-holen) · [Google über DataForSEO](#google-yahoo-und-bing-über-dataforseo) · [Perplexity](#schnell-suchen-mit-perplexity) · [Funktionen](#funktionen) · [Gäste und Ersatz-Suchmaschine](#gäste-und-ersatz-suchmaschine) · [Hilfen von Brave](#hilfen-von-brave) · [Bilder groß](#bilder-groß-auch-bei-anderen-suchmaschinen) · [Werkzeuge](#werkzeuge) · [Aussehen](#aussehen-und-nachladen) · [Lesemodus, Rezepte und PDF](#lesemodus-und-pdf) · [Weitere Funktionen](#weitere-funktionen) · [Konten und Token-Login](#konten-und-token-login) · [Tastenkürzel](#tastenkürzel) · [Voraussetzungen](#voraussetzungen) · [Installation](#installation) · [Daten schützen](#daten-schützen) · [Aktualisieren](#aktualisieren) · [Sichern](#sichern) · [Aufbau](#aufbau) · [Selbst bauen](#selbst-bauen) · [Gut zu wissen](#gut-zu-wissen) · [Haftungsausschluss](#haftungsausschluss) · [Lizenz](#lizenz)
 
 ## Was kostet das?
 
@@ -78,6 +78,17 @@ Wer echte Google-Ergebnisse will, schaltet unter *Verwaltung → Suchdienste* zu
 - **Suchvorschläge** von Google (Autocomplete) gibt es auch, mit dem Zugang der Suche. Jede Anfrage kostet 0,2 Cent, darum sind sie ab Werk aus und lassen sich in der Plan-Karte einschalten.
 
 **Tipp:** Unter *Verwaltung → Suchdienste* legst du außerdem die **Ersatz-Suchmaschine** für Gäste und für Konten ohne eigene Wahl fest.
+
+## Schnell suchen mit Perplexity
+
+Unter *Verwaltung → Suchdienste* lässt sich zusätzlich **Perplexity** freischalten (nur die Treffer der Search API, keine KI-Texte).
+
+- **Tempo:** Im Test mit acht deutschen Suchen brauchte Perplexity typisch **0,25 Sekunden**, Brave 0,74 und Google über DataForSEO 3,6.
+- **Zwei Stufen:** **Schnell** kostet **0,1 Cent** pro Suche, **gründlich** 0,5 Cent und dauert etwa so lange wie Brave. Umschalten geht pro Suche in der Filterleiste, bis zu 20 Treffer kommen auf einmal, eine zweite Seite gibt es nicht.
+- **Nur „Alle“:** Bilder, News und Videos holt automatisch ein anderer eingerichteter Dienst, zum Beispiel Brave. Ist keiner da, fehlen diese Reiter.
+- **Einrichten:** Im Dashboard von Perplexity einen API-Key erzeugen (beginnt mit `pplx-`), unter *Verwaltung → Suchdienste* Perplexity freischalten und den Key dort eintragen.
+- **Restguthaben:** Perplexity gibt es nicht über die Schnittstelle heraus. Trag es einmal unter *Suchdienste → Perplexity* ein, dann zieht die Suchmaschine jede Suche selbst ab. Was andere Programme mit demselben Konto verbrauchen, sieht sie nicht.
+- **SafeSearch** kennt Perplexity nicht.
 
 ## Funktionen
 
@@ -248,7 +259,7 @@ Die Rechte an den Inhalten bleiben bei den jeweiligen Seiten. Wer ein PDF weiter
 
 ### Suchdienst, Störungen, Ersatz
 
-- **Suchdienste als Module:** Jeder Suchdienst (API) ist eine eigene Datei in `app/providers/` (Anleitung: `app/providers/README.md`). Mitgeliefert sind **Brave Search** und **DataForSEO** (Google, Yahoo, Bing). Unter *Verwaltung → Suchdienste* schaltest du frei, welche Dienste genutzt werden, und wählst den Standard. Angezeigt und gezählt wird nur, was freigeschaltet ist, jeder Dienst für sich. Sind mehrere freigeschaltet, kann jedes Konto unter *Einstellungen → Suche* selbst wählen und beim Suchen jederzeit in der Filterleiste umschalten. Die Reiter (Bilder, News, Videos), Vorschläge und KI-Antwort richten sich danach, was der Dienst kann. Ist keiner freigeschaltet, geht jede Suche zur Ersatz-Suchmaschine, die der Administrator festlegt.
+- **Suchdienste als Module:** Jeder Suchdienst (API) ist eine eigene Datei in `app/providers/` (Anleitung: `app/providers/README.md`). Mitgeliefert sind **Brave Search**, **DataForSEO** (Google, Yahoo, Bing) und **Perplexity**. Unter *Verwaltung → Suchdienste* schaltest du frei, welche Dienste genutzt werden, und wählst den Standard. Angezeigt und gezählt wird nur, was freigeschaltet ist, jeder Dienst für sich. Sind mehrere freigeschaltet, kann jedes Konto unter *Einstellungen → Suche* selbst wählen und beim Suchen jederzeit in der Filterleiste umschalten. Die Reiter (Bilder, News, Videos), Vorschläge und KI-Antwort richten sich danach, was der Dienst kann. Fehlende Reiter übernimmt ein anderer eingerichteter Dienst des Kontos. Ist keiner freigeschaltet, geht jede Suche zur Ersatz-Suchmaschine, die der Administrator festlegt.
 - Gesucht wird beim gewählten Dienst, ab Werk **Brave Search**. Liefert der Dienst einen Fehler, braucht zu lange oder ist nicht erreichbar, pausiert er kurz, damit keine Suche darauf wartet. Solange sucht das Konto bei einem anderen freigeschalteten Dienst, sonst geht es sofort zur Ersatz-Suchmaschine. In der Verwaltung siehst du letzten Erfolg, letzten Fehler im Klartext und die durchschnittliche Antwortzeit.
 
 ### Verbrauch und Kontingente
@@ -346,7 +357,7 @@ Auf der Ergebnisseite, sobald kein Eingabefeld aktiv ist:
 ## Voraussetzungen
 
 - Webspace mit **PHP 8.0 oder neuer**, dazu die Erweiterungen `pdo_sqlite` und `curl`. Das hat praktisch jeder Hoster. Ab **PHP 8.5** suchst du etwas schneller, weil die Verbindung zum Suchdienst offen bleibt.
-- Der Server muss Verbindungen nach außen aufbauen dürfen: zu `api.search.brave.com` (mit DataForSEO auch `api.dataforseo.com` und `www.google.com` zum Auflösen der Google-Umleitungen), für Sofort-Antworten zu `api.frankfurter.dev`, `geocoding-api.open-meteo.com`, `api.brightsky.dev`, `api.open-meteo.com`, `wttr.in`, `*.wikipedia.org` und für Updates zu `github.com`.
+- Der Server muss Verbindungen nach außen aufbauen dürfen: zu `api.search.brave.com` (mit DataForSEO auch `api.dataforseo.com` und `www.google.com` zum Auflösen der Google-Umleitungen, mit Perplexity `api.perplexity.ai`), für Sofort-Antworten zu `api.frankfurter.dev`, `geocoding-api.open-meteo.com`, `api.brightsky.dev`, `api.open-meteo.com`, `wttr.in`, `*.wikipedia.org` und für Updates zu `github.com`.
 - Für die verschlüsselte Sicherung und das verschlüsselte Speichern der Login-Tokens die Erweiterung `openssl` (fast immer vorhanden).
 - **HTTPS.** Ohne geht das Passwort im Klartext durchs Netz. Bei den meisten Hostern ist ein kostenloses Let's-Encrypt-Zertifikat mit einem Klick eingerichtet.
 - **Apache** (oder LiteSpeed) sperrt die internen Ordner von selbst über `.htaccess`. Unter **nginx** sind zwei Zeilen in der Konfiguration nötig, siehe [Daten schützen](#daten-schützen).
@@ -417,7 +428,7 @@ Alles lässt sich an derselben Stelle wieder einspielen.
 ```
 index.php       Einstieg: Version, Pfade, lädt app/lib/ und startet den Ablauf
 app/lib/        der Kern, eine Datei pro Thema: Ablauf, Suche, Konten, Sicherheit, Aussehen, Verwaltung, Update
-app/providers/  die Suchdienste (APIs), eine Datei pro Dienst: Brave, DataForSEO
+app/providers/  die Suchdienste (APIs), eine Datei pro Dienst: Brave, DataForSEO, Perplexity
 app/modules/    die Werkzeuge, ein Ordner pro Werkzeug (Angaben, App, Formular, Schnittstelle, Sofort-Antwort, Texte)
 app/views/      HTML-Vorlagen des Kerns
 app/lang/       englische Texte des Kerns (en.php)
@@ -477,7 +488,7 @@ Die Suchmaschine wurde für 1.2 aus Angreifersicht geprüft und gehärtet:
 
 ## Haftungsausschluss
 
-Die Suchmaschine ist kostenlose Hobby-Software und wird **so, wie sie ist, ohne jede Gewähr** bereitgestellt. Sie ist mit Sorgfalt gebaut und getestet, die Nutzung erfolgt aber **auf eigene Gefahr**. Wer sie betreibt, ist für den Server, seine Updates und Sicherungen selbst verantwortlich, ebenso dafür, die Bedingungen der genutzten Anbieter einzuhalten. Dieses Projekt steht in keiner Verbindung zu Brave Software, DataForSEO, Google, Yahoo oder Microsoft.
+Die Suchmaschine ist kostenlose Hobby-Software und wird **so, wie sie ist, ohne jede Gewähr** bereitgestellt. Sie ist mit Sorgfalt gebaut und getestet, die Nutzung erfolgt aber **auf eigene Gefahr**. Wer sie betreibt, ist für den Server, seine Updates und Sicherungen selbst verantwortlich, ebenso dafür, die Bedingungen der genutzten Anbieter einzuhalten. Dieses Projekt steht in keiner Verbindung zu Brave Software, DataForSEO, Perplexity, Google, Yahoo oder Microsoft.
 
 ## Lizenz
 
