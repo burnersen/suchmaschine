@@ -46,6 +46,7 @@ const SHOTS = !!process.env.SHOTS;
     await pg.goto(B + '?a=tools');
     const tools = await pg.$$eval('[data-tool]', l => [...new Set(l.map(x => x.getAttribute('data-tool')))]);
     for (const t of tools) pages.push('?a=tools&tool=' + t);
+    pages.push('?a=watch&u=https%3A%2F%2Fyoutu.be%2FdQw4w9WgXcQ', '?a=watch&u=https%3A%2F%2Fvimeo.com%2F76979871');
     if (ONLY) pages = pages.filter(p => ONLY.test(p));
     for (const p of pages) {
       errs = [];
@@ -94,7 +95,7 @@ const SHOTS = !!process.env.SHOTS;
             if (what) cut.push(what + ' ' + e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + ' ' + Math.round(b.left) + '-' + Math.round(b.right) + ' "' + (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 20) + '"');
           });
           // Text, der in seinem Knopf nicht ganz zu sehen ist
-          document.querySelectorAll('.btn, .chip, .subnav a, .seg span, .seg button').forEach(e => { if (e.offsetWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'auto') cut.push('Text zu breit "' + e.innerText.trim().slice(0, 24) + '"'); });
+          document.querySelectorAll('.btn, .chip, .subnav a, .seg span, .seg button').forEach(e => { if (e.offsetWidth && (!e.checkVisibility || e.checkVisibility({ contentVisibilityAuto: true })) && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'auto') cut.push('Text zu breit "' + e.innerText.trim().slice(0, 24) + '"'); });
           if (cut.length) out.cut = cut.length + ': ' + [...new Set(cut)].slice(0, 5).join(' | ');
         }
         const small = [];
