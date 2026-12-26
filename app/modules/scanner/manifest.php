@@ -7,7 +7,6 @@ return [
     'group'   => 'QR-Codes und Scanner',
     'order'   => 20,
     'kw'      => 'scan kamera webcam barcode ean isbn lesen quishing',
-    'new'     => true,
     'bangs'   => ['scan' => ''],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, die Kamera bleibt auf dem Gerät. Nur das Link-Röntgen fragt den Server und braucht ein Konto. Kann öffentlich bleiben.',

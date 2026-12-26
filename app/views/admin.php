@@ -1,21 +1,20 @@
 <?php defined('SM_VERSION') || exit;
 $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
 ?>
-<main class="page">
+<main class="page page--set">
     <h1 class="page__title"><?= h(t('Verwaltung')) ?></h1>
 
+<?php $navTabs = smAdminTabs(); $navUrl = $aurl; $navLabel = t('Verwaltung');
+$navGroups = ['users' => t('Nutzer und Suche'), 'look' => t('Oberfläche'), 'config' => t('System')];
+require __DIR__ . '/_subnav.php'; ?>
+
+    <div class="set set--<?= h($tab) ?>">
 <?php if ($protect['ok'] === false): ?>
     <div class="alert alert--error">
         <strong><?= h(t('Achtung: %s ist von außen abrufbar!', $protect['leak'])) ?></strong>
         <?= h(t('Der Webserver beachtet die .htaccess-Dateien nicht. Meist liefert nginx die Dateien direkt aus. Bei Plesk (z. B. Netcup): „Apache & nginx-Einstellungen“ öffnen und „Statische Dateien direkt durch nginx bereitstellen“ bzw. „Intelligente Verarbeitung statischer Dateien“ ausschalten. Danach hier neu prüfen.')) ?>
     </div>
 <?php endif; ?>
-
-    <nav class="subnav">
-<?php foreach (smAdminTabs() as $k => $v): ?>
-        <a href="<?= h($aurl($k)) ?>"<?= $k === $tab ? ' class="is-active" aria-current="page"' : '' ?>><?= h($v) ?></a>
-<?php endforeach; ?>
-    </nav>
 
 <?php if ($tab === 'users'): ?>
     <section class="panel">
@@ -36,12 +35,17 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
                         </form>
                     </details>
 <?php if (smProvOrder()): $quser = (int)$u['id']; require __DIR__ . '/_quota.php'; endif; ?>
-                    <form method="post" action="<?= h($aurl('users')) ?>"><?= smCsrfField($me) ?><input type="hidden" name="do" value="admin"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
-                        <button type="submit" class="btn btn--small"><?= (int)$u['is_admin'] ? h(t('Admin entziehen')) : h(t('Zum Admin machen')) ?></button></form>
+                    <details class="resmenu">
+                        <summary class="iconbtn resmenu__btn" aria-label="<?= h(t('Mehr für %s', $u['name'])) ?>" title="<?= h(t('Mehr für %s', $u['name'])) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18.5" r="1.3"/></svg></summary>
+                        <div class="resmenu__panel">
+                        <form method="post" action="<?= h($aurl('users')) ?>"><?= smCsrfField($me) ?><input type="hidden" name="do" value="admin"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
+                            <button type="submit"><?= (int)$u['is_admin'] ? h(t('Admin entziehen')) : h(t('Zum Admin machen')) ?></button></form>
 <?php if (!$self): ?>
-                    <form method="post" action="<?= h($aurl('users')) ?>" data-confirm="<?= h(t('Das Konto „%s“ wirklich löschen?', $u['name'])) ?>"><?= smCsrfField($me) ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
-                        <button type="submit" class="btn btn--small btn--danger"><?= h(t('Löschen')) ?></button></form>
+                        <form method="post" action="<?= h($aurl('users')) ?>" data-confirm="<?= h(t('Das Konto „%s“ wirklich löschen?', $u['name'])) ?>"><?= smCsrfField($me) ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
+                            <button type="submit" class="is-danger"><?= h(t('Löschen')) ?></button></form>
 <?php endif; ?>
+                        </div>
+                    </details>
                 </span>
             </li>
 <?php endforeach; ?>
@@ -247,4 +251,5 @@ $aurl = function (string $t) { return smUrl(['a' => 'admin', 'tab' => $t]); };
 <?php endif; ?>
     </section>
 <?php endif; ?>
+    </div>
 </main>

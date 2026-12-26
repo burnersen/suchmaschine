@@ -7,7 +7,6 @@ return [
     'group'   => 'Rechnen und Umrechnen',
     'order'   => 60,
     'kw'      => 'sprit benzin fahrtkosten verbrauch rechnung teilen trinkgeld',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

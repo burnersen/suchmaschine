@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 100,
     'kw'      => 'binär hex oktal dezimal basis zahlensystem',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

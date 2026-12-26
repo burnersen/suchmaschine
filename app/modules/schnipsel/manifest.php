@@ -7,7 +7,6 @@ return [
     'group'   => 'Sicherheit und Teilen',
     'order'   => 30,
     'kw'      => 'notiz einmal geheim verschlüsselt teilen burn after reading pastebin',
-    'new'     => true,
     'bangs'   => ['notiz' => 'text', 'note' => 'text'],
     'account' => true,
     'advice'  => 'Speichert Daten im Konto und braucht darum immer eine Anmeldung. Abholen kann einen Schnipsel jeder, der den Link hat.',

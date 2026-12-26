@@ -7,7 +7,6 @@ return [
     'group'   => 'QR-Codes und Scanner',
     'order'   => 40,
     'kw'      => 'iban ean isbn imei prüfziffer gtin upc pzn kreditkarte',
-    'new'     => true,
     'bangs'   => ['iban' => 'q', 'ean' => 'q', 'isbn' => 'q'],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

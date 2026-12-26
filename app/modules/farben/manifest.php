@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 90,
     'kw'      => 'farbe hex rgb hsl kontrast wcag palette',
-    'new'     => true,
     'bangs'   => ['farbe' => '', 'color' => ''],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

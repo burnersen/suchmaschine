@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 150,
     'kw'      => 'unix timestamp zeitstempel epoch iso 8601',
-    'new'     => true,
     'bangs'   => ['ts' => '', 'unix' => ''],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

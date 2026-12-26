@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 10,
     'kw'      => 'json formatieren validieren minify csv',
-    'new'     => true,
     'bangs'   => ['json' => 'text'],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

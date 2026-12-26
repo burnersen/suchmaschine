@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 40,
     'kw'      => 'jwt token json web token decode',
-    'new'     => true,
     'bangs'   => ['jwt' => 'text'],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

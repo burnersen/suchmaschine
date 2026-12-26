@@ -208,6 +208,7 @@ Unter **Einstellungen → Aussehen** stellt jedes Konto für sich ein, wie die S
 - **Farbmischer** (aus „Kaufen“): Hintergrund, Flächen, Schrift, Akzent, dazu freiwillig Titel/Links und Nebentext. Mit Reglern für Farbton, Sättigung und Helligkeit, Farbcode, Live-Vorschau, Warnung bei zu wenig Kontrast und einem Knopf, der die Schriftfarben automatisch abstimmt. Funktioniert auch ohne JavaScript mit den Farbwählern des Browsers.
 - **Schriften fest eingebaut:** Atkinson Hyperlegible, Lexend, Source Sans 3, Inter und Literata (mit Serifen). Sie liegen auf deinem eigenen Server, es wird **nichts bei Google** geladen. Alle unter der SIL Open Font License (Lizenzdateien in `app/assets/fonts/`).
 - **Größen und Platz:** alles zusammen, Titel der Treffer und Beschreibungen getrennt, Zeilenabstand, Abstand zwischen den Treffern (kompakt bis luftig) und Breite der Trefferliste für große Bildschirme.
+- **Verwaltung und Einstellungen passen sich an:** Am Rechner stehen alle Punkte nach Themen sortiert in einer Leiste an der Seite, die Karten nebeneinander. Auf Handy und Tablet ist es eine Zeile zum Wischen, die beim Scrollen oben stehen bleibt.
 
 ### Nachladen und News
 
@@ -298,7 +299,7 @@ Direkt im Suchfeld, beantwortet bevor ein Suchdienst gefragt wird. Unter jeder A
 
 ### Werkzeuge im Suchfeld
 
-Unter **Werkzeuge** (Kachel-Symbol oben rechts, Konto-Menü oder Startseite) stehen 48 Helfer an einem Ort, nach Gruppen sortiert, mit Suche, Favoriten und „Zuletzt benutzt“. Jedes Werkzeug hat eine eigene Seite. Nichts davon fragt einen Suchdienst, kostet also kein Guthaben. Was alles dabei ist, steht oben unter [Werkzeuge](#werkzeuge).
+Unter **Werkzeuge** (Kachel-Symbol oben rechts, Konto-Menü oder Startseite) stehen 50 Werkzeuge an einem Ort, nach Gruppen sortiert, mit Sprungmarken, Suche, Favoriten und „Zuletzt benutzt“. Jedes Werkzeug hat eine eigene Seite. Nichts davon fragt einen Suchdienst, kostet also kein Guthaben. Die Zahl oben auf der Seite zählt nur, was du wirklich benutzen kannst: Abgeschaltete Werkzeuge fehlen darin, Gästen wird extra gesagt, wie viele nach dem Anmelden dazukommen. Was alles dabei ist, steht oben unter [Werkzeuge](#werkzeuge).
 
 - **QR-Codes und Scanner:** QR-Studio, Scanner (auch direkt aus dem Suchfeld), QR drucken, Nummern-Detektiv
 - **Sicherheit und Teilen:** Passwort-Generator, Kurzlinks, verschlüsselte Text-Schnipsel, Drop (Dateien direkt von Gerät zu Gerät)
@@ -333,7 +334,7 @@ Unter **Verwaltung → Sicherung**: eine Datei mit allem (Einstellungen, alle AP
 ## Konten und Token-Login
 
 - **Erstes Konto:** Wer die Suchmaschine zuerst aufruft, legt das Administrator-Konto an. Der Brave-Key ist dabei freiwillig, Keys lassen sich auch später unter *Verwaltung → Suchdienste* eintragen.
-- **Weitere Konten** legt der Administrator unter *Verwaltung → Konten* an, auf Wunsch mit eigenem Kontingent.
+- **Weitere Konten** legt der Administrator unter *Verwaltung → Konten* an, auf Wunsch mit eigenem Kontingent. Passwort und Kontingent stehen direkt am Konto, „Zum Admin machen“ und „Löschen“ im Menü ⋮ daneben.
 - **Login-Token:** Unter *Einstellungen → Browser* erzeugt jedes Konto einen langen geheimen Token (48 Zeichen) oder legt einen eigenen fest (mindestens 32 Zeichen, mindestens drei Zeichenarten). Token, Login-Adresse und Such-Adresse lassen sich dort anzeigen, kopieren und neu erzeugen, natürlich nur angemeldet.
 - **So funktioniert's:** `https://deine-domain.de/suche/?token=DEIN_TOKEN` (auch kombiniert: `?token=…&q=…`) meldet sofort an und setzt ein Sitzungs-Cookie für **365 Tage** (`HttpOnly`, `Secure` bei HTTPS, `SameSite=Lax`). Der Token verschwindet dabei sofort per Weiterleitung aus der Adresse. Die Sitzung liegt serverseitig (im Cookie steht nur ein Zufallswert, in der Datenbank nur dessen Prüfsumme), lässt sich also jederzeit beenden: Abmelden, Cookies löschen oder *Alle anderen Geräte abmelden*.
 - **Als Standardsuche im Browser:** die Such-Adresse mit Token eintragen (`…/?token=…&q=%s`) oder in Firefox auf der Konto-Seite über das Lupen-Symbol hinzufügen (OpenSearch mit Token). Dann bleibt der Browser auch in privaten Fenstern angemeldet.

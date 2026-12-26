@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 20,
     'kw'      => 'base64 url encode decode html entities hex',
-    'new'     => true,
     'bangs'   => ['b64' => '', 'base64' => ''],
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',

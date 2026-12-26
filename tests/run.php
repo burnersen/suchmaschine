@@ -955,6 +955,13 @@ foreach (explode("\n", (string)file_get_contents(dirname(__DIR__) . '/app/module
 }
 check('Drop: englische Texte sind gültiges JavaScript', $i > 50 && !$dropBroken, implode(', ', $dropBroken));
 
+/* ---------- Aussehen: kleiner grauer Text ist in jedem Design auf jeder Fläche lesbar (WCAG 2.2 AA, 4,5:1) ---------- */
+foreach (['light', 'dark'] as $side) foreach (array_keys(smPalettes()[$side]) as $id) {
+    $v = smLookVars(smLookSide(['pl' => $id, 'pd' => $id, 'cl' => null, 'cd' => null], $side));
+    $low = min(array_map(function ($k) use ($v) { return smContrast($v['--text-3'], $v[$k]); }, ['--bg', '--bg-2', '--surface', '--surface-2']));
+    check('Lesbarkeit: grauer Text im Design „' . $id . '“ (' . $side . ')', $low >= 4.5, sprintf('Kontrast %.2f', $low));
+}
+
 /* ---------- Zugang der Werkzeuge: öffentlich, nur mit Konto, aus (Verwaltung → Werkzeuge) ---------- */
 smSetup('Tester', 'geheim-12345', 'geheim-12345', '');
 $acct = ['id' => 1];
@@ -968,6 +975,9 @@ check('Zugang „aus“: weg aus Übersicht und Kürzeln', smToolInfo('rechner')
 same('Zugang „aus“: keine Sofort-Antwort mehr', null, smInstant('2+3*4', $acct));
 check('Zugang „nur mit Konto“: Sofort-Antwort nur angemeldet', smInstant('wetter', null) === null && (smInstant('wetter', $acct)['type'] ?? '') === 'weather');
 check('Zugang „öffentlich“: Gast darf DNS', smToolAllowed('dns', null));
+same('Werkzeugzahl: ausgeschaltete zählen nicht mit', count(smModules()) - 1, smToolCount($acct));
+$needAcc = count(array_filter(array_keys(smTools()), function ($id) { return smToolAccess($id) === 'login'; }));
+check('Werkzeugzahl: Gäste sehen nur die Zahl, die sie ohne Konto benutzen können', $needAcc > 0 && smToolCount(null) === smToolCount($acct) - $needAcc);
 smToolAccessSave([]);
 same('Zugang: zurück auf Empfehlung', [[], 'public', 'login'], [smToolAccessMap(), smToolAccess('rechner'), smToolAccess('dns')]);
 check('Tempo-Bremse: nach der erlaubten Zahl ist Schluss', smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, null) && !smRateOk('test', 2, 60, null) && smRateOk('test', 2, 60, $acct));

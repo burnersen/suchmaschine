@@ -2,15 +2,14 @@
 $surl = function (string $t, array $more = []) { return smUrl(['a' => 'settings', 'tab' => $t !== 'search' ? $t : null] + $more); };
 $lists = smDomainLists($me);
 ?>
-<main class="page">
+<main class="page page--set">
     <h1 class="page__title"><?= h(t('Einstellungen')) ?></h1>
     <p class="muted small page__lead"><?= h(t('Alles hier gilt nur für dein Konto. Andere Konten sehen deine Listen, Bangs und Linsen nicht.')) ?><?php if ($me['is_admin']): ?> <?= h(t('Den Standard für alle legst du in der Verwaltung fest.')) ?><?php endif; ?></p>
 
-    <nav class="subnav">
-<?php foreach (smSettingsTabs() as $k => $v): ?>
-        <a href="<?= h($surl($k)) ?>"<?= $k === $tab ? ' class="is-active" aria-current="page"' : '' ?>><?= h($v) ?></a>
-<?php endforeach; ?>
-    </nav>
+<?php $navTabs = smSettingsTabs(); $navUrl = $surl; $navLabel = t('Einstellungen'); $navGroups = [];
+require __DIR__ . '/_subnav.php'; ?>
+
+    <div class="set set--<?= h($tab) ?>">
 
 <?php if ($tab === 'search'): ?>
     <section class="panel">
@@ -82,8 +81,10 @@ $lists = smDomainLists($me);
             <label class="switch"><input type="checkbox" name="history" value="1"<?= $prefs['history'] ? ' checked' : '' ?>><span class="switch__ui"></span>
                 <span><?= h(t('Letzte Suchen als Vorschläge zeigen')) ?><br><small class="muted"><?= h(t('Der Verlauf bleibt nur in diesem Browser, der Server merkt sich nichts.')) ?></small></span></label>
             <div class="form__actions">
-                <button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button>
                 <button type="button" class="btn" data-clear-history data-done="<?= h(t('Verlauf gelöscht')) ?>"><?= h(t('Verlauf auf diesem Gerät löschen')) ?></button>
+            </div>
+            <div class="form__actions form__actions--sticky">
+                <button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button>
             </div>
         </form>
     </section>
@@ -240,4 +241,5 @@ $lists = smDomainLists($me);
         </form>
     </section>
 <?php endif; ?>
+    </div>
 </main>

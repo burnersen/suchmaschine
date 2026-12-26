@@ -7,7 +7,6 @@ return [
     'group'   => 'Sicherheit und Teilen',
     'order'   => 40,
     'kw'      => 'drop senden p2p airdrop pairdrop snapdrop datei dateien übertragen teilen handy wlan webrtc zwischenablage',
-    'new'     => true,
     'bangs'   => ['drop' => '', 'senden' => '', 'p2p' => ''],
     'access'  => 'public',
     'advice'  => 'Der Server vermittelt nur kurz den Verbindungsaufbau, Dateien und Texte laufen direkt zwischen den Geräten. Kann öffentlich bleiben, dann braucht das zweite Gerät kein Konto.',

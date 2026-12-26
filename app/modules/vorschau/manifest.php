@@ -7,7 +7,6 @@ return [
     'group'   => 'Netz und Web',
     'order'   => 80,
     'kw'      => 'link vorschau open graph og image whatsapp twitter meta',
-    'new'     => true,
     'bangs'   => ['vorschau' => 'q'],
     'access'  => 'login',
     'advice'  => 'Ruft fremde Server von deinem Server aus ab. Öffentlich könnte das jemand ausnutzen, um über deinen Server andere Seiten abzufragen. Empfehlung: nur mit Konto.',

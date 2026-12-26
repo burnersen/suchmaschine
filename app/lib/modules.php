@@ -254,6 +254,12 @@ function smTools(): array
     return $out;
 }
 
+/** Wie viele Werkzeuge dieser Besucher wirklich benutzen kann: ohne die ausgeschalteten, bei Gästen auch ohne die, die ein Konto brauchen */
+function smToolCount(?array $me): int
+{
+    return count(array_filter(array_keys(smTools()), function ($id) use ($me) { return smToolAllowed($id, $me); }));
+}
+
 /** Werkzeuge nach Gruppen für die Übersicht: Gruppe => [id => Manifest] */
 function smToolGroups(): array
 {

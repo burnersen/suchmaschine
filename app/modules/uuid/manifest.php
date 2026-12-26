@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 50,
     'kw'      => 'uuid guid ulid nanoid id generator',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

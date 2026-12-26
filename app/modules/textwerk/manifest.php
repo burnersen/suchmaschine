@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 140,
     'kw'      => 'text zeichen zählen wörter slug sortieren duplikate lorem ipsum',
-    'new'     => true,
     'access'  => 'public',
     'advice'  => 'Läuft ganz im Browser, der Server hat damit keine Arbeit. Kann öffentlich bleiben.',
     'app'     => true,

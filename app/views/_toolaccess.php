@@ -43,7 +43,7 @@ $changed = smToolAccessMap();
 <?php endforeach; ?>
             </ul>
 <?php endforeach; ?>
-            <div class="form__actions"><button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button></div>
+            <div class="form__actions form__actions--sticky"><button type="submit" class="btn btn--primary"><?= h(t('Speichern')) ?></button></div>
             <p class="muted small"><?= h(t('Gemerkt wird nur, was du anders einstellst als empfohlen. Kommt mit einem Update ein neues Werkzeug dazu, gilt dafür zunächst die Empfehlung.')) ?></p>
         </section>
     </form>

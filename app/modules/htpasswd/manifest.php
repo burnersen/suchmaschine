@@ -7,7 +7,6 @@ return [
     'group'   => 'Für Entwickler',
     'order'   => 130,
     'kw'      => 'htpasswd htaccess passwortschutz apache bcrypt',
-    'new'     => true,
     'access'  => 'login',
     'advice'  => 'Rechnet Passwort-Prüfsummen auf dem Server, das kostet Rechenzeit. Empfehlung: nur mit Konto.',
     'app'     => true,

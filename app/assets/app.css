@@ -236,7 +236,8 @@ a.iconbtn { color: inherit; text-decoration: none; }
 .form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .form__actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .form__actions form { margin: 0; }
-.form__actions--sticky { padding: 4px 0 10px; }
+.form__actions--sticky { position: sticky; bottom: 0; z-index: 9; padding: 10px 0 max(10px, env(safe-area-inset-bottom)); background: var(--bg); }
+@media (max-height: 500px) { .form__actions--sticky { position: static; } }
 .form__step { display: flex; align-items: center; gap: 10px; margin: 10px 0 -6px; font-size: 17px; }
 .form__step span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--bg); font-size: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -296,10 +297,15 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .panel > p, .panel > form { margin: 0; }
 :root[data-theme="light"] .panel, :root[data-theme="auto"] .panel { background: var(--bg); }
 .panel h2 { font-size: 18px; font-weight: 600; margin: 0; }
-.subnav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
-.subnav a { padding: 10px 14px; color: var(--text-2); font-size: 15px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
-.subnav a:hover { color: var(--text); text-decoration: none; }
-.subnav a.is-active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+/* Einstellungen und Verwaltung: eine Zeile zum Wischen, sie bricht nie um und bleibt beim Scrollen oben stehen. Am Rechner steht sie an der Seite (ganz unten in dieser Datei). */
+.subnav-box { position: sticky; top: 0; z-index: 25; margin: 0 -16px 16px; background: var(--bg); }
+.subnav { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line-2); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav a { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--text); font-size: 15px; white-space: nowrap; }
+.subnav a:hover { border-color: var(--accent); text-decoration: none; }
+.subnav a.is-active { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.subnav svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.subnav__group { display: none; }
 /* Schmale Bildschirme: die Reiter scrollen seitlich, ein weicher Rand zeigt, dass es weitergeht */
 .subnav.is-more-right { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
 .subnav.is-more-left { -webkit-mask-image: linear-gradient(to left, #000 82%, transparent); mask-image: linear-gradient(to left, #000 82%, transparent); }
@@ -724,13 +730,9 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
     .pop[open] { flex-basis: 100%; order: 10; }
     .pop__panel { position: static; width: 100%; margin-top: 8px; box-shadow: none; border: 1px solid var(--line); }
     .users__actions { width: 100%; }
-    /* Nur seitlich: Ohne overflow-y und touch-action ließ sich die Leiste auf dem Handy auch hoch und runter schieben */
-    .subnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
-    .subnav::-webkit-scrollbar { display: none; }
     /* Mitgelieferte Linsen: Domains unter dem Namen statt daneben gequetscht */
     .checks--wide .check { flex-wrap: wrap; }
     .checks--wide .check small { flex: 1 0 100%; padding-left: 32px; }
-    .subnav a { white-space: nowrap; }
     .menu__panel { max-width: calc(100vw - 24px); }
 }
 
@@ -1304,7 +1306,6 @@ html.has-js [data-calc] .keypad__nojs { display: none; }
 .timer__sound select { width: auto; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
 .form__sub { margin: 10px 0 -4px; padding-top: 14px; border-top: 1px solid var(--line-2); font-size: 15px; font-weight: 600; }
 .prov__steps { margin: 6px 0 10px; padding-left: 22px; font-size: 14px; color: var(--text-2); display: grid; gap: 4px; }
-.subnav + .page__lead { margin: -4px 0 18px; }
 
 /* Aussehen: die Vorschau bleibt beim Scrollen oben stehen, damit man jede Änderung sofort sieht */
 .look__prev { position: sticky; top: 8px; z-index: 20; box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .35); }
@@ -1661,3 +1662,121 @@ a.witem { text-decoration: none; }
 .watch__items li.has-acts > .witem { flex: 1; min-width: 0; }
 .witem__acts { display: flex; flex-shrink: 0; }
 .witem__acts .iconbtn { width: 30px; height: 30px; font-size: 14px; }
+
+/* ---------- 4.17.0: Platz auf breiten Bildschirmen, Leiste an der Seite ---------- */
+.page--set { max-width: 2200px; margin-left: 0; }
+.page--set > .page__title { margin-bottom: 8px; }
+.page--set .panel, .page--help .panel { background: var(--surface) !important; border-radius: 18px; }
+.set { min-width: 0; }
+.set p.muted { max-width: 80ch; }
+/* Speichern bleibt unten stehen, auch innerhalb einer Karte */
+.set .panel .form__actions--sticky { background: var(--surface); }
+/* Konten: Seltenes und Endgültiges steckt im Menü ⋮ */
+.users__actions { align-items: center; }
+.users__actions .resmenu__panel { left: auto; right: 0; min-width: 190px; }
+.users__actions .resmenu__panel button { font-size: 15px; min-height: 44px; }
+.resmenu__panel button.is-danger { color: var(--error); }
+@media (max-width: 720px) {
+    .users__actions > .resmenu { margin-left: auto; }
+    .users__actions .pop--wide .pop__panel { width: 100%; }
+    .users__actions .table--quota td, .users__actions .table--quota th { padding: 4px 3px; }
+    .users__actions .pop__panel.quota input[type="number"] { width: 76px; }
+    .form__actions--sticky .btn { padding-left: 14px; padding-right: 14px; font-size: 14px; min-height: 44px; }
+    .users__actions .btn { min-height: 44px; }
+    .users__actions .resmenu__btn { width: 44px; height: 44px; }
+}
+@media (min-width: 1000px) {
+    .page--set { display: grid; grid-template-columns: 216px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 32px; padding: 12px 24px 40px; }
+    .page--set > .page__title { grid-column: 1; grid-row: 1; margin: 2px 0 14px 12px; font-size: 22px; font-weight: 700; }
+    .page--set > .page__lead { grid-column: 2; grid-row: 1; align-self: center; margin: 0 0 14px; }
+    .page--set > .set { grid-column: 2; grid-row: 1 / span 3; }
+    .page--set > .page__lead ~ .set { grid-row: 2 / span 2; }
+    .subnav-box { grid-column: 1; grid-row: 2 / span 2; align-self: start; top: 12px; margin: 0; background: none; }
+    .subnav { flex-direction: column; gap: 2px; padding: 0; border: 0; overflow: visible; }
+    .subnav.is-more-left, .subnav.is-more-right { -webkit-mask-image: none !important; mask-image: none !important; }
+    .subnav a { gap: 12px; padding: 0 12px; border: 0; border-radius: 12px; background: none; }
+    .subnav a:hover { background: var(--hover); }
+    .subnav a.is-active { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--text); font-weight: 700; }
+    .subnav a.is-active svg { color: var(--accent); }
+    .subnav__group { display: block; padding: 16px 12px 4px; font-size: 12.5px; font-weight: 700; color: var(--text-3); }
+    .subnav__group:first-child { padding-top: 0; }
+    /* Meldungen („Gespeichert“) stehen über dem Inhalt, nicht über der Leiste */
+    .is-page .flash:has(+ .page--set) { margin-left: 272px; }
+    /* Karten nebeneinander. Spalten statt fester Zahl: Ist die Schrift groß gestellt, wird von selbst wieder eine daraus. */
+    .set--backup, .set--account, .set--update, .set--browser, .set--lenses, .set--config > .form { columns: 2 380px; column-gap: 18px; }
+    .set--config > .form { display: block; }
+    .set--config > .form > .form__actions--sticky, .set > .alert { column-span: all; }
+    .set .panel { break-inside: avoid; }
+    .set--search .panel > .form { display: block; columns: 2 380px; column-gap: 40px; }
+    .set--search .panel > .form > * { break-inside: avoid; margin-bottom: 18px; }
+    .set--search .form__sub { break-after: avoid; }
+    .set--search .panel > .form > .form__actions--sticky { column-span: all; margin: 0; }
+    /* Verwaltung → Werkzeuge: kurze Zeilen in zwei oder drei Spalten */
+    .toolacc { columns: 3 420px; column-gap: 40px; }
+    .toolacc__row { break-inside: avoid; border-top: 0; border-bottom: 1px solid var(--line-2); }
+}
+/* data-big = Schrift über 115 % gestellt: dann lieber untereinander als gequetscht */
+@media (min-width: 1300px) {
+    body:not([data-big]) .set--users { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: auto 1fr; gap: 18px; align-items: start; }
+    .set--users > .alert { grid-column: 1 / -1; }
+    body:not([data-big]) .set--users .panel { margin: 0; }
+    .set--users .panel:has(.users) { grid-column: 1; grid-row: span 2; }
+    /* Aussehen: Vorschau bleibt rechts stehen */
+    body:not([data-big]) .set--look .look { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); gap: 0 22px; align-items: start; }
+    .set--look .look > * { grid-column: 1; }
+    body:not([data-big]) .set--look .look > .look__prev { grid-column: 2; grid-row: 1 / span 30; top: 16px; box-shadow: none; }
+    /* Verbrauch: Zähler links, Tabellen rechts */
+    body:not([data-big]) .set--usage:has(.usage) { display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+    .set--usage > .scope, .set--usage > .alert { grid-column: 1 / -1; }
+    body:not([data-big]) .set--usage > .scope { margin: 0; }
+    .set--usage > .form { grid-column: 1; grid-row: span 3; }
+    body:not([data-big]) .set--usage > .panel { margin: 0; }
+    .set--usage .usage { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+}
+/* Werkzeuge: Zahlen, Sprungmarken zu den Gruppen, volle Breite */
+.tools__stat { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 8px; color: var(--text-2); font-size: 15px; }
+.tools__stat strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.tools__jump { position: sticky; top: 0; z-index: 9; display: flex; gap: 8px; padding: 8px 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: none; background: var(--bg); }
+.tools__jump::-webkit-scrollbar { display: none; }
+.tools__jump .chip { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; white-space: nowrap; }
+.tools__jump small { color: var(--text-3); }
+.tools__sec { scroll-margin-top: 44px; }
+.tools__group { margin: 22px 0 10px; font-size: 17px; letter-spacing: 0; text-transform: none; color: var(--text); }
+.page--tools .tools__offhint { margin: 28px 0 0; }
+.page--tools .tools__offhint + .tools__foot { margin-top: 8px; }
+@media (max-width: 640px) { .tools__stat { margin-top: 12px; } }
+@media (max-width: 999px) { .tools__jump { margin: 0 -12px; padding: 8px 12px; } }
+@media (min-width: 1000px) {
+    .page--tools:has(.toolgrid) { max-width: 2200px; margin-left: 0; padding: 8px 24px 40px; }
+    .toolgrid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+}
+/* News auf breiten Bildschirmen: Karten nebeneinander */
+@media (min-width: 1300px) {
+    .serp--news .serp__main { max-width: 1700px; display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; }
+    .serp--news .serp__main > :not(.news) { grid-column: 1 / -1; }
+    .serp--news .news, .serp--news .news:first-child { padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .serp--news .has-menu > .resmenu { top: 10px; right: 10px; }
+    .serp--news .pager { margin-top: 12px; }
+}
+@media (min-width: 1500px) { .serp--web { grid-template-columns: minmax(0, var(--main, 780px)) minmax(280px, 460px); } }
+/* Hilfe: Inhaltsverzeichnis an der Seite, Text in lesbarer Zeilenlänge */
+@media (min-width: 1000px) {
+    .page--help { display: grid; grid-template-columns: 216px minmax(0, 1fr); column-gap: 32px; max-width: 1700px; margin-left: 0; padding: 12px 24px 40px; }
+    .page--help > * { grid-column: 2; }
+    .page--help > .toc { grid-column: 1; grid-row: 1 / span 40; align-self: start; position: sticky; top: 12px; max-height: calc(100vh / var(--zoom, 1) - 24px); overflow-y: auto; flex-flow: column; gap: 0; margin: 0; }
+    .page--help > .toc a { padding: 6px 12px; border: 0; border-radius: 10px; font-size: 15px; }
+    .page--help p, .page--help li { max-width: 90ch; }
+    .recipes { width: auto; max-width: 1700px; } /* ohne auto kommt der linke Rand zur vollen Breite dazu */
+    .recipes > .panel { max-width: none; }
+}
+/* Startseite auf kleinen Handys: Der Konto-Knopf war am rechten Rand abgeschnitten */
+@media (max-width: 480px) {
+    .is-home .top { padding: 10px 12px; }
+    .is-home .top__right { flex: 1; gap: 0; min-width: 0; }
+    .is-home .top__link { padding: 8px 6px; }
+    .is-home .top__right > .iconbtn { width: 38px; }
+    .is-home .top__right > a.iconbtn { margin-left: auto; }
+    .is-home .menu { margin-left: 4px; }
+}
+/* Sehr schmale Handys: Umschalter mit drei Knöpfen dürfen nicht über den Rand ragen */
+@media (max-width: 340px) { .seg span { padding: 7px 10px; } }
