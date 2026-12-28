@@ -1036,6 +1036,93 @@ $bad['picsets'][0]['id'] = '../x';
 smBackupRestore($bad);
 same('Sicherung: fremde Konten und kaputte Kennungen fallen weg', [0, 0], [(int)smQ('SELECT COUNT(*) FROM notes')->fetchColumn(), (int)smQ('SELECT COUNT(*) FROM picsets')->fetchColumn()]);
 
+/* ---------- Abrechnung und Key-Test (4.21.1): nachgebauter Dienst auf diesem Rechner, nie eine echte Anfrage ---------- */
+$port = function (): array { $s = stream_socket_server('tcp://127.0.0.1:0'); return [$s, (int)substr((string)strrchr((string)stream_socket_get_name($s, false), ':'), 1)]; };
+[$s, $okPort] = $port();
+[$mute, $mutePort] = $port();      // nimmt Verbindungen an, antwortet aber nie
+[$s2, $deadPort] = $port();        // hier läuft gleich nichts mehr
+fclose($s);
+fclose($s2);
+file_put_contents($tmp . '/dienst.php', <<<'PHP'
+<?php
+$t = function (int $code, string $msg, float $cost, $result) { return ['status_code' => 20000, 'tasks' => [['status_code' => $code, 'status_message' => $msg, 'cost' => $cost, 'result' => $result]]]; };
+$a = [
+    'dfs' => $t(20000, 'Ok.', 0.002, [['items' => [['type' => 'organic', 'title' => 'A', 'url' => 'https://example.org/']]]]),
+    'dfs-geld' => $t(40200, 'Payment Required.', 0, null), 'dfs-konto' => $t(40104, 'Please verify your account.', 0, null), 'leer' => [],
+    'pplx' => ['results' => [['title' => 'A', 'url' => 'https://example.org/', 'snippet' => 'B']]],
+    'brave' => ['type' => 'search', 'web' => ['results' => [['title' => 'A', 'url' => 'https://example.org/']]]],
+    'http500' => ['error' => 'kaputt'],
+][explode('/', $_SERVER['REQUEST_URI'])[1]] ?? null;
+if (isset($a['error'])) http_response_code(500);
+header('Content-Type: application/json');
+echo json_encode($a ?: new stdClass());
+PHP
+);
+$srv = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $okPort, $tmp . '/dienst.php'], [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $srvPipes);
+for ($i = 0; $i < 50 && !($c = @fsockopen('127.0.0.1', $okPort)); $i++) usleep(100000);
+if ($c) fclose($c);
+$logOld = ini_set('error_log', $tmp . '/fehler.log');   // die absichtlichen Fehler nicht in die Ausgabe schreiben
+$to = function (string $id, string $mode) use ($okPort, $mutePort, $deadPort): void {
+    putenv('SM_API_BASE_' . strtoupper($id) . '=http://127.0.0.1:' . (['stumm' => $mutePort, 'weg' => $deadPort][$mode] ?? $okPort) . '/' . $mode . '/');
+    smQ('DELETE FROM usage_log');
+    smQ('DELETE FROM pstat');
+    smExSet($id, 'usd', '');
+};
+$try = function (string $id, string $mode) use ($to): array {
+    $to($id, $mode);
+    $err = smProvTest($id, 'login:passwort');
+    return [$err === '', round(smUsageSum($id, '2000-01-01'), 3), smPlanRealUsd($id)];
+};
+same('Key-Test DataForSEO: gültig, zählt eine Suche und den echten Preis', [true, 1.0, 0.002], $try('dataforseo', 'dfs'));
+same('Key-Test DataForSEO: Guthaben leer trotz HTTP 200 fällt durch, kostet nichts', [false, 0.0, 0.0], $try('dataforseo', 'dfs-geld'));
+same('Key-Test DataForSEO: Konto nicht bestätigt fällt durch', [false, 0.0, 0.0], $try('dataforseo', 'dfs-konto'));
+check('Key-Test DataForSEO: Meldung nennt den Grund', strpos(smProvTest('dataforseo', 'login:passwort'), 'verify your account') !== false);
+foreach (['dataforseo', 'perplexity', 'brave'] as $id) same('Key-Test ' . $id . ': leeres JSON ist keine Suche', false, $try($id, 'leer')[0]);
+same('Key-Test Brave: gültig, zählt eine Suche', [true, 1.0], array_slice($try('brave', 'brave'), 0, 2));
+smProvSet('perplexity', 'credit', json_encode(['b' => 5.0, 'at' => time(), 'd' => date('Y-m-d'), 't' => 0.0]));
+same('Key-Test Perplexity: gültig, zählt Suche und Preis', [true, 1.0, 0.001], $try('perplexity', 'pplx'));
+same('Key-Test Perplexity: geht vom eingetragenen Guthaben ab', 4.999, smPplxBalance()['balance']);
+
+smProvSet('dataforseo', 'wait', '2');
+$ask = function (string $id, string $mode) use ($to): array {
+    $to($id, $mode);
+    $err = '';
+    try { smProvRun($id, smSearchParams('web', 'x', []), 1); } catch (SmSearchError $e) { $err = $e->getMessage(); }
+    $wait = (int)smProvStat($id)['pause_until'] - time();
+    return [$err, round(smUsageSum($id, '2000-01-01'), 3), $wait > 60 ? 'lang' : ($wait > 0 ? 'kurz' : 'keine')];
+};
+same('Suche: Antwort zählt eine Suche', ['', 1.0, 'keine'], $ask('dataforseo', 'dfs'));
+same('Suche: zu langsam wird erkannt, bleibt gezählt, nur kurze Pause', [t('%s hat zu lange gebraucht.', 'DataForSEO (Google)'), 1.0, 'kurz'], $ask('dataforseo', 'stumm'));
+same('Suche: Verbindung kam nicht zustande, wird gutgeschrieben', [t('%s ist gerade nicht erreichbar.', 'DataForSEO (Google)'), 0.0, 'lang'], $ask('dataforseo', 'weg'));
+same('Suche: Fehler vom Dienst (HTTP 500) wird gutgeschrieben', 0.0, $ask('dataforseo', 'http500')[1]);
+same('Suche: Fehler der Aufgabe trotz HTTP 200 wird gutgeschrieben', 0.0, $ask('dataforseo', 'dfs-geld')[1]);
+smProvSet('dataforseo', 'wait', '');
+smProvSet('perplexity', 'credit', '');
+foreach (['DATAFORSEO', 'PERPLEXITY', 'BRAVE'] as $x) putenv('SM_API_BASE_' . $x);
+smQ('DELETE FROM usage_log');
+smQ('DELETE FROM pstat');
+ini_set('error_log', (string)$logOld);
+fclose($mute);
+proc_terminate($srv);
+proc_close($srv);
+
+/* ---------- Installer: fehlende PHP-Erweiterungen ---------- */
+$smi = function (string $missing) use ($tmp): string {
+    @mkdir($tmp . '/smi');
+    $f = $tmp . '/smi/installer.php';
+    $src = (string)file_get_contents(dirname(__DIR__) . '/tools/installer-template.php');
+    // Die Prüfung auf Erweiterungen durch eine eigene ersetzen, sonst läuft der Installer unverändert
+    $src = str_replace("error_reporting(E_ALL);\n", "namespace SmTest;\nfunction extension_loaded(\$e) { return \$e !== '" . $missing . "'; }\nerror_reporting(E_ALL);\n", $src);
+    file_put_contents($f, rtrim($src) . "\nindex.php\t" . hash('sha256', 'x') . "\t" . base64_encode('x') . "\n");
+    return (string)shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($f));
+};
+$ih = $smi('');
+check('Installer: alles da, keine Warnung', strpos($ih, 'name="smi_go"') !== false && strpos($ih, 'openssl') === false && strpos($ih, 'mbstring') === false);
+$ih = $smi('mbstring');
+check('Installer: ohne mbstring geht es nicht weiter, mit Meldung', strpos($ih, 'name="smi_go"') === false && strpos($ih, 'mbstring') !== false);
+$ih = $smi('openssl');
+check('Installer: ohne openssl nur ein Hinweis, Installieren bleibt möglich', strpos($ih, 'name="smi_go"') !== false && strpos($ih, 'openssl') !== false);
+
 if (is_dir($tmp)) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
         $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());

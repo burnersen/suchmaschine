@@ -48,7 +48,7 @@ Wie du die Keys bekommst: [Brave einrichten](ANLEITUNG.md#brave-einrichten-api-k
 
 ## Installation
 
-Du brauchst Webspace mit **PHP 8.0+** (`pdo_sqlite`, `curl`, `openssl`) und **HTTPS**.
+Du brauchst Webspace mit **PHP 8.0+** (`pdo_sqlite`, `curl`, `mbstring`, `openssl`) und **HTTPS**.
 
 1. **`suchmaschine-install.php`** aus dem [neuesten Release](../../releases/latest) in einen Ordner auf dem Webspace laden, z. B. `httpdocs/suche/`.
 2. Sofort im Browser aufrufen und **„Jetzt installieren“** klicken. Die Datei packt aus und löscht sich selbst.

@@ -157,6 +157,9 @@ if (!extension_loaded('pdo_sqlite')) {
 if (!extension_loaded('curl')) {
     $smiProblems[] = smiT('Die PHP-Erweiterung „curl“ fehlt. Ohne sie kann die Suchmaschine Brave nicht fragen.', 'The PHP extension "curl" is missing. The search engine cannot ask Brave without it.');
 }
+if (!extension_loaded('mbstring')) {
+    $smiProblems[] = smiT('Die PHP-Erweiterung „mbstring“ fehlt. Ohne sie läuft die Suchmaschine nicht. Im Hosting-Panel lässt sie sich meist einschalten.', 'The PHP extension "mbstring" is missing. The search engine does not run without it. It can usually be enabled in the hosting panel.');
+}
 if (!is_writable($smiDir)) {
     $smiProblems[] = smiT('PHP darf in diesen Ordner nicht schreiben. Bitte die Schreibrechte anpassen.', 'PHP is not allowed to write to this folder. Please fix the permissions.');
 }
@@ -258,6 +261,9 @@ $smiTitle = $smiOld ? smiT('Suchmaschine aktualisieren', 'Update search engine')
         <li><?php echo smiH(smiT('Gleich im Anschluss legst du dein Konto an und trägst den Brave API-Key ein. Wer das als Erster tut, wird Administrator, also nicht aufschieben.', 'Right afterwards you create your account and enter the Brave API key. Whoever does that first becomes the administrator, so do not put it off.')); ?></li>
 <?php endif; ?>
     </ul>
+<?php if (!extension_loaded('openssl')): ?>
+    <div class="box warn"><?php echo smiH(smiT('Hinweis: Die PHP-Erweiterung „openssl“ fehlt. Die Suchmaschine läuft auch so, aber gespeicherte Login-Tokens werden nicht verschlüsselt und die Sicherung mit Passwort geht nicht.', 'Note: The PHP extension "openssl" is missing. The search engine runs without it, but stored login tokens are not encrypted and backups with a password do not work.')); ?></div>
+<?php endif; ?>
     <form method="post">
         <input type="hidden" name="smi_go" value="1">
 <?php if ($smiOld === ''): ?>

@@ -210,7 +210,7 @@ function smServeSuggest(?array $me): void
                 }
                 smCacheSet($ck, ['l' => $out], 3600);
             } else {
-                smExBook($x, (int)$me['id'], -1, -1);
+                if (!smHttpUnsure($r)) smExBook($x, (int)$me['id'], -1, -1);
                 smExFailed($x, $r);
             }
         }
@@ -240,7 +240,7 @@ function smSpellcheck(string $q, ?array $me): string
         $r = smHttpMulti(['x' => smExRequest($x, $q, smExKey($x), $prefs)], 3)['x'];
         $d = json_decode((string)$r['body'], true);
         if ($r['status'] !== 200 || !is_array($d)) {
-            smExBook($x, (int)$me['id'], -1, -1);
+            if (!smHttpUnsure($r)) smExBook($x, (int)$me['id'], -1, -1);
             smExFailed($x, $r);
             return '';
         }
@@ -279,7 +279,7 @@ function smServeAnswer(?array $me): void
                 if ($text !== null) $text = trim((string)$text);
                 // Gezählt wird in Requests wie im Dashboard. Der echte Preis fließt in den Dollar-Durchschnitt, Fehler werden gutgeschrieben.
                 if ($text !== null) smPlanAddCost('answer', smExCost('answer', $r));
-                else smExBook('answer', (int)$me['id'], -1, -1);
+                elseif (!smHttpUnsure($r)) smExBook('answer', (int)$me['id'], -1, -1);
                 if ($text === null) {
                     smExFailed('answer', $r);
                     $html = '<p class="muted small">' . h(t('%s konnte gerade keine Antwort liefern.', smProvName(smExProvider('answer'), 'badge'))) . '</p>';

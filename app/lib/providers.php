@@ -610,12 +610,21 @@ function smProvRun(string $id, array $params, int $userId): array
     return $out;
 }
 
+/**
+ * Anfrage ging raus, aber die Antwort kam nicht (ganz) an, z. B. weil es zu lange dauerte: Der Dienst kann sie trotzdem berechnen.
+ * Solche Anfragen bleiben gezählt. Gutgeschrieben wird nur, was sicher nichts kostet (keine Verbindung oder eine Fehlermeldung vom Dienst).
+ */
+function smHttpUnsure(array $r): bool
+{
+    return $r['errno'] !== 0 && $r['sent'];
+}
+
 /** Antwort eines Dienstes auswerten: Fehler gutschreiben und merken, sonst Treffer vereinheitlichen */
 function smProvHandle(string $id, array $r, array $params, int $userId, float $cost): array
 {
     $data = json_decode((string)$r['body'], true);
     if ($r['status'] !== 200 || !is_array($data)) {
-        smUsageAdd($id, $params['kind'], $userId, -$cost, -1);
+        if (!smHttpUnsure($r)) smUsageAdd($id, $params['kind'], $userId, -$cost, -1);
         [$msg, $pause] = smProvErrorText($id, $r, is_array($data) ? $data : null);
         smProvFail($id, $msg, $pause);
         error_log('Suchmaschine: ' . $id . ' HTTP ' . $r['status'] . ' ' . $r['error'] . ' ' . substr((string)$r['body'], 0, 300));
@@ -689,11 +698,12 @@ function smCurlResult($ch, float $t0, array $hdr): array
     return [
         'status' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'body' => (string)curl_multi_getcontent($ch),
         'errno' => curl_errno($ch), 'error' => curl_error($ch), 'headers' => $hdr,
+        'sent' => (float)curl_getinfo($ch, CURLINFO_PRETRANSFER_TIME) > 0,   // Verbindung stand, die Anfrage ging raus
         'ms' => (int)round((float)curl_getinfo($ch, CURLINFO_TOTAL_TIME) * 1000) ?: (int)round((microtime(true) - $t0) * 1000),
     ];
 }
 
-/** $reqs: id => ['url', 'method', 'headers', 'body']. Liefert id => ['status', 'body', 'errno', 'error', 'ms']. */
+/** $reqs: id => ['url', 'method', 'headers', 'body']. Liefert id => ['status', 'body', 'errno', 'error', 'headers', 'sent', 'ms']. */
 function smHttpMulti(array $reqs, int $timeout): array
 {
     if (!$reqs) return [];
@@ -710,6 +720,9 @@ function smHttpMulti(array $reqs, int $timeout): array
         $st = curl_multi_exec($mh, $running);
         if ($running) curl_multi_select($mh, 0.5);
     } while ($running && $st === CURLM_OK);
+    while (curl_multi_info_read($mh)) {
+        // Erst dadurch kennt curl_errno() den Fehler jeder Anfrage (z. B. zu lange gedauert), sonst steht dort immer 0
+    }
     $out = [];
     foreach ($hs as $id => [$ch, $t0]) {
         $out[$id] = smCurlResult($ch, $t0, $hdr[$id]);
@@ -782,13 +795,22 @@ function smProvTest(string $id, string $key): string
     $p['count'] = 5;
     $r = smHttpMulti(['x' => smProvRequest($id, $p, trim($key))], max(30, smProvTimeout($id)))['x'];   // beim Prüfen lieber etwas länger warten
     $data = json_decode($r['body'], true);
-    if ($r['status'] === 200 && is_array($data)) {
-        // Auch der Test kostet beim Dienst eine Suche: mitzählen
-        smUsageAdd($id, 'test', 0, (float)smProvGet($id, 'cost'));
-        smProvHeaders($id, $r['headers']);   // der getestete Key wird gleich gespeichert
-        return '';
+    $cost = (float)smProvGet($id, 'cost');
+    if ($r['status'] !== 200 || !is_array($data)) {
+        if (smHttpUnsure($r)) smUsageAdd($id, 'test', 0, $cost);
+        return smProvErrorText($id, $r, is_array($data) ? $data : null)[0];
     }
-    return smProvErrorText($id, $r, is_array($data) ? $data : null)[0];
+    // Wie bei einer Suche auswerten: findet Fehler trotz HTTP 200 (z. B. DataForSEO: status_code der Aufgabe) und merkt sich den echten Preis
+    try {
+        $out = smProvNormalize($id, $p, $data);
+    } catch (SmSearchError $e) {
+        return $e->getMessage();
+    }
+    // Auch der Test kostet beim Dienst eine Suche: mitzählen
+    smUsageAdd($id, 'test', 0, $cost);
+    if (empty($out['results'])) return smProvErrorText($id, $r, null)[0];   // „test“ findet immer etwas, sonst war das keine Suche
+    smProvHeaders($id, $r['headers']);   // der getestete Key wird gleich gespeichert
+    return '';
 }
 
 /* ---------- Antworten vereinheitlichen ---------- */

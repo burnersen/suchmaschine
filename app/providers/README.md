@@ -89,4 +89,4 @@ Zusätzlich möglich: `'shown'` am Treffer (angezeigte Adresse, z. B. die Brotkr
 Am einfachsten: die Felder genau so füllen wie die Brave-Funktionen. Adressen immer durch `smLink()`, Hostnamen durch `smHost()`.
 Vorschaubilder: `smImg()` nimmt nur Braves Bild-Proxy an. Bilder anderer Quellen gehen durch `smImgExt()`: bekannte Bildserver (Google, YouTube, DataForSEO) über den eigenen Bild-Proxy, alles andere fällt weg. Neue Bildserver dort eintragen.
 
-Fehler (HTTP ≠ 200, kaputtes JSON) behandelt der Kern: Credits werden gutgeschrieben, der Dienst pausiert kurz, die Suche geht zur Ausweich-Suchmaschine.
+Fehler (HTTP ≠ 200, kaputtes JSON) behandelt der Kern: Credits werden gutgeschrieben (außer die Anfrage ging raus und die Antwort kam nicht an, z. B. zu langsam: Das kann der Dienst berechnen), der Dienst pausiert kurz, die Suche geht zur Ausweich-Suchmaschine.
