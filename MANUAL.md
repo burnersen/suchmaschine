@@ -357,7 +357,7 @@ On the results page, as long as no input field is focused:
 
 ## Requirements
 
-- Web space with **PHP 8.0 or newer** and the extensions `pdo_sqlite` and `curl`. Practically every host has them. From **PHP 8.5** searches are a little faster, because the connection to the search service stays open.
+- Web space with **PHP 8.0 or newer** and the extensions `pdo_sqlite`, `curl` and `mbstring`. Practically every host has them. From **PHP 8.5** searches are a little faster, because the connection to the search service stays open.
 - The server must be allowed to make outgoing connections: to `api.search.brave.com` (with DataForSEO also `api.dataforseo.com` and `www.google.com` to resolve Google’s redirects, with Perplexity `api.perplexity.ai`), for instant answers to `api.frankfurter.dev`, `geocoding-api.open-meteo.com`, `api.brightsky.dev`, `api.open-meteo.com`, `wttr.in`, `*.wikipedia.org`, and for updates to `github.com`.
 - The `openssl` extension for the encrypted backup and the encrypted login tokens (almost always available).
 - **HTTPS.** Without it the password travels in plain text. Most hosts set up a free Let’s Encrypt certificate with one click.

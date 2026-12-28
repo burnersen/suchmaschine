@@ -357,7 +357,7 @@ Auf der Ergebnisseite, sobald kein Eingabefeld aktiv ist:
 
 ## Voraussetzungen
 
-- Webspace mit **PHP 8.0 oder neuer**, dazu die Erweiterungen `pdo_sqlite` und `curl`. Das hat praktisch jeder Hoster. Ab **PHP 8.5** suchst du etwas schneller, weil die Verbindung zum Suchdienst offen bleibt.
+- Webspace mit **PHP 8.0 oder neuer**, dazu die Erweiterungen `pdo_sqlite`, `curl` und `mbstring`. Das hat praktisch jeder Hoster. Ab **PHP 8.5** suchst du etwas schneller, weil die Verbindung zum Suchdienst offen bleibt.
 - Der Server muss Verbindungen nach außen aufbauen dürfen: zu `api.search.brave.com` (mit DataForSEO auch `api.dataforseo.com` und `www.google.com` zum Auflösen der Google-Umleitungen, mit Perplexity `api.perplexity.ai`), für Sofort-Antworten zu `api.frankfurter.dev`, `geocoding-api.open-meteo.com`, `api.brightsky.dev`, `api.open-meteo.com`, `wttr.in`, `*.wikipedia.org` und für Updates zu `github.com`.
 - Für die verschlüsselte Sicherung und das verschlüsselte Speichern der Login-Tokens die Erweiterung `openssl` (fast immer vorhanden).
 - **HTTPS.** Ohne geht das Passwort im Klartext durchs Netz. Bei den meisten Hostern ist ein kostenloses Let's-Encrypt-Zertifikat mit einem Klick eingerichtet.
