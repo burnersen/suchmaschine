@@ -549,8 +549,9 @@
             items.forEach(function (el) { el.style.marginRight = ''; el.classList.remove('is-first'); });
             if (getComputedStyle(bar).flexDirection === 'column' || bar.scrollWidth <= bar.clientWidth + 1 || !items.length) { edges(); return; }
             var cs = getComputedStyle(bar), W = bar.clientWidth, padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
-            // Erst alles messen, dann verschieben
-            var box = items.map(function (el) { var r = el.getBoundingClientRect(); return [r.left, r.right]; });
+            // Erst alles messen, dann verschieben. Bei anderer Schriftgröße (Aussehen, zoom) misst Safari die Knöpfe vergrößert, die Zeile aber nicht: umrechnen
+            var z = bar.getBoundingClientRect().width / bar.offsetWidth || 1;
+            var box = items.map(function (el) { var r = el.getBoundingClientRect(); return [r.left / z, r.right / z]; });
             var start = 0, cur = 0, first = [0];
             for (var k = 1; k < items.length; k++) {
                 if (box[k][1] - box[start][0] <= W - padL - padR + 0.5) continue;
